@@ -1,5 +1,13 @@
 node_modules/
+dist/
 .wrangler/
 .pio/
 .env
+.env.local
+.env.*.local
 .dev.vars
+*.pem
+*.key
+credentials.json
+token.json
+.DS_Store
