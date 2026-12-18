@@ -20,7 +20,7 @@ Propósito: declarar trabajo previo y servicios externos, según las reglas del 
 |---|---|
 | HX711 (Arduino) | Lectura de celdas de carga |
 | MFRC522 (Arduino) | Lector RFID |
-| Hono | Framework del Worker |
+| SvelteKit + adapter-cloudflare | App web (API, panel, aprobación) |
 | TODO | — |
 
 ## Datos

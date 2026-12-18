@@ -21,7 +21,7 @@ Problema: la bodega se controla con planillas y conteos manuales; el quiebre se 
 
 ## Stack
 - Firmware: Arduino/PlatformIO, librerías HX711 y MFRC522 → `firmware/`.
-- Backend: Cloudflare Workers + D1 (Hono, TypeScript) → `backend/`.
+- Backend: SvelteKit (TypeScript) en Cloudflare Workers + D1, sin Hono → `backend/`. Contratos en `docs/04-api.md`.
 - Agente: API de Claude con herramientas; visión para guías → `agent/`.
 - Correo: API de Gmail (o SMTP con contraseña de aplicación) con enlaces Aprobar/Rechazar.
 - Panel web simple → `dashboard/`. Datos sintéticos → `data/`. Replay y utilidades → `scripts/`.

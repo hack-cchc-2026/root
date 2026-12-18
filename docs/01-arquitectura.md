@@ -13,7 +13,7 @@ flowchart LR
     R[RC522<br/>tarjetas RFID] --> L
     H --> L[LILYGO T-SIM7670G-S3]
   end
-  L -- HTTPS/JSON por 4G --> W[Cloudflare Worker<br/>Hono]
+  L -- HTTPS/JSON por 4G --> W[SvelteKit<br/>Cloudflare Workers]
   W <--> D[(D1)]
   W --> A[Agente<br/>Claude API + herramientas]
   A <--> D

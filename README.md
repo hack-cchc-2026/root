@@ -9,7 +9,7 @@ Agente de abastecimiento para la bodega de obra: mide el stock con balanzas y RF
 | Carpeta | Contenido |
 |---|---|
 | `firmware/` | PlatformIO para LILYGO T-SIM7670G-S3 (3× HX711 + RC522) |
-| `backend/` | Cloudflare Worker (Hono + D1) |
+| `backend/` | App SvelteKit en Cloudflare Workers + D1 (API, panel, aprobación) |
 | `agent/` | Agente Claude y sus herramientas |
 | `dashboard/` | Panel web de bodega |
 | `data/` | Datos sintéticos (materiales, proveedores, programa de obra) |
