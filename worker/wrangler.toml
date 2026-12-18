@@ -1,0 +1,26 @@
+name = "stocksense-worker"
+main = "src/index.ts"
+compatibility_date = "2025-03-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "stocksense-db"
+# Reemplaza este UUID por el generado al ejecutar: npx wrangler d1 create stocksense-db
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[vars]
+# Variables no sensibles (puedes sobrescribirlas en worker/.dev.vars para desarrollo local)
+APP_BASE_URL = "http://127.0.0.1:8787"
+GMAIL_FROM = ""
+APPROVER_EMAIL = ""
+
+# Secretos requeridos (NO definir valores reales aquí):
+# - En local: complétalos en worker/.dev.vars (copiado desde worker/.dev.vars.example)
+# - En producción: cárgalos con `npx wrangler secret put <NOMBRE>`
+#   ANTHROPIC_API_KEY
+#   GMAIL_CLIENT_ID
+#   GMAIL_CLIENT_SECRET
+#   GMAIL_REFRESH_TOKEN
+#   SIGNING_SECRET
+#   IOT_API_KEY
