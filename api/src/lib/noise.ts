@@ -658,3 +658,62 @@ export async function markFalseAlarm(db: D1Database, alert_id: number, now: numb
   return true;
 }
 
+
+// ---------- Vistas del dashboard de admin ----------
+
+/** Todas las faenas de la Gantt con su nivel de ruido, responsable y estado del aviso. */
+export async function getGanttView(db: D1Database) {
+  const site = await loadSite(db);
+  const notices = (await db.prepare('SELECT activity_id, fecha_envio_limite, estado FROM notices').all<{ activity_id: number; fecha_envio_limite: string; estado: string }>()).results;
+  const byAct = new Map(notices.map((n) => [n.activity_id, n]));
+  return {
+    today_label: fmtDate(site.today),
+    activities: site.acts.map((a) => {
+      const n = byAct.get(a.id);
+      return {
+        id: a.id,
+        edt: a.edt,
+        nombre: a.nombre,
+        hito: a.dur === 0,
+        dur: a.dur,
+        inicio: fmtDate(a.inicio),
+        fin: fmtDate(a.fin),
+        estado: a.fin < site.today ? ('terminada' as const) : a.inicio <= site.today ? ('en_curso' as const) : ('por_venir' as const),
+        critica: !!a.critica,
+        nivel: a.nivel,
+        db_esperado: a.db_esperado,
+        origen: a.origen,
+        responsable: site.people.get(a.responsable_role)?.nombre ?? a.responsable_role,
+        aviso: n ? { limite: fmtDate(n.fecha_envio_limite), estado: n.estado, dias_habiles: workdaysBetween(site.cal, site.today, n.fecha_envio_limite) } : null,
+      };
+    }),
+  };
+}
+
+/** Historial de alertas y reclamos (con expediente y respuesta). */
+export async function getHistory(db: D1Database) {
+  const site = await loadSite(db);
+  const [alerts, complaints] = await db.batch([
+    db.prepare('SELECT a.*, g.nombre AS faena FROM noise_alerts a LEFT JOIN gantt_activities g ON g.id = a.activity_id ORDER BY a.id DESC LIMIT 100'),
+    db.prepare('SELECT c.id, c.ts_reportado, c.texto, c.estado, c.respuesta, c.expediente_json, r.nombre AS receptor FROM complaints c JOIN receptors r ON r.id = c.receptor_id ORDER BY c.id DESC LIMIT 100'),
+  ]);
+  return {
+    alerts: (alerts.results as (AlertRow & { faena: string | null })[]).map((a) => ({
+      id: a.id, fecha: fmtTs(a.ts_inicio), desde: hhmm(a.ts_inicio), hasta: a.ts_fin ? hhmm(a.ts_fin) : null,
+      minutos: a.ts_fin ? Math.round((a.ts_fin - a.ts_inicio) / 60) : null, leq_max: a.leq_max, faena: a.faena,
+      capataz: a.capataz ? site.people.get(a.capataz)?.nombre ?? a.capataz : null, estado: a.estado, escalado: !!a.escalado, fuera_horario: !!a.fuera_horario,
+    })),
+    complaints: (complaints.results as { id: number; ts_reportado: number; texto: string | null; estado: string; respuesta: string | null; expediente_json: string | null; receptor: string }[]).map(
+      ({ expediente_json, ...c }) => ({ ...c, fecha: fmtTs(c.ts_reportado), hora: hhmm(c.ts_reportado), expediente: expediente_json ? (JSON.parse(expediente_json) as Dossier) : null }),
+    ),
+  };
+}
+
+/** Bitácora completa (más reciente primero). */
+export async function getEventLog(db: D1Database, limit = 200) {
+  const rows = (await db.prepare('SELECT id, ts, actor, type, detail_json FROM events ORDER BY id DESC LIMIT ?').bind(limit).all<{ id: number; ts: number; actor: string; type: string; detail_json: string }>()).results;
+  return rows.map(({ detail_json, ...e }) => ({ ...e, fecha: fmtTs(e.ts), hora: hhmm(e.ts), detail: JSON.parse(detail_json) as Record<string, unknown> }));
+}
+
+/** Fecha real corta (America/Santiago) para historiales: '19-dic'. */
+const fmtTs = (ts: number) => new Date(ts * 1000).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', timeZone: 'America/Santiago' }).replace(/\.$/, '').replace(' ', '-');

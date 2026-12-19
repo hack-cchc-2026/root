@@ -1,6 +1,9 @@
 # Copiar a .dev.vars (ignorado por git) y completar. En producción: wrangler secret put NOMBRE
 # Operador de la demo y jefe de obra: reset, correr agentes, config (POST /api/reset, /api/admin/*)
 ADMIN_TOKEN=
+# Login del dashboard (POST /api/login). La cookie de sesión se firma con ADMIN_TOKEN: cambiarlo cierra todas las sesiones.
+ADMIN_USER=
+ADMIN_PASSWORD=
 # Sensores de ruido (página /sensor/<id> o ESP32) en Authorization: Bearer. POST /api/noise
 NOISE_TOKEN=
 # Agente (Claude). Sin esta clave el agente no corre y queda 'agent_skipped' en la bitácora.

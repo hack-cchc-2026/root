@@ -3,16 +3,20 @@ import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
 import { runAgent, type AgentEnv, type AgentEvent } from './agent/run.ts';
 import {
-  advanceDay, createComplaint, decideNoiseProposal, getNeighborView, getNoiseDashboard, getNoiseProposal, ingestNoise, markFalseAlarm,
+  advanceDay, createComplaint, decideNoiseProposal, getConfig, getEventLog, getGanttView, getHistory, getNeighborView, getNoiseDashboard, getNoiseProposal, ingestNoise, markFalseAlarm,
   neighborLinks, parseComplaint, parseConfigPatch, parseDecision, parseNoise, patchConfig,
 } from './lib/noise.ts';
 import { resetNoise } from './lib/noise-reset.ts';
+import { adminAuth, checkCredentials, endSession, hasSession, parseLogin, startSession } from './lib/auth.ts';
 
 export type Bindings = AgentEnv & {
   DB: D1Database;
   ASSETS: Fetcher;
   /** Demo operator and site manager: reset, jobs, config. The repo is public, so these must not be open. */
   ADMIN_TOKEN: string;
+  /** Dashboard login (POST /api/login). The session cookie is signed with ADMIN_TOKEN. */
+  ADMIN_USER?: string;
+  ADMIN_PASSWORD?: string;
   /** Noise sensors (phone page /sensor or the ESP32): POST /api/noise. */
   NOISE_TOKEN: string;
 };
@@ -20,7 +24,7 @@ export type Bindings = AgentEnv & {
 const app = new Hono<{ Bindings: Bindings }>();
 
 /** Bearer check against a secret. Fail closed: an unset secret rejects everyone. */
-const tokenAuth = (secret: 'ADMIN_TOKEN' | 'NOISE_TOKEN') =>
+const tokenAuth = (secret: 'NOISE_TOKEN') =>
   createMiddleware<{ Bindings: Bindings }>(async (c, next) => {
     const token = c.env[secret];
     if (!token) return c.json({ ok: false, error: `${secret} not configured` }, 503);
@@ -28,6 +32,9 @@ const tokenAuth = (secret: 'ADMIN_TOKEN' | 'NOISE_TOKEN') =>
   });
 
 const now = () => Math.floor(Date.now() / 1000);
+/** Dashboard (session cookie) or scripts (Bearer ADMIN_TOKEN). */
+const admin = adminAuth(now);
+const LOGIN_MAX_FAILS = 10; // per IP in 15 min
 
 /** Runs the agent after the response (waitUntil). It never blocks or fails the request. */
 function agentLater(env: Bindings, ctx: { waitUntil(p: Promise<unknown>): void }, event: AgentEvent) {
@@ -42,8 +49,33 @@ const routes = app
       .first<{ tables: number }>();
     return c.json({ ok: true, tables: row?.tables ?? 0 });
   })
-  // Sin token: panel de solo lectura con datos ficticios.
-  .get('/api/ruido', async (c) => c.json(await getNoiseDashboard(c.env.DB, now())))
+  // ---- Login del dashboard (usuario + contraseña → cookie HttpOnly firmada).
+  .post('/api/login', async (c) => {
+    const input = parseLogin(await c.req.json().catch(() => null));
+    if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
+    const ip = c.req.header('CF-Connecting-IP') ?? 'local';
+    const fails = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM events WHERE type = 'login_failed' AND ts > ? AND json_extract(detail_json, '$.ip') = ?")
+      .bind(now() - 900, ip)
+      .first<{ n: number }>();
+    if ((fails?.n ?? 0) >= LOGIN_MAX_FAILS) return c.json({ ok: false as const, error: 'demasiados intentos; espera 15 min' }, 429);
+    if (!(await checkCredentials(c.env, input.usuario, input.password))) {
+      await c.env.DB.prepare("INSERT INTO events (ts, actor, type, detail_json) VALUES (?, 'system', 'login_failed', ?)").bind(now(), JSON.stringify({ ip })).run();
+      return c.json({ ok: false as const, error: 'usuario o contraseña incorrectos' }, 401);
+    }
+    await startSession(c, now());
+    return c.json({ ok: true as const, usuario: input.usuario });
+  })
+  .post('/api/logout', (c) => {
+    endSession(c);
+    return c.json({ ok: true as const });
+  })
+  .get('/api/session', async (c) => c.json({ ok: true as const, logged_in: await hasSession(c, now()), usuario: c.env.ADMIN_USER ?? null }))
+  // ---- Dashboard (solo admin).
+  .get('/api/ruido', admin, async (c) => c.json(await getNoiseDashboard(c.env.DB, now())))
+  .get('/api/admin/gantt', admin, async (c) => c.json({ ok: true as const, ...(await getGanttView(c.env.DB)) }))
+  .get('/api/admin/history', admin, async (c) => c.json({ ok: true as const, ...(await getHistory(c.env.DB)) }))
+  .get('/api/admin/events', admin, async (c) => c.json({ ok: true as const, events: await getEventLog(c.env.DB) }))
+  .get('/api/admin/config', admin, async (c) => c.json({ ok: true as const, config: await getConfig(c.env.DB) }))
   .post('/api/noise', tokenAuth('NOISE_TOKEN'), async (c) => {
     const input = parseNoise(await c.req.json().catch(() => null), now());
     if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
@@ -68,32 +100,32 @@ const routes = app
     return c.json({ ok: true as const, ...r });
   })
   // Operador de la demo y jefe de obra (ADMIN_TOKEN).
-  .post('/api/admin/day/advance', tokenAuth('ADMIN_TOKEN'), async (c) => c.json({ ok: true as const, ...(await advanceDay(c.env.DB, now())) }))
-  .post('/api/admin/run/:job', tokenAuth('ADMIN_TOKEN'), async (c) => {
+  .post('/api/admin/day/advance', admin, async (c) => c.json({ ok: true as const, ...(await advanceDay(c.env.DB, now())) }))
+  .post('/api/admin/run/:job', admin, async (c) => {
     const job = c.req.param('job');
     if (job !== 'weekly' && job !== 'daily') return c.json({ ok: false as const, error: 'job: weekly | daily' }, 400);
     agentLater(c.env, c.executionCtx, { trigger: job === 'weekly' ? 'weekly_lookahead' : 'daily_plan' });
     return c.json({ ok: true as const, job });
   })
-  .post('/api/admin/config', tokenAuth('ADMIN_TOKEN'), async (c) => {
+  .post('/api/admin/config', admin, async (c) => {
     const patch = parseConfigPatch(await c.req.json().catch(() => null));
     if (typeof patch === 'string') return c.json({ ok: false as const, error: patch }, 400);
     return c.json({ ok: true as const, config: await patchConfig(c.env.DB, patch, now()) });
   })
-  .post('/api/admin/alerts/:id/false', tokenAuth('ADMIN_TOKEN'), async (c) => {
+  .post('/api/admin/alerts/:id/false', admin, async (c) => {
     const ok = await markFalseAlarm(c.env.DB, Number(c.req.param('id')), now());
     return ok ? c.json({ ok: true as const }) : c.json({ ok: false as const, error: 'not found' }, 404);
   })
-  .get('/api/admin/links', tokenAuth('ADMIN_TOKEN'), async (c) => {
+  .get('/api/admin/links', admin, async (c) => {
     const base = c.env.APP_URL || new URL(c.req.url).origin;
     return c.json({ ok: true as const, vecinos: await neighborLinks(c.env.DB, base), sensor: `${base.replace(/\/$/, '')}/sensor/cierro-norte` });
   })
-  .post('/api/reset', tokenAuth('ADMIN_TOKEN'), async (c) => {
+  .post('/api/reset', admin, async (c) => {
     const statements = await resetNoise(c.env.DB, now());
     return c.json({ ok: true as const, statements });
   })
   // Demo operator without Gmail (dry run): the approval links of pending proposals.
-  .get('/api/admin/proposals', tokenAuth('ADMIN_TOKEN'), async (c) => {
+  .get('/api/admin/proposals', admin, async (c) => {
     const base = (c.env.APP_URL || new URL(c.req.url).origin).replace(/\/$/, '');
     const { results } = await c.env.DB.prepare("SELECT id, kind, token FROM proposals WHERE status = 'pending' ORDER BY id DESC").all<{
       id: number; kind: string; token: string;
