@@ -3,7 +3,7 @@
 POSITIONS_TOKEN=
 # Operador de la demo: iniciar replay y reiniciar (POST /api/replay/start, /api/reset)
 ADMIN_TOKEN=
-# Portón conectado (LILYGO + RC522): POST /api/arrivals
+# Quien confirma llegadas: el celular del bodeguero (QR, /arrive/<token>) o el portón RFID opcional. POST /api/arrivals
 GATE_TOKEN=
 # Agente (Claude). Sin esta clave el agente no corre y queda 'agent_skipped' en la bitácora.
 ANTHROPIC_API_KEY=

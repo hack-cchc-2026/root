@@ -92,7 +92,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 |---|---|---|---|---|
 | D1 | 🟡 | P1 | Datos sintéticos + seed (`05-datos-sinteticos.md` sin TODO) | Seed carga en D1 — `data/seed.sql` cargado en local y remoto; faltan coords reales de la obra, UID de tarjetas y correos de prueba (fuera del repo) |
 | D2 | ✅ | P1 | Ruta sintética `late-rebar` | Replay produce el choque del guion — `data/routes/late-rebar.json`: 08:25 a tiempo, taco 08:40–09:10, llega 09:37 (37 min tarde); en riesgo a las 08:43. Ajustada a calles reales desde Colina por la Ruta 5 (`scripts/snap_route.py`): mismos tiempos, verificado |
-| D3 | ⬜ | P1 | Guion y ensayo (`06-demo.md`) | Demo en 3 min |
+| D3 | 🟡 | P1 | Guion y ensayo (`06-demo.md`) | Demo en 3 min — guion con tiempos del replay, roles (jefe de obra, chofer, bodeguero), checklist y plan B escritos; falta ensayarlo cronometrado |
 | D4 | ⬜ | P1 | Mentoría con Cristóbal López (`08-mentorias.md`) | Notas escritas |
 | D5 | ⬜ | P1 | Láminas del pitch con cifras Gemines | Revisadas por el equipo |
 | D6 | ⬜ | P1 | Video de respaldo | Archivo local |
