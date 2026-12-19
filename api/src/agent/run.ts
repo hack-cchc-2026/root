@@ -9,7 +9,8 @@ export type AgentEvent =
   | { trigger: 'daily_plan' }
   | { trigger: 'noise_exceedance'; alert_id: number; escalated: boolean }
   | { trigger: 'complaint'; complaint_id: number }
-  | { trigger: 'noise_decision'; proposal_id: number };
+  | { trigger: 'noise_decision'; proposal_id: number }
+  | { trigger: 'trend_review' };
 
 export type AgentEnv = MailEnv & NoiseEnv & { ANTHROPIC_API_KEY?: string; APP_URL?: string };
 
@@ -36,6 +37,8 @@ async function describeEvent(db: D1Database, e: AgentEvent): Promise<string | nu
         : `Evento noise_exceedance. ${hoy} Se abrió la alerta de ruido ${e.alert_id}. Avisa al capataz de la faena con una medida concreta.`;
     case 'complaint':
       return `Evento complaint. ${hoy} Llegó el reclamo ${e.complaint_id} de un vecino. Arma el expediente y propone la respuesta.`;
+    case 'trend_review':
+      return `Evento trend_review. ${hoy} Analiza el ruido de los últimos días, busca franjas que se repiten sobre el límite y recomienda cambios al programa.`;
     case 'noise_decision': {
       const p = await db.prepare("SELECT id, kind, status FROM proposals WHERE id = ?").bind(e.proposal_id).first<{ id: number; kind: string; status: string }>();
       if (!p || p.status !== 'approved') return null;

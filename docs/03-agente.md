@@ -11,6 +11,7 @@ Regla de oro: **todos los números (dB, Leq, fechas, días hábiles, duraciones)
 | `daily_plan` | 07:30 | Plan del día de faenas ruidosas por capataz, con medidas concretas |
 | `noise_exceedance` | Cuando el código detecta una excedencia (umbral o fuera de horario) | Avisa al capataz de la faena; escala al jefe si sigue después de 15 min |
 | `complaint` | Cuando un vecino reporta ruido | Arma el expediente y propone la respuesta |
+| `trend_review` | A pedido (Acciones de demo → Analizar tendencias) | Busca franjas horarias que se repiten sobre el límite en los últimos días y publica insights con el cambio de programa recomendado |
 | `decision` | Cuando el jefe de obra aprueba | Envía lo aprobado (aviso a vecinos, respuesta, informe al municipio) |
 
 La detección de excedencias es código, no agente (`noise_rules.ts`): Leq de 1 min sobre el umbral (60 dB(A) indicativo + offset de calibración) durante ≥ 3 min seguidos, o cualquier Leq > 55 dB(A) fuera del horario de faenas.
@@ -22,12 +23,14 @@ La detección de excedencias es código, no agente (`noise_rules.ts`): Leq de 1 
 | `proponer_aviso_vecinos(activity_id, texto)` | weekly_lookahead | Guarda el aviso (qué, cuándo, horario, medidas, contacto) como propuesta | Claude redacta |
 | `enviar_correo_aprobacion(proposal_id)` | weekly_lookahead, complaint | Correo al jefe de obra con enlace para aprobar o rechazar | — |
 | `faenas_ruidosas_hoy()` | daily_plan | Faenas ruidosas en curso hoy, con capataz y medidas sugeridas | Código |
-| `notificar_capataz(capataz, mensaje)` | daily_plan, noise_exceedance | Aviso interno al capataz (permitido sin aprobación) | Claude redacta |
+| `notificar_capataz(capataz, mensaje)` | daily_plan, noise_exceedance, trend_review | Aviso interno al capataz (permitido sin aprobación) | Claude redacta |
 | `contexto_alerta(alert_id)` | noise_exceedance | Serie de dB, faena activa, capataz y minutos sobre el umbral | Código |
 | `escalar_jefe_obra(alert_id, mensaje)` | noise_exceedance | Aviso al jefe de obra (falla si la excedencia dura menos de 15 min) | Claude redacta |
 | `armar_expediente(complaint_id)` | complaint | Serie de dB ±30 min de la hora reportada, faena activa, aviso enviado y su fecha, alertas y medidas | Código |
 | `proponer_respuesta_vecino(complaint_id, texto)` | complaint | Guarda la respuesta como propuesta | Claude redacta |
 | `proponer_reclasificacion(activity_id, nivel, motivo)` | weekly_lookahead | Sugiere cambiar el nivel de ruido de una faena dudosa; el jefe confirma | Claude propone |
+| `tendencias_ruido()` | trend_review | Por hora y día: minutos sobre el límite y Leq; patrones (misma hora con ≥ 15 min sobre el límite en ≥ 2 días, horas contiguas juntas) y faena en curso con holgura, ruta crítica y capataz (`trends.ts`) | Código |
+| `registrar_insight(titulo, hallazgo, recomendacion)` | trend_review | Publica el hallazgo en la tarjeta Insights del Resumen (interno) | Claude redacta |
 | `notificar_vecinos(proposal_id, mensaje)` | decision | Envía el aviso o la respuesta aprobada | Bloqueado sin aprobación |
 | `notificar_municipio(proposal_id, mensaje)` | decision | Envía al municipio lo aprobado | Bloqueado sin aprobación |
 

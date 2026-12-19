@@ -13,7 +13,7 @@ Propósito: contratos del Worker (`api/src/index.ts`). Todas las respuestas son 
 | `GET /api/proposals/:token` | token del enlace | Vista de la propuesta (aviso, respuesta con expediente, o reclasificación) |
 | `POST /api/proposals/:token` | token del enlace | `{decision: approve\|reject, comment?}`. 409 si ya se decidió. Al aprobar un aviso o una respuesta, el agente la envía |
 | `POST /api/reset` | `ADMIN_TOKEN` | Recarga la Gantt (seed), clasifica y planifica los avisos |
-| `POST /api/admin/run/:job` | `ADMIN_TOKEN` | `weekly` (avisos que vencen) o `daily` (medidas del día a cada capataz) |
+| `POST /api/admin/run/:job` | `ADMIN_TOKEN` | `weekly` (avisos que vencen), `daily` (medidas del día a cada capataz) o `trends` (tendencias de ruido → insights) |
 | `POST /api/admin/day/advance` | `ADMIN_TOKEN` | Avanza un día hábil el reloj de la demo |
 | `POST /api/admin/config` | `ADMIN_TOKEN` | Ajusta umbrales, offset de calibración y tiempos |
 | `POST /api/admin/alerts/:id/false` | `ADMIN_TOKEN` | Marca una alerta como falsa alarma |

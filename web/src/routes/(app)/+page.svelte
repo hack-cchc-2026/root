@@ -10,6 +10,7 @@
   import NoiseMap from '#lib/components/noise-map.svelte';
   import { ACTOR, adminJson, adminPost, describeEvent, poll } from '#lib/admin.ts';
   import Volume2Icon from '@lucide/svelte/icons/volume-2';
+  import LightbulbIcon from '@lucide/svelte/icons/lightbulb';
   import SirenIcon from '@lucide/svelte/icons/siren';
   import MegaphoneIcon from '@lucide/svelte/icons/megaphone';
   import MessageSquareWarningIcon from '@lucide/svelte/icons/message-square-warning';
@@ -95,6 +96,25 @@
   <p class="text-muted-foreground -mt-1 text-sm">
     Obra al <strong class="text-foreground">{data.today_label}</strong> · {data.config.en_horario ? 'en horario de faena' : 'fuera de horario'} · {data.config.horario} · límite {data.config.threshold_db} dB(A), fuera de horario {data.config.offhours_db}
   </p>
+
+  {#if data.insights.length}
+    <Card.Root class="border-primary/40">
+      <Card.Header>
+        <Card.Title class="font-display flex items-center gap-2 text-lg"><LightbulbIcon class="size-5" />Insights del agente</Card.Title>
+        <Card.Description>Patrones de ruido de los últimos días y qué cambiar en el programa</Card.Description>
+      </Card.Header>
+      <Card.Content class="grid gap-4 lg:grid-cols-3">
+        {#each data.insights as i (i.id)}
+          <div class="space-y-2">
+            <p class="font-semibold">{i.titulo}</p>
+            <p class="text-muted-foreground text-sm whitespace-pre-line">{i.hallazgo}</p>
+            <p class="text-sm whitespace-pre-line"><strong>Recomendación:</strong> {i.recomendacion}</p>
+            <p class="text-muted-foreground text-xs">{i.hora}</p>
+          </div>
+        {/each}
+      </Card.Content>
+    </Card.Root>
+  {/if}
 
   <!-- KPI cards -->
   <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">

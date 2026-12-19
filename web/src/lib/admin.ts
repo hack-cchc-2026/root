@@ -90,6 +90,8 @@ export function describeEvent(e: { type: string; detail: Record<string, unknown>
       return `Gantt cargada: ${s(d.activities)} faenas, ${s(d.notices)} avisos planificados`;
     case 'login_failed':
       return 'Intento de login fallido';
+    case 'insight_recorded':
+      return `Insight: ${s(d.titulo)}`;
     case 'agent_done':
       return d.summary ? `Agente: ${s(d.summary)}` : null;
     case 'agent_error':

@@ -33,7 +33,7 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 | # | Estado | Tarea |
 |---|---|---|
 | 12 | 🟡 | Firmware del sensor desde cero (otra parte del equipo) (INMP441 I2S, Leq 10 s, ponderación A IIR, LTE/WiFi, buffer) |
-| 13 | ⬜ | Reprogramación: 2 días seguidos con excedencia → proponer franja u holgura sin tocar la ruta crítica (`schedule.ts`) |
+| 13 | ✅ | Insights de tendencia: `trends.ts` detecta franjas repetidas sobre el límite; evento `trend_review` publica insights (tarjeta en Resumen) y avisa al capataz; usa holgura y ruta crítica de la Gantt. Historia sintética de 3 días en el reinicio. Probado en local con Claude real. Falta: desplegar (migración 0002) y propuesta formal de cambio de Gantt con aprobación |
 | 14 | ⬜ | Informe mensual imprimible (avisos, excedencias, reclamos y respuestas) |
 
 ## P2
