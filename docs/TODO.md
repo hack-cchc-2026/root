@@ -24,7 +24,8 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 | 10 | ✅ | Panel `/`: medidor + última hora con umbral, faena y capataz, avisos con fecha límite, alertas y reclamos, mapa, bitácora, botones de operador | Probado en local con muestras sintéticas; falta verlo en el proyector |
 | 11 | ✅ | Reloj simulado + `/api/admin/day/advance`, `/api/admin/run/{weekly,daily}`, `/api/reset` | Reset deja el 25-mar-2027 |
 | — | ✅ | `/approve/[token]` para avisos, respuestas (con expediente) y reclasificación | svelte-check sin errores |
-| — | ⬜ | Desplegar: crear D1 `root-ruido`, migrar, secretos (`ADMIN_TOKEN`, `NOISE_TOKEN`, `ANTHROPIC_API_KEY`, Gmail, `DEMO_EMAIL_*`), deploy, reset, y probar en la URL pública con el sensor ESP32 enviando a `/api/noise` | Guion completo en producción |
+| — | ✅ | Desplegar en `root-ruido`: D1 migrada, 12 secretos, deploy y reset (https://root-ruido.mmoraga-m3.workers.dev) | `/api/noise` responde con token y 401 sin él |
+| — | ⬜ | Probar de punta a punta en producción: ESP32 enviando a `/api/noise` → alerta → capataz por correo; revisión semanal → aprobación → vecinos; reclamo → expediente | Guion completo con correos reales |
 
 ## P1 — sensor físico y reprogramación
 | # | Estado | Tarea |
@@ -41,4 +42,3 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 ## Docs que faltan
 - `02-hardware.md`: pinout I2S del micrófono (P1).
 - Verificar en el PDF de la Ordenanza 45 el plazo de 10 dh y el horario del art. 146 ([fuentes.md](fuentes.md)).
-- Borrar el Worker y la D1 viejos `obrapulse` en Cloudflare cuando `root-ruido` esté desplegado.
