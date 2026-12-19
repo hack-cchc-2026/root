@@ -3,6 +3,7 @@
 -- Horas relativas al día local de Chile: medianoche local = 'now' -3 h, inicio del día, +3 h (UTC-3 en diciembre).
 -- Uso: npm run db:seed:local -w api  (borra y vuelve a cargar todo)
 
+DELETE FROM replay;
 DELETE FROM events;
 DELETE FROM arrivals;
 DELETE FROM proposals;
@@ -17,9 +18,9 @@ DELETE FROM suppliers;
 DELETE FROM sites;
 
 -- TODO: reemplazar lat/lon por el punto final de la ruta real grabada (data/routes/real.json).
-INSERT INTO sites (id, name, address, lat, lon, geofence_m, unload_cutoff) VALUES
+INSERT INTO sites (id, name, address, lat, lon, geofence_m, unload_cutoff, manager_email) VALUES
   ('site-1', 'Edificio Los Aromos (ficticio)', 'Av. Los Aromos 1234, Las Condes (ficticia)', -33.4100, -70.5680, 150,
-   strftime('%s', 'now', '-3 hours', 'start of day', '+3 hours') + 17 * 3600);
+   strftime('%s', 'now', '-3 hours', 'start of day', '+3 hours') + 17 * 3600, 'jefe.obra@obra-los-aromos.example.com');
 
 INSERT INTO suppliers (id, name, email, on_time, late, alert_margin_min) VALUES
   ('sup-ace', 'Aceros del Sur (ficticio)', 'despacho@aceros-sur.example.com', 6, 4, 10),

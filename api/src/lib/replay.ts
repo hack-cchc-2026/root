@@ -67,6 +67,13 @@ export async function tickReplay(db: D1Database, now: number): Promise<TickResul
   return { active: true, sim_now, done: progress >= route.points.length, progress, total: route.points.length, ingested, result };
 }
 
+/** Clock of the demo: the replay's simulated time while one is loaded, real time otherwise. */
+export async function demoNow(db: D1Database, now: number): Promise<number> {
+  const row = await db.prepare('SELECT * FROM replay WHERE id = 1').first<ReplayRow>();
+  const route = row && ROUTES[row.route];
+  return row && route ? row.sim_start + simElapsed(row, route.points, now) : now;
+}
+
 /** Back to the seed state: data/seed.sql in one transaction, plus no replay running. */
 export async function resetDemo(db: D1Database): Promise<number> {
   const statements = seed

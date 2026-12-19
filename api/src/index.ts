@@ -1,12 +1,15 @@
 import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
+import { runAgent, type AgentEnv, type AgentEvent } from './agent/run.ts';
 import { parseArrival, registerArrival } from './lib/arrivals.ts';
 import { getDashboard } from './lib/dashboard.ts';
 import { ingestPosition, parsePosition } from './lib/positions.ts';
-import { ROUTES, resetDemo, startReplay, tickReplay } from './lib/replay.ts';
+import { decideProposal, getProposal, parseDecision } from './lib/proposals.ts';
+import { demoNow, ROUTES, resetDemo, startReplay, tickReplay } from './lib/replay.ts';
+import { runWindowChecks } from './lib/window-check.ts';
 
-export type Bindings = {
+export type Bindings = AgentEnv & {
   DB: D1Database;
   ASSETS: Fetcher;
   /** shortcut: one token for every position source; switch to one per supplier when a real fleet API is connected. */
@@ -29,6 +32,11 @@ const tokenAuth = (secret: 'POSITIONS_TOKEN' | 'ADMIN_TOKEN' | 'GATE_TOKEN') =>
 
 const now = () => Math.floor(Date.now() / 1000);
 
+/** Runs the agent after the response (waitUntil), on the demo clock. It never blocks or fails the request. */
+function agentLater(env: Bindings, ctx: { waitUntil(p: Promise<unknown>): void }, event: AgentEvent) {
+  ctx.waitUntil(demoNow(env.DB, now()).then((t) => runAgent(env, event, t)).catch((e) => console.error('runAgent', e)));
+}
+
 // Chained so AppType carries every route for the typed client in web/.
 const routes = app
   .get('/api/health', async (c) => {
@@ -45,7 +53,7 @@ const routes = app
     if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
     const result = await ingestPosition(c.env.DB, input);
     if (!result) return c.json({ ok: false as const, error: 'unknown vehicle_id' }, 404);
-    // TODO(B5): if result.became_at_risk → runAgent({ trigger: 'eta_changed', truck_id }) via c.executionCtx.waitUntil
+    if (result.became_at_risk) agentLater(c.env, c.executionCtx, { trigger: 'eta_changed', truck_id: result.truck_id });
     return c.json({ ok: true as const, ...result });
   })
   .post('/api/arrivals', tokenAuth('GATE_TOKEN'), async (c) => {
@@ -54,7 +62,7 @@ const routes = app
     if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
     const result = await registerArrival(c.env.DB, input, now(), ROUTES);
     if (!result) return c.json({ ok: false as const, error: 'unknown card' }, 404);
-    // TODO(B5): if !result.duplicate → runAgent({ trigger: 'arrival', truck_id }) via c.executionCtx.waitUntil
+    // Release and score are code (B8): no agent call on arrival.
     return c.json({ ok: true as const, ...result });
   })
   .post('/api/replay/start', tokenAuth('ADMIN_TOKEN'), async (c) => {
@@ -68,19 +76,49 @@ const routes = app
   // No token: it only advances an already started replay according to the clock (the panel calls it while polling).
   .post('/api/replay/tick', async (c) => {
     const result = await tickReplay(c.env.DB, now());
-    // TODO(B5): if result.result?.became_at_risk → runAgent({ trigger: 'eta_changed', truck_id })
+    if (result.active && result.result?.became_at_risk)
+      agentLater(c.env, c.executionCtx, { trigger: 'eta_changed', truck_id: result.result.truck_id });
     return c.json({ ok: true as const, ...result });
   })
   .post('/api/reset', tokenAuth('ADMIN_TOKEN'), async (c) => {
     const statements = await resetDemo(c.env.DB);
     return c.json({ ok: true as const, statements });
+  })
+  // Demo operator without Gmail (dry run): the approval links of pending proposals.
+  .get('/api/admin/proposals', tokenAuth('ADMIN_TOKEN'), async (c) => {
+    const base = (c.env.APP_URL || new URL(c.req.url).origin).replace(/\/$/, '');
+    const { results } = await c.env.DB.prepare("SELECT id, order_id, token FROM proposals WHERE status = 'pending' ORDER BY id DESC").all<{
+      id: number; order_id: string; token: string;
+    }>();
+    return c.json({ ok: true as const, proposals: results.map(({ token, ...p }) => ({ ...p, approve_url: `${base}/approve/${token}` })) });
+  })
+  // The token (random UUID in the mail link) is the credential: GET only shows, POST decides (mail scanners open links).
+  .get('/api/proposals/:token', async (c) => {
+    const proposal = await getProposal(c.env.DB, c.req.param('token'));
+    if (!proposal) return c.json({ ok: false as const, error: 'not found' }, 404);
+    return c.json({ ok: true as const, proposal });
+  })
+  .post('/api/proposals/:token', async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const decision = parseDecision(body);
+    if (typeof decision === 'string') return c.json({ ok: false as const, error: decision }, 400);
+    const result = await decideProposal(c.env.DB, c.req.param('token'), decision, await demoNow(c.env.DB, now()));
+    if (result.kind === 'not_found') return c.json({ ok: false as const, error: 'not found' }, 404);
+    if (result.kind === 'already_decided') return c.json({ ok: false as const, error: `already ${result.status}` }, 409);
+    if (result.status === 'approved') agentLater(c.env, c.executionCtx, { trigger: 'decision', proposal_id: result.proposal_id });
+    return c.json({ ok: true as const, status: result.status, proposal_id: result.proposal_id });
   });
 
 export type AppType = typeof routes;
 
 export default {
   fetch: app.fetch,
-  async scheduled(_event: ScheduledController, _env: Bindings, _ctx: ExecutionContext) {
-    // TODO: window_check antes de cada ventana (docs/03-agente.md)
+  async scheduled(_event: ScheduledController, env: Bindings, ctx: ExecutionContext) {
+    // Skipped while a replay is loaded: the demo clock freezes at the end of the route and the cron would raise
+    // unscripted alerts for the next windows in the middle of the pitch. Real days run on real time.
+    const t = now();
+    if ((await demoNow(env.DB, t)) !== t) return;
+    const windows = await runWindowChecks(env.DB, t);
+    for (const window_id of windows) ctx.waitUntil(runAgent(env, { trigger: 'window_check', window_id }, t));
   },
 } satisfies ExportedHandler<Bindings>;

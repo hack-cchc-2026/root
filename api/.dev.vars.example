@@ -5,3 +5,12 @@ POSITIONS_TOKEN=
 ADMIN_TOKEN=
 # Portón conectado (LILYGO + RC522): POST /api/arrivals
 GATE_TOKEN=
+# Agente (Claude). Sin esta clave el agente no corre y queda 'agent_skipped' en la bitácora.
+ANTHROPIC_API_KEY=
+# Gmail OAuth (cliente de feat/agente). Sin ellas, los correos quedan como 'mail_dry_run' en la bitácora.
+GMAIL_CLIENT_ID=
+GMAIL_CLIENT_SECRET=
+GMAIL_REFRESH_TOKEN=
+GMAIL_FROM=
+# Correo de prueba que recibe TODO (el seed solo tiene direcciones @example.com ficticias). Recomendado en la demo.
+MAIL_TO_OVERRIDE=

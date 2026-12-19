@@ -26,7 +26,7 @@ const TRUCKS_SQL = `SELECT t.id AS truck_id, t.vehicle_id, t.order_id, s.name AS
 
 export async function getDashboard(db: D1Database, now: number) {
   const day = localMidnight(now);
-  const [replayRes, trucksRes, windowsRes, restrictionsRes, suppliersRes, eventsRes] = await db.batch([
+  const [replayRes, trucksRes, windowsRes, restrictionsRes, suppliersRes, eventsRes, proposalsRes] = await db.batch([
     db.prepare('SELECT * FROM replay WHERE id = 1'),
     db.prepare(TRUCKS_SQL),
     db
@@ -43,6 +43,12 @@ export async function getDashboard(db: D1Database, now: number) {
     ),
     db.prepare('SELECT id, name, on_time, late FROM suppliers ORDER BY name'),
     db.prepare('SELECT id, ts, actor, type, detail_json FROM events ORDER BY id DESC LIMIT 20'),
+    // Never the token: it is the approval credential and this endpoint is public.
+    db.prepare(
+      `SELECT p.id, p.order_id, p.kind, p.status, p.created_at, p.decided_at, json_extract(p.plan_json, '$.summary') AS summary,
+              nw.start_at AS new_start, nw.end_at AS new_end
+       FROM proposals p LEFT JOIN windows nw ON nw.id = json_extract(p.plan_json, '$.new_window_id') ORDER BY p.id DESC LIMIT 10`,
+    ),
   ]);
 
   const row = replayRes.results[0] as ReplayRow | undefined;
@@ -91,6 +97,8 @@ export async function getDashboard(db: D1Database, now: number) {
   type RestrictionRow = { id: number; order_id: string; status: 'open' | 'at_risk' | 'released'; updated_at: number;
     material: string; activity: string | null; activity_start: number | null };
   type SupplierRow = { id: string; name: string; on_time: number; late: number };
+  type ProposalRow = { id: number; order_id: string; kind: string; status: 'pending' | 'approved' | 'rejected'; created_at: number;
+    decided_at: number | null; summary: string | null; new_start: number | null; new_end: number | null };
 
   return {
     now,
@@ -100,5 +108,6 @@ export async function getDashboard(db: D1Database, now: number) {
     restrictions: restrictionsRes.results as RestrictionRow[],
     suppliers: suppliersRes.results as SupplierRow[],
     events,
+    proposals: proposalsRes.results as ProposalRow[],
   };
 }

@@ -7,6 +7,7 @@
   import * as Card from '#lib/components/ui/card/index.js';
   import * as Collapsible from '#lib/components/ui/collapsible/index.js';
   import { localMidnight } from '../../../api/src/lib/clock.ts';
+  import { hhmm } from '../../../api/src/lib/time.ts';
 
   type Dashboard = InferResponseType<typeof api.api.dashboard.$get>;
 
@@ -72,11 +73,6 @@
     }
   }
 
-  const hhmm = (ts: number | null | undefined) =>
-    ts == null
-      ? '—'
-      : new Date(ts * 1000).toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit' });
-
   /** Position on the 08:00–17:00 agenda, in percent (clamped). */
   const pct = (ts: number) => Math.min(100, Math.max(0, ((ts - dayStart) / (DAY_HOURS * 3600)) * 100));
 
@@ -97,11 +93,43 @@
 
   function describe(e: Dashboard['events'][number]) {
     const d = e.detail ?? {};
-    if (e.type === 'restriction_status')
-      return `${d.order_id}: ${STATUS[String(d.from)]?.label ?? d.from} → ${STATUS[String(d.to)]?.label ?? d.to} (ETA ${hhmm(d.eta_ts as number)}, atraso ${d.delay_min} min)`;
-    if (e.type === 'arrival')
-      return `${d.order_id}: llegó al portón (${d.truck_id}) · ${d.on_time ? 'a tiempo' : `${d.delay_min} min tarde`}`;
-    return `${e.type} ${JSON.stringify(d)}`;
+    const label = (s: unknown) => STATUS[String(s)]?.label ?? s;
+    switch (e.type) {
+      case 'restriction_status':
+        return d.reason === 'no_position'
+          ? `${d.order_id}: ${label(d.from)} → ${label(d.to)} (camión sin posición antes de la ventana)`
+          : `${d.order_id}: ${label(d.from)} → ${label(d.to)} (ETA ${hhmm(d.eta_ts as number)}, atraso ${d.delay_min} min)`;
+      case 'arrival':
+        return `${d.order_id}: llegó al portón (${d.truck_id}) · ${d.on_time ? 'a tiempo' : `${d.delay_min} min tarde`}`;
+      case 'proposal_created':
+        return `${d.order_id}: propuesta ${d.proposal_id} · ${d.summary}`;
+      case 'approval_mail_sent':
+        return `${d.order_id}: correo de aprobación enviado al jefe de obra`;
+      case 'proposal_approved':
+      case 'proposal_rejected':
+        return `${d.order_id}: propuesta ${d.proposal_id} ${e.type === 'proposal_approved' ? 'APROBADA' : 'rechazada'}${d.comment ? ` · «${d.comment}»` : ''}`;
+      case 'notify_supplier':
+        return `${d.order_id}: aviso al proveedor enviado`;
+      case 'notify_foreman':
+        return `${d.order_id}: aviso al capataz (${d.crew_id}) enviado`;
+      case 'notification_blocked':
+        return `aviso bloqueado: ${d.reason}`;
+      case 'window_check':
+        return `${d.order_id}: revisión antes de la ventana`;
+      case 'mail_dry_run':
+        return `correo simulado (sin Gmail) a ${d.to}: ${d.subject}`;
+      case 'agent_tool': {
+        const r = (d.result ?? {}) as Record<string, unknown>;
+        return `agente → ${d.tool}${r.error ? ` (error: ${r.error})` : ''}`;
+      }
+      case 'agent_done':
+        return `agente: ${d.summary}`;
+      case 'agent_skipped':
+      case 'agent_error':
+        return `agente: ${d.reason ?? d.error}`;
+      default:
+        return `${e.type} ${JSON.stringify(d)}`;
+    }
   }
 </script>
 

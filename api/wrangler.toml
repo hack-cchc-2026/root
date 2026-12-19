@@ -9,6 +9,10 @@ binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
 
+[vars]
+# Base de los enlaces de aprobación en los correos (pública; en local: --var APP_URL:http://localhost:5173)
+APP_URL = "https://obrapulse.mmoraga-m3.workers.dev"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "obrapulse"
