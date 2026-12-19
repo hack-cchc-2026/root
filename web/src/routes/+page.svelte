@@ -1,14 +1,246 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import type { InferResponseType } from 'hono/client';
   import { api } from '#lib/api.ts';
+  import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
+  import { Button } from '#lib/components/ui/button/index.js';
+  import * as Card from '#lib/components/ui/card/index.js';
+  import * as Collapsible from '#lib/components/ui/collapsible/index.js';
+  import { localMidnight } from '../../../api/src/lib/clock.ts';
 
-  const health = api.api.health.$get().then((r) => r.json());
+  type Dashboard = InferResponseType<typeof api.api.dashboard.$get>;
+
+  const POLL_MS = 2000;
+  const DAY_START_H = 8;
+  const DAY_HOURS = 9; // agenda 08:00–17:00
+
+  let data = $state<Dashboard | null>(null);
+  let error = $state<string | null>(null);
+  let busy = $state(false);
+
+  // Polling loop with setTimeout so a slow D1 call never overlaps the next one.
+  // onMount, not $effect: poll() reads `data`, and an effect would restart the loop on every response.
+  onMount(() => {
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        if (data?.replay.active && !data.replay.done) await api.api.replay.tick.$post();
+        const res = await api.api.dashboard.$get();
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        data = await res.json();
+        error = null;
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e);
+      }
+      if (!stop) timer = setTimeout(poll, POLL_MS);
+    }
+    poll();
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  });
+
+  const clock = $derived(data ? (data.replay.active ? data.replay.sim_now : data.now) : null);
+  const dayStart = $derived(clock == null ? 0 : localMidnight(clock) + DAY_START_H * 3600);
+  const movingTrucks = $derived(data?.trucks.filter((t) => t.position) ?? []);
+
+  /** Bearer for operator actions: asked once, kept in this browser only. */
+  async function admin(path: '/api/replay/start' | '/api/reset', body?: object) {
+    let token = localStorage.getItem('ADMIN_TOKEN');
+    if (!token) {
+      token = prompt('ADMIN_TOKEN del operador de la demo');
+      if (!token) return;
+      localStorage.setItem('ADMIN_TOKEN', token);
+    }
+    busy = true;
+    try {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body ?? {}),
+      });
+      if (res.status === 401) {
+        localStorage.removeItem('ADMIN_TOKEN');
+        error = 'Token inválido; vuelve a intentarlo';
+      } else if (!res.ok) {
+        error = `HTTP ${res.status}`;
+      }
+    } finally {
+      busy = false;
+    }
+  }
+
+  const hhmm = (ts: number | null | undefined) =>
+    ts == null
+      ? '—'
+      : new Date(ts * 1000).toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit' });
+
+  /** Position on the 08:00–17:00 agenda, in percent (clamped). */
+  const pct = (ts: number) => Math.min(100, Math.max(0, ((ts - dayStart) / (DAY_HOURS * 3600)) * 100));
+
+  const STATUS: Record<string, { label: string; variant: BadgeVariant }> = {
+    pending: { label: 'Sin posición', variant: 'outline' },
+    on_time: { label: 'A tiempo', variant: 'secondary' },
+    at_risk: { label: 'En riesgo', variant: 'destructive' },
+    at_gate: { label: 'En portón', variant: 'default' },
+    arrived: { label: 'Llegó', variant: 'default' },
+    open: { label: 'Abierta', variant: 'outline' },
+    released: { label: 'Liberada', variant: 'default' },
+  };
+
+  const RESOURCES = [
+    { key: 'crane', label: 'Grúa' },
+    { key: 'gate', label: 'Portón' },
+  ] as const;
+
+  function describe(e: Dashboard['events'][number]) {
+    const d = e.detail ?? {};
+    if (e.type === 'restriction_status')
+      return `${d.order_id}: ${STATUS[String(d.from)]?.label ?? d.from} → ${STATUS[String(d.to)]?.label ?? d.to} (ETA ${hhmm(d.eta_ts as number)}, atraso ${d.delay_min} min)`;
+    return `${e.type} ${JSON.stringify(d)}`;
+  }
 </script>
 
-<h1>ObraPulse</h1>
-{#await health}
-  <p>Conectando con la API…</p>
-{:then h}
-  <p>API OK · {h.tables} tablas en D1</p>
-{:catch e}
-  <p>API no responde: {e.message}</p>
-{/await}
+<svelte:head><title>ObraPulse · Panel</title></svelte:head>
+
+<main class="mx-auto flex max-w-7xl flex-col gap-4 p-6 text-lg">
+  <header class="flex flex-wrap items-center gap-4">
+    <h1 class="text-2xl font-semibold">ObraPulse</h1>
+    <span class="font-mono text-4xl tabular-nums" aria-label="Hora simulada">{hhmm(clock)}</span>
+    {#if data?.replay.active}
+      <Badge variant={data.replay.done ? 'outline' : 'default'}>
+        Replay {data.replay.route} · {data.replay.progress}/{data.replay.total}{data.replay.done ? ' · terminado' : ''}
+      </Badge>
+    {:else}
+      <Badge variant="outline">Replay detenido</Badge>
+    {/if}
+    {#if error}<span class="text-destructive text-sm" role="alert">{error}</span>{/if}
+    <div class="ml-auto flex gap-2">
+      <Button disabled={busy} onclick={() => admin('/api/replay/start', { route: 'late-rebar' })}>Iniciar demo</Button>
+      <Button variant="outline" disabled={busy} onclick={() => admin('/api/reset')}>Reiniciar</Button>
+    </div>
+  </header>
+
+  {#if data}
+    <Card.Root>
+      <Card.Header><Card.Title>Agenda del día</Card.Title></Card.Header>
+      <Card.Content class="flex flex-col gap-2">
+        <div class="text-muted-foreground relative ml-20 h-5 text-xs">
+          {#each Array.from({ length: DAY_HOURS + 1 }, (_, i) => i) as i (i)}
+            <span class="absolute -translate-x-1/2" style:left="{(i / DAY_HOURS) * 100}%">{String(DAY_START_H + i).padStart(2, '0')}:00</span>
+          {/each}
+        </div>
+        {#each RESOURCES as r (r.key)}
+          <div class="flex items-center gap-2">
+            <span class="w-18 text-sm font-medium">{r.label}</span>
+            <div class="bg-muted relative h-12 flex-1 rounded-md">
+              {#each data.windows.filter((w) => w.resource === r.key) as w (w.id)}
+                <div
+                  class={[
+                    'absolute inset-y-1 overflow-hidden rounded px-1 text-xs leading-tight',
+                    w.restriction === 'at_risk'
+                      ? 'bg-destructive text-white'
+                      : w.status === 'free'
+                        ? 'border-muted-foreground/40 border border-dashed'
+                        : 'bg-primary text-primary-foreground',
+                  ]}
+                  style:left="{pct(w.start_at)}%"
+                  style:width="{pct(w.end_at) - pct(w.start_at)}%"
+                  title="{hhmm(w.start_at)}–{hhmm(w.end_at)}"
+                >
+                  {w.order_id ?? 'Libre'}<br />{w.material ?? ''}
+                </div>
+              {/each}
+              {#each movingTrucks.filter((t) => t.eta_ts && data!.windows.some((w) => w.resource === r.key && w.order_id === t.order_id)) as t (t.truck_id)}
+                <div class="border-destructive absolute inset-y-0 border-l-2 border-dashed" style:left="{pct(t.eta_ts!)}%" title="ETA {t.order_id} {hhmm(t.eta_ts)}"></div>
+              {/each}
+              <div class="absolute inset-y-0 w-0.5 bg-blue-600" style:left="{pct(clock!)}%" aria-hidden="true"></div>
+            </div>
+          </div>
+        {/each}
+        <p class="text-muted-foreground text-xs">Rojo: OC en riesgo · línea punteada: ETA del camión · línea azul: ahora</p>
+      </Card.Content>
+    </Card.Root>
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <div class="flex flex-col gap-4">
+        {#each movingTrucks as t (t.truck_id)}
+          {@const s = STATUS[t.status]}
+          <Card.Root class={t.status === 'at_risk' ? 'ring-destructive ring-2' : ''}>
+            <Card.Header>
+              <Card.Title>Camión {t.vehicle_id} · {t.order_id}</Card.Title>
+              <Card.Description>{t.material} · {t.supplier}</Card.Description>
+              <Card.Action><Badge variant={s.variant}>{s.label}</Badge></Card.Action>
+            </Card.Header>
+            <Card.Content>
+              <dl class="grid grid-cols-2 gap-x-6 gap-y-2">
+                <dt class="text-muted-foreground text-sm">ETA</dt>
+                <dd class="font-mono text-2xl tabular-nums">{hhmm(t.eta_ts)}</dd>
+                <dt class="text-muted-foreground text-sm">Ventana</dt>
+                <dd class="font-mono tabular-nums">{hhmm(t.window_start)}–{hhmm(t.window_end)}</dd>
+                <dt class="text-muted-foreground text-sm">Atraso</dt>
+                <dd class={['font-mono text-2xl tabular-nums', (t.delay_min ?? 0) > 0 && 'text-destructive']}>
+                  {t.delay_min == null ? '—' : `${t.delay_min > 0 ? '+' : ''}${t.delay_min} min`}
+                </dd>
+                <dt class="text-muted-foreground text-sm">Velocidad</dt>
+                <dd class="font-mono tabular-nums">{t.position?.speed_kmh ?? '—'} km/h</dd>
+                <dt class="text-muted-foreground text-sm">Distancia</dt>
+                <dd class="font-mono tabular-nums">{t.position?.distance_km.toFixed(1)} km</dd>
+              </dl>
+            </Card.Content>
+          </Card.Root>
+        {:else}
+          <Card.Root>
+            <Card.Content class="text-muted-foreground">Ningún camión en ruta. Pulsa «Iniciar demo».</Card.Content>
+          </Card.Root>
+        {/each}
+      </div>
+
+      <Card.Root>
+        <Card.Header><Card.Title>Restricciones</Card.Title></Card.Header>
+        <Card.Content>
+          <ul class="flex flex-col gap-2">
+            {#each data.restrictions as r (r.id)}
+              {@const s = STATUS[r.status]}
+              <li class="flex items-center gap-3">
+                <Badge variant={s.variant}>{s.label}</Badge>
+                <span class="font-medium">{r.order_id}</span>
+                <span class="text-muted-foreground truncate text-sm">{r.material} → {r.activity ?? '—'} ({hhmm(r.activity_start)})</span>
+              </li>
+            {/each}
+          </ul>
+        </Card.Content>
+      </Card.Root>
+    </div>
+
+    <Collapsible.Root>
+      <Card.Root>
+        <Card.Header>
+          <Card.Title>Bitácora ({data.events.length})</Card.Title>
+          <Card.Action>
+            <Collapsible.Trigger>
+              {#snippet child({ props })}
+                <Button variant="ghost" size="sm" {...props}>Mostrar / ocultar</Button>
+              {/snippet}
+            </Collapsible.Trigger>
+          </Card.Action>
+        </Card.Header>
+        <Collapsible.Content>
+          <Card.Content>
+            <ol class="flex flex-col gap-1 font-mono text-sm">
+              {#each data.events as e (e.id)}
+                <li><span class="text-muted-foreground">{hhmm(e.ts)} · {e.actor}</span> {describe(e)}</li>
+              {:else}
+                <li class="text-muted-foreground">Sin eventos todavía.</li>
+              {/each}
+            </ol>
+          </Card.Content>
+        </Collapsible.Content>
+      </Card.Root>
+    </Collapsible.Root>
+  {:else if !error}
+    <p class="text-muted-foreground">Conectando con la API…</p>
+  {/if}
+</main>
