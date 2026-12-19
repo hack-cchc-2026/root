@@ -11,6 +11,9 @@ export type DeliveryStatus =
   | 'EN_RUTA'
   | 'EN_PORTERIA'
   | 'DESCARGANDO'
+  | 'ACEPTADO'
+  | 'ACEPTADO_CON_REPARO'
+  | 'ESCALADO'
   | 'COMPLETADO'
   | 'RECHAZADO'
   | 'REPROGRAMADO'
@@ -42,8 +45,20 @@ export interface DeliveryRecord {
   patente_esperada: string;
   contacto_operaciones: string;
   estado: DeliveryStatus;
+  minutos_atraso: number;
+  llegada_porton_at: string | null;
+  discrepancias: string[];
+  cuadrilla_afectada: string;
+  horas_hombre_riesgo_por_hora: number;
+  mensaje_cuadrilla: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface ProviderIncidence {
+  fecha: string;
+  oc_id: string;
+  resumen: string;
 }
 
 export interface ProviderRecord {
@@ -54,16 +69,26 @@ export interface ProviderRecord {
   in_full: number;
   otif: number;
   total_deliveries: number;
+  alerta_preventiva: boolean;
+  incidencias: ProviderIncidence[];
   updated_at: string;
 }
+
+export type ApprovalType = 'WINDOW_SWAP' | 'RECEPTION_CLAIM';
 
 export interface ApprovalRecord {
   id: string;
   token: string;
+  type: ApprovalType;
   delivery_id: string;
+  destinatario_rol: string;
   title: string;
   summary: string;
+  payload: Record<string, unknown>;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  email_sent: boolean;
+  email_message_id: string | null;
+  email_error: string | null;
   created_at: string;
   resolved_at: string | null;
   resolved_by: string | null;
@@ -74,9 +99,11 @@ export interface ClaimRecord {
   id: string;
   delivery_id: string;
   provider_name: string;
-  reason: string;
-  amount_or_units: string | null;
-  status: 'DRAFT' | 'SENT' | 'RESOLVED';
+  contacto_operaciones: string;
+  detalle_faltante: string;
+  sla_horas: number;
+  approval_id: string | null;
+  status: 'PENDING_APPROVAL' | 'SENT' | 'REJECTED' | 'RESOLVED';
   created_at: string;
 }
 
@@ -90,12 +117,25 @@ export interface AgentLogRecord {
   created_at: string;
 }
 
+export interface DteItemRecord {
+  descripcion: string;
+  cantidad: number;
+  unidad: string;
+}
+
 export interface DteInspectionRecord {
   id: string;
   delivery_id: string | null;
-  dte_number: string | null;
-  status: 'PENDING' | 'MATCH' | 'DISCREPANCY';
-  findings: string[];
+  folio_dte: string | null;
+  patente_detectada: string | null;
+  chofer_nombre: string | null;
+  chofer_rut: string | null;
+  rut_transportista: string | null;
+  fecha_emision: string | null;
+  items_detectados: DteItemRecord[];
+  desviacion_pct: number | null;
+  estado_recepcion: 'PENDING' | 'ACEPTADO' | 'ACEPTADO_CON_REPARO' | 'ESCALADO';
+  discrepancias: string[];
   raw_extraction: Record<string, unknown> | null;
   created_at: string;
 }
@@ -140,6 +180,12 @@ function buildSeedDatabase(): ObraPulseDatabase {
         patente_esperada: 'KJTR-48',
         contacto_operaciones: 'operaciones@acerospacifico.cl',
         estado: 'EN_RUTA',
+        minutos_atraso: 0,
+        llegada_porton_at: null,
+        discrepancias: [],
+        cuadrilla_afectada: 'Cuadrilla de 8 enfierradores (Losa Piso 6)',
+        horas_hombre_riesgo_por_hora: 8,
+        mensaje_cuadrilla: null,
         created_at: now,
         updated_at: now,
       },
@@ -161,6 +207,12 @@ function buildSeedDatabase(): ObraPulseDatabase {
         patente_esperada: 'PLXZ-92',
         contacto_operaciones: 'despachos@ceramicasdelsur.cl',
         estado: 'PROGRAMADO',
+        minutos_atraso: 0,
+        llegada_porton_at: null,
+        discrepancias: [],
+        cuadrilla_afectada: 'Cuadrilla de 4 instaladores (Terminaciones Piso 2)',
+        horas_hombre_riesgo_por_hora: 4,
+        mensaje_cuadrilla: null,
         created_at: now,
         updated_at: now,
       },
@@ -182,6 +234,12 @@ function buildSeedDatabase(): ObraPulseDatabase {
         patente_esperada: 'RTGH-15',
         contacto_operaciones: 'logistica@moldajesandinos.cl',
         estado: 'PROGRAMADO',
+        minutos_atraso: 0,
+        llegada_porton_at: null,
+        discrepancias: [],
+        cuadrilla_afectada: 'Cuadrilla de 6 carpinteros (Muros Piso 6)',
+        horas_hombre_riesgo_por_hora: 6,
+        mensaje_cuadrilla: null,
         created_at: now,
         updated_at: now,
       },
@@ -195,6 +253,8 @@ function buildSeedDatabase(): ObraPulseDatabase {
         in_full: 92,
         otif: 92,
         total_deliveries: 12,
+        alerta_preventiva: false,
+        incidencias: [],
         updated_at: now,
       },
       {
@@ -205,6 +265,8 @@ function buildSeedDatabase(): ObraPulseDatabase {
         in_full: 96,
         otif: 96,
         total_deliveries: 15,
+        alerta_preventiva: false,
+        incidencias: [],
         updated_at: now,
       },
       {
@@ -215,6 +277,8 @@ function buildSeedDatabase(): ObraPulseDatabase {
         in_full: 90,
         otif: 89,
         total_deliveries: 9,
+        alerta_preventiva: false,
+        incidencias: [],
         updated_at: now,
       },
     ],
@@ -264,4 +328,39 @@ export function appendAgentLog(
   db.agent_logs.push(record);
   saveDatabase(db);
   return record;
+}
+
+function normalizeText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export function findDeliveryById(
+  db: ObraPulseDatabase,
+  ocId: string
+): DeliveryRecord | undefined {
+  const target = normalizeText(ocId);
+  return db.deliveries.find(
+    (d) =>
+      normalizeText(d.id) === target ||
+      normalizeText(d.oc_number) === target ||
+      normalizeText(d.rfid_tag) === target
+  );
+}
+
+export function findProviderByIdOrName(
+  db: ObraPulseDatabase,
+  providerIdOrName: string
+): ProviderRecord | undefined {
+  const target = normalizeText(providerIdOrName);
+  return db.providers.find(
+    (p) =>
+      normalizeText(p.id) === target ||
+      normalizeText(p.name) === target ||
+      normalizeText(p.name).includes(target) ||
+      target.includes(normalizeText(p.name))
+  );
 }

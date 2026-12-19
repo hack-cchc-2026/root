@@ -1,11 +1,29 @@
 import { loadEnv } from '../env.ts';
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const FALLBACK_GEMINI_MODEL = 'gemini-flash-latest';
 
 const RETRYABLE_HTTP_STATUS = new Set([429, 500, 502, 503, 504]);
-const DEFAULT_TIMEOUT_MS = 30_000;
-const DEFAULT_MAX_RETRIES = 2;
+const DEFAULT_TIMEOUT_MS = 18_000;
+const DEFAULT_MAX_RETRIES = 1;
+const CIRCUIT_BREAKER_COOLDOWN_MS = 5 * 60 * 1000;
+
+const modelCooldownUntil = new Map<string, number>();
+
+function isModelInCooldown(model: string): boolean {
+  const until = modelCooldownUntil.get(model);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    modelCooldownUntil.delete(model);
+    return false;
+  }
+  return true;
+}
+
+function tripCircuitBreaker(model: string): void {
+  modelCooldownUntil.set(model, Date.now() + CIRCUIT_BREAKER_COOLDOWN_MS);
+}
 
 export type GeminiInlineMimeType =
   | 'image/png'
@@ -219,48 +237,78 @@ export async function generateGeminiContent(
   options?: GeminiClientOptions
 ): Promise<{ model: string; response: GeminiGenerateResponse }> {
   const { apiKey, model, timeoutMs, maxRetries } = resolveGeminiConfig(options);
-  const url = `${GEMINI_API_BASE}/${encodeURIComponent(model)}:generateContent`;
+  const rawCandidates =
+    model === FALLBACK_GEMINI_MODEL ? [model] : [model, FALLBACK_GEMINI_MODEL];
+  const healthyCandidates = rawCandidates.filter((m) => !isModelInCooldown(m));
+  const candidateModels = healthyCandidates.length > 0 ? healthyCandidates : rawCandidates;
 
   let lastError: Error | null = null;
 
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'x-goog-api-key': apiKey,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(request),
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+  for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+    const activeModel = candidateModels[mIdx];
+    const url = `${GEMINI_API_BASE}/${encodeURIComponent(activeModel)}:generateContent`;
+    const attemptsForModel = mIdx === 0 ? maxRetries + 1 : 2;
 
-      if (res.ok) {
-        const response = (await res.json()) as GeminiGenerateResponse;
-        return { model, response };
+    for (let attempt = 0; attempt < attemptsForModel; attempt++) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'x-goog-api-key': apiKey,
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(request),
+          signal: AbortSignal.timeout(mIdx === 0 ? timeoutMs : 30_000),
+        });
+
+        if (res.ok) {
+          modelCooldownUntil.delete(activeModel);
+          const response = (await res.json()) as GeminiGenerateResponse;
+          return { model: activeModel, response };
+        }
+
+        const errorText = (await res.text()).slice(0, 600);
+        const err = new Error(`Gemini API (${activeModel}) returned HTTP ${res.status}: ${errorText}`);
+        if (RETRYABLE_HTTP_STATUS.has(res.status)) {
+          lastError = err;
+          if (res.status === 429) {
+            tripCircuitBreaker(activeModel);
+            break;
+          }
+          if (attempt + 1 < attemptsForModel) {
+            await sleep(400 * 2 ** attempt);
+            continue;
+          }
+          tripCircuitBreaker(activeModel);
+          break;
+        }
+
+        throw err;
+      } catch (error) {
+        const normalized = error instanceof Error ? error : new Error(String(error));
+        const isTransient =
+          normalized.name === 'TimeoutError' ||
+          normalized.name === 'AbortError' ||
+          normalized instanceof TypeError;
+
+        if (isTransient) {
+          lastError = normalized;
+          if (attempt + 1 < attemptsForModel) {
+            await sleep(400 * 2 ** attempt);
+            continue;
+          }
+          tripCircuitBreaker(activeModel);
+          break;
+        }
+
+        throw normalized;
       }
+    }
 
-      const errorText = (await res.text()).slice(0, 600);
-      if (RETRYABLE_HTTP_STATUS.has(res.status) && attempt < maxRetries) {
-        await sleep(500 * 2 ** attempt);
-        continue;
-      }
-
-      throw new Error(`Gemini API returned HTTP ${res.status}: ${errorText}`);
-    } catch (error) {
-      const normalized = error instanceof Error ? error : new Error(String(error));
-      const isTransient =
-        normalized.name === 'TimeoutError' ||
-        normalized.name === 'AbortError' ||
-        normalized instanceof TypeError;
-
-      if (isTransient && attempt < maxRetries) {
-        lastError = normalized;
-        await sleep(500 * 2 ** attempt);
-        continue;
-      }
-
-      throw normalized;
+    if (mIdx + 1 < candidateModels.length) {
+      console.warn(
+        `[gemini] ${activeModel} en cooldown/no disponible (${lastError?.message ?? 'transient'}); usando fallback ${candidateModels[mIdx + 1]}`
+      );
     }
   }
 
