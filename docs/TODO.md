@@ -6,8 +6,26 @@ Prioridad: **P1** imprescindible · **P2** si va bien · **P3** si sobra tiempo
 
 Roles: **HW** hardware/firmware · **BE** backend/agente · **UI** panel/correo · **PD** pitch/datos. TODO: poner nombres.
 
+## Estado (actualizado sáb 02:00)
+Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
+
+**Listo**
+- App desplegada en un Worker: `api/` (Hono + D1) y `web/` (SvelteKit 3 estático) → https://obrapulse.mmoraga-m3.workers.dev
+- Esquema D1 migrado y seed cargado (local y remoto).
+- `POST /api/positions`: valida, guarda, recalcula la ETA y pasa la restricción a "en riesgo" (con token).
+- ETA, conflictos (ventana, grúa, partida con HH) y ventanas libres, con tests.
+
+**Siguiente en el camino crítico**
+1. B6 replay + reset → el camión "viaja" solo en la demo.
+2. U1 clientes Claude y Gmail en `api/` → ⛔ necesita secretos (API key de Anthropic, OAuth de Gmail).
+3. B5 + B7 agente → U2–U4 aprobación y avisos → U5 panel.
+
+**Necesita al equipo**
+- Secretos de Anthropic y Gmail (`wrangler secret put`), correos de prueba ficticios, nombres por rol, avisar a gabmarinh.
+- HW: F1 pinout y RC522; F4 grabar la ruta real a primera hora.
+
 ## Hitos
-- **Sáb 03:00**: app desplegada con esquema, seed y `POST /api/positions` respondiendo.
+- ✅ **Sáb 03:00**: app desplegada con esquema, seed y `POST /api/positions` respondiendo (logrado 02:00).
 - **Sáb 08:00**: ruta real grabada afuera (HW).
 - **Sáb 12:00**: end-to-end con replay: posición → ETA → choque → propuesta → correo → aprobación → avisos → panel mínimo.
 - **Control de avance (sáb)**: mostrar el end-to-end.
@@ -27,50 +45,50 @@ Roles: **HW** hardware/firmware · **BE** backend/agente · **UI** panel/correo 
 ---
 
 ## Hardware / firmware (HW)
-| # | P | Tarea | Hecho cuando |
-|---|---|---|---|
-| F1 | P1 | Confirmar board/PSRAM en `platformio.ini`, quitar HX711, agregar TinyGSM; pinout libre para RC522; leer UID | Compila un ejemplo de LILYGO; UID por serial; tabla en `02-hardware.md` |
-| F2 | P1 | Leer GNSS por serial | Lat/lon válidos con cielo abierto |
-| F3 | P1 | Portón: `POST /api/arrivals` por 4G con `GATE_TOKEN` | Pasar la tarjeta da `200` del backend desplegado |
-| F4 | P1 | Grabar ruta real afuera (punto cercano → obra) | `data/routes/real.json` con ≥ 50 puntos |
-| F5 | P2 | Feedback LED/buzzer + cola de llegadas sin señal | Corte de 1 min sin perder la llegada |
-| F6 | P2 | Maqueta: portón rotulado con el lector, camión de juguete con su tarjeta | Lista para demo |
+| # | Estado | P | Tarea | Hecho cuando |
+|---|---|---|---|---|
+| F1 | ⬜ | P1 | Confirmar board/PSRAM en `platformio.ini`, quitar HX711, agregar TinyGSM; pinout libre para RC522; leer UID | Compila un ejemplo de LILYGO; UID por serial; tabla en `02-hardware.md` |
+| F2 | ⬜ | P1 | Leer GNSS por serial | Lat/lon válidos con cielo abierto |
+| F3 | ⬜ | P1 | Portón: `POST /api/arrivals` por 4G con `GATE_TOKEN` | Pasar la tarjeta da `200` del backend desplegado |
+| F4 | ⬜ | P1 | Grabar ruta real afuera (punto cercano → obra) | `data/routes/real.json` con ≥ 50 puntos |
+| F5 | ⬜ | P2 | Feedback LED/buzzer + cola de llegadas sin señal | Corte de 1 min sin perder la llegada |
+| F6 | ⬜ | P2 | Maqueta: portón rotulado con el lector, camión de juguete con su tarjeta | Lista para demo |
 
 ## Backend / agente (BE)
-| # | P | Tarea | Hecho cuando |
-|---|---|---|---|
-| B1 | P1 | Esqueleto: workspaces, `api/` (Hono + D1) y `web/` (SvelteKit estático) en un Worker, desplegado | `/` y `/api/health` responden en la URL pública |
-| B2 | P1 | Migración con el esquema de `04-api.md` | Tablas en D1 remoto |
-| B3 | P1 | `ingestPosition` + `POST /api/positions` (entrada única para flota, replay y chofer) | `curl` actualiza `trucks.eta_ts` |
-| B4 | P1 | `calcular_eta`, `detectar_conflicto`, `buscar_ventana_libre` + test | Ruta `late-rebar` da ~40 min de atraso y choque con la grúa |
-| B5 | P1 | `runAgent` con tool use (cliente de `feat/agente`) + prompt (rol, autonomía, formato) | Con el choque, crea una propuesta coherente |
-| B6 | P1 | `/api/replay/start` + `/api/reset` | Demo repetible sin hardware |
-| B7 | P1 | Bloqueo en código de avisos sin propuesta aprobada | Test: `notificar_proveedor` falla con propuesta `pending` |
-| B8 | P1 | `/api/arrivals`: llegada, liberar restricción, puntaje | Tarjeta → restricción `released` |
-| B9 | P2 | Rechazo ajusta `alert_margin_min` | Rechazo cambia el margen |
-| B10 | P2 | Cron antes de cada ventana | Camión sin posición genera alerta |
-| B11 | P3 | Adaptador de una API de flota real (cron cada 1 min) | Posición real entra por `ingestPosition` |
-| B12 | P3 | Enlace del chofer `/track/:token` o aviso por correo | Posición/hora del chofer actualiza la ETA |
+| # | Estado | P | Tarea | Hecho cuando |
+|---|---|---|---|---|
+| B1 | ✅ | P1 | Esqueleto: workspaces, `api/` (Hono + D1) y `web/` (SvelteKit estático) en un Worker, desplegado | `/` y `/api/health` responden en la URL pública — https://obrapulse.mmoraga-m3.workers.dev |
+| B2 | ✅ | P1 | Migración con el esquema de `04-api.md` | Tablas en D1 remoto |
+| B3 | ✅ | P1 | `ingestPosition` + `POST /api/positions` (entrada única para flota, replay y chofer) | `curl` actualiza `trucks.eta_ts` — token `POSITIONS_TOKEN` en producción; ETA respecto al `ts` (replay con reloj simulado) |
+| B4 | ✅ | P1 | `calcular_eta`, `detectar_conflicto`, `buscar_ventana_libre` + test | Ruta `late-rebar` da ~40 min de atraso y choque con la grúa — `api/src/lib/eta.ts` + 7 tests; escenario del guion inline (el archivo `late-rebar.json` es D2) |
+| B5 | ⬜ | P1 | `runAgent` con tool use (cliente de `feat/agente`) + prompt (rol, autonomía, formato) | Con el choque, crea una propuesta coherente |
+| B6 | ⬜ | P1 | `/api/replay/start` + `/api/reset` | Demo repetible sin hardware |
+| B7 | ⬜ | P1 | Bloqueo en código de avisos sin propuesta aprobada | Test: `notificar_proveedor` falla con propuesta `pending` |
+| B8 | ⬜ | P1 | `/api/arrivals`: llegada, liberar restricción, puntaje | Tarjeta → restricción `released` |
+| B9 | ⬜ | P2 | Rechazo ajusta `alert_margin_min` | Rechazo cambia el margen |
+| B10 | ⬜ | P2 | Cron antes de cada ventana | Camión sin posición genera alerta |
+| B11 | ⬜ | P3 | Adaptador de una API de flota real (cron cada 1 min) | Posición real entra por `ingestPosition` |
+| B12 | ⬜ | P3 | Enlace del chofer `/track/:token` o aviso por correo | Posición/hora del chofer actualiza la ETA |
 
 ## Panel / correo (UI)
-| # | P | Tarea | Hecho cuando |
-|---|---|---|---|
-| U1 | P1 | Integrar `agent/claude.ts` y `agent/gmail.ts` de `feat/agente` en `api/src/` | Correo de prueba sale desde el Worker |
-| U2 | P1 | Vista `web/` `approve/[token]` + `GET/POST /api/proposals/:token` | Aprobar desde el celular cambia el estado |
-| U3 | P1 | Plantilla del correo de propuesta | Se entiende en 5 s en un celular |
-| U4 | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos |
-| U5 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector |
-| U6 | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay |
-| U7 | P2 | Puntaje por proveedor | Cambia tras la llegada |
+| # | Estado | P | Tarea | Hecho cuando |
+|---|---|---|---|---|
+| U1 | ⬜ | P1 | Integrar `agent/claude.ts` y `agent/gmail.ts` de `feat/agente` en `api/src/` | Correo de prueba sale desde el Worker |
+| U2 | ⬜ | P1 | Vista `web/` `approve/[token]` + `GET/POST /api/proposals/:token` | Aprobar desde el celular cambia el estado |
+| U3 | ⬜ | P1 | Plantilla del correo de propuesta | Se entiende en 5 s en un celular |
+| U4 | ⬜ | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos |
+| U5 | ⬜ | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector |
+| U6 | ⬜ | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay |
+| U7 | ⬜ | P2 | Puntaje por proveedor | Cambia tras la llegada |
 
 ## Pitch / datos (PD)
-| # | P | Tarea | Hecho cuando |
-|---|---|---|---|
-| D1 | P1 | Datos sintéticos + seed (`05-datos-sinteticos.md` sin TODO) | Seed carga en D1 |
-| D2 | P1 | Ruta sintética `late-rebar` | Replay produce el choque del guion |
-| D3 | P1 | Guion y ensayo (`06-demo.md`) | Demo en 3 min |
-| D4 | P1 | Mentoría con Cristóbal López (`08-mentorias.md`) | Notas escritas |
-| D5 | P1 | Láminas del pitch con cifras Gemines | Revisadas por el equipo |
-| D6 | P1 | Video de respaldo | Archivo local |
-| D7 | P1 | Ficha + `decisiones.md` + `09-declaracion.md` al día | **Dom 09:00** |
-| D8 | P3 | Guías de despacho impresas (correcta y con faltante) | Listas para foto en portón |
+| # | Estado | P | Tarea | Hecho cuando |
+|---|---|---|---|---|
+| D1 | 🟡 | P1 | Datos sintéticos + seed (`05-datos-sinteticos.md` sin TODO) | Seed carga en D1 — `data/seed.sql` cargado en local y remoto; faltan coords reales de la obra, UID de tarjetas y correos de prueba (fuera del repo) |
+| D2 | ⬜ | P1 | Ruta sintética `late-rebar` | Replay produce el choque del guion |
+| D3 | ⬜ | P1 | Guion y ensayo (`06-demo.md`) | Demo en 3 min |
+| D4 | ⬜ | P1 | Mentoría con Cristóbal López (`08-mentorias.md`) | Notas escritas |
+| D5 | ⬜ | P1 | Láminas del pitch con cifras Gemines | Revisadas por el equipo |
+| D6 | ⬜ | P1 | Video de respaldo | Archivo local |
+| D7 | ⬜ | P1 | Ficha + `decisiones.md` + `09-declaracion.md` al día | **Dom 09:00** |
+| D8 | ⬜ | P3 | Guías de despacho impresas (correcta y con faltante) | Listas para foto en portón |
