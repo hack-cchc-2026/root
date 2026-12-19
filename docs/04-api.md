@@ -50,9 +50,12 @@ Los enlaces **no deciden con un GET**: Gmail y los antivirus abren los enlaces s
 | GET | `/api/proposals/:token` | Datos de la propuesta para esa vista (no cambia nada) |
 | POST | `/api/proposals/:token` | `{ "decision": "approve" \| "reject", "comment"?: string }` |
 
-- Aprobar → aplica el plan (mueve ventana/cuadrilla) y dispara `notificar_proveedor` y `notificar_capataz`.
-- Rechazar → no avisa a nadie y ajusta `alert_margin_min`.
-- Idempotente: un token ya decidido devuelve `409`.
+| GET | `/api/admin/proposals` | **ADMIN_TOKEN.** Enlaces de aprobación de las propuestas pendientes (demo sin Gmail) |
+
+- `GET /api/proposals/:token` → `{ ok, proposal: { id, order_id, kind, status, material, supplier, eta_ts, delay_min, old_start, old_end, new_start, new_end, resource, summary, crew_changes: [{ crew_id, crew, foreman, activity_id, activity }], created_at, decided_at, comment } }` · `404`.
+- Aprobar → en una transacción libera la ventana vieja, ocupa la nueva, mueve la OC y reasigna las cuadrillas del plan; después el agente (`decision`) envía los avisos. Rechazar → no avisa a nadie y sube `alert_margin_min` del proveedor en 5 min (tope 30).
+- `200` `{ ok, status: "approved" | "rejected", proposal_id }` · `400` cuerpo inválido · `404` token desconocido · `409` ya decidida (también con dos clics simultáneos).
+- El token (UUID aleatorio) es la credencial: nunca sale en `/api/dashboard` ni en `events`. `comment` hasta 500 caracteres.
 
 ## 3. Panel y demo
 
@@ -84,7 +87,7 @@ Los enlaces **no deciden con un GET**: Gmail y los antivirus abren los enlaces s
 - `trucks.status`: `pending` sin posición; `at_gate` dentro de la geocerca esperando la tarjeta RFID; `arrived` con llegada registrada o restricción liberada. `position` = última posición (`null` si no hay) con distancia por camino estimada a la obra.
 - `windows`: solo las del día local de `now`; `order_id`/`material`/`restriction` son `null` en ventanas libres.
 - `events`: los 20 más recientes, del más nuevo al más viejo.
-- Pendiente: `proposals` (U2).
+- `proposals`: las 10 últimas `{ id, order_id, kind, status, created_at, decided_at, summary, new_start, new_end }`, sin token.
 
 Replay "perezoso": los Workers no mantienen un loop vivo minutos, así que no hay nada corriendo en segundo plano; cada tick avanza lo que corresponde. Un `UPDATE` con guarda evita que dos paneles ingieran los mismos puntos. Cada tick ingiere su lote en dos viajes a D1 (`ingestPositions`): por punto, la latencia de la D1 remota hacía que el replay se atrasara y avanzara a saltos. Las posiciones del replay entran por `ingestPosition`, igual que una flota real.
 
@@ -101,7 +104,7 @@ type AgentEvent =
   | { trigger: 'arrival'; truck_id: string }
   | { trigger: 'decision'; proposal_id: number }
 
-export async function runAgent(env: Env, event: AgentEvent): Promise<{ actions: string[] }>
+export async function runAgent(env: AgentEnv, event: AgentEvent, now: number): Promise<{ actions: string[] }>
 ```
 
 Herramientas (entradas = `input_schema` de Claude):
@@ -110,14 +113,17 @@ Herramientas (entradas = `input_schema` de Claude):
 |---|---|---|
 | `calcular_eta` | `{ truck_id }` | `{ eta_ts, distance_km, speed_kmh, window_start, delay_min }` |
 | `detectar_conflicto` | `{ order_id }` | `{ conflicts: [{ type: 'window'\|'crane'\|'activity'\|'crew', detail, window_id?, activity_id? }] }` |
-| `buscar_ventana_libre` | `{ date, resource: 'crane'\|'gate' }` | `{ windows: [{ id, start_at, end_at }] }` |
-| `proponer_plan` | `{ order_id, new_window_id?, crew_changes?: [{ crew_id, activity_id }], summary }` | `{ proposal_id, token }` |
+| `buscar_ventana_libre` | `{ order_id }` | `{ resource, after, windows: [{ id, start, end }] }` (mismo recurso, después de la ETA, que quepa la descarga y antes del corte) |
+| `proponer_plan` | `{ order_id, new_window_id: number \| null, crew_changes: [{ crew_id, activity_id }], summary }` | `{ ok, proposal_id }` (sin token) · error si la ventana no está libre, es de otro recurso o ya hay una propuesta pendiente |
 | `enviar_correo_aprobacion` | `{ proposal_id }` | `{ ok, message_id }` |
 | `notificar_proveedor` | `{ proposal_id, message }` | `{ ok, message_id }` · `{ ok: false, error }` si la propuesta no está `approved` o no mueve la ventana |
 | `notificar_capataz` | `{ proposal_id, crew_id, message }` | ídem; además falla si la cuadrilla no está en `crew_changes` del plan |
-| `liberar_restriccion` | `{ order_id }` | `{ ok }` |
-| `registrar_cumplimiento` | `{ truck_id }` | `{ arrival_id, delay_min, on_time }` |
-| `actualizar_puntaje_proveedor` | `{ supplier_id }` | `{ on_time_pct }` |
+
+Implementación (`api/src/agent/run.ts`): loop manual con el SDK oficial (`@anthropic-ai/sdk`), modelo `claude-opus-5-5`, esfuerzo `medium`, máximo 8 turnos, herramientas con `strict: true` y respaldo del servidor ante rechazos (`fallbacks: "default"`). Cada disparador tiene su set de herramientas: `eta_changed` y `window_check` solo pueden analizar y proponer; `decision` solo puede avisar. Corre en `waitUntil` con el reloj de la demo, y cada paso queda en `events` (`agent_tool`, `agent_done`, `agent_error`; `agent_skipped` sin `ANTHROPIC_API_KEY`). La llegada al portón no llama al agente: liberar la restricción y actualizar el puntaje es código (B8).
+
+Disparadores: `became_at_risk` en `/api/positions` y `/api/replay/tick` → `eta_changed`; aprobación → `decision`; cron cada 5 min → `window_check` (B10: ventana en < 60 min, restricción abierta y camión sin posición hace > 15 min; una vez por ventana; no corre con un replay cargado).
+
+Correo (`api/src/mail/`): Gmail de `feat/agente`. Sin las credenciales de Gmail, cada correo queda como `mail_dry_run` en `events` y la demo sigue. `MAIL_TO_OVERRIDE` manda todo a un correo de prueba (el seed solo tiene direcciones `@example.com`). Secretos: `ANTHROPIC_API_KEY`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_FROM`, `MAIL_TO_OVERRIDE` (ver `api/.dev.vars.example`). `APP_URL` (pública) va en `wrangler.toml`.
 
 Avisos a terceros (`api/src/agent/notify.ts`, B7): la regla vive en código. Las herramientas reciben `proposal_id` y toman la ventana y la cuadrilla **del plan aprobado** (`plan_json`: `{ new_window_id?, crew_changes?: [{ crew_id, activity_id }], summary }`), no de la entrada del modelo; Claude solo redacta `message`. Un intento bloqueado no envía nada y queda en `events` (`notification_blocked`); un aviso enviado queda como `notify_supplier` / `notify_foreman`. El envío se inyecta (`SendMail`, misma forma que `sendGmailMessage`).
 

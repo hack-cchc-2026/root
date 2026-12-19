@@ -18,9 +18,9 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 - 🟡 Panel mínimo (U5): `GET /api/dashboard` + panel shadcn-svelte (agenda grúa/portón, camión, restricciones, bitácora, iniciar/reiniciar). Probado en local y commiteado en `dev/obra`; **falta deploy** (`npm run deploy`) y verlo en el proyector. Local: `npm run dev` desde la raíz.
 
 **Siguiente en el camino crítico**
-1. U1 clientes Claude y Gmail en `api/` → ⛔ necesita secretos (API key de Anthropic, OAuth de Gmail).
-2. B5 + B7 agente (se dispara con `became_at_risk`) → U2–U4 aprobación y avisos → propuestas en el panel (U5).
-3. Sin secretos, en paralelo: U2 con datos de prueba (B7 listo). (B8 listo en local: falta `GATE_TOKEN` en producción y cargar los UID reales en el seed.)
+1. **Backend completo en local** (agente, propuestas, aprobación, avisos, cron, llegada). Falta: secretos (`ANTHROPIC_API_KEY`, Gmail, `MAIL_TO_OVERRIDE`, `GATE_TOKEN`) con `wrangler secret put`, migración 0003 remota, deploy, y **probar el agente con la clave real**.
+2. U2 página `/approve/[token]` en `web/` (el backend ya responde).
+3. Propuestas en el panel (U5) y UID reales de las tarjetas en el seed.
 
 **Necesita al equipo**
 - Secretos: Anthropic y Gmail (`wrangler secret put`); correos de prueba ficticios; nombres por rol; avisar a gabmarinh.
@@ -63,22 +63,22 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | B2 | ✅ | P1 | Migración con el esquema de `04-api.md` | Tablas en D1 remoto |
 | B3 | ✅ | P1 | `ingestPosition` + `POST /api/positions` (entrada única para flota, replay y chofer) | `curl` actualiza `trucks.eta_ts` — token `POSITIONS_TOKEN` en producción; ETA respecto al `ts` (replay con reloj simulado) |
 | B4 | ✅ | P1 | `calcular_eta`, `detectar_conflicto`, `buscar_ventana_libre` + test | Ruta `late-rebar` da ~40 min de atraso y choque con la grúa — `api/src/lib/eta.ts` + 7 tests; escenario del guion inline (el archivo `late-rebar.json` es D2) |
-| B5 | ⬜ | P1 | `runAgent` con tool use (cliente de `feat/agente`) + prompt (rol, autonomía, formato) | Con el choque, crea una propuesta coherente |
+| B5 | 🟡 | P1 | `runAgent` con tool use (cliente de `feat/agente`) + prompt (rol, autonomía, formato) | Con el choque, crea una propuesta coherente — `api/src/agent/` con SDK oficial; herramientas probadas contra D1 local; **falta correrlo con `ANTHROPIC_API_KEY`** |
 | B6 | ✅ | P1 | `/api/replay/start` + `/api/reset` | Demo repetible sin hardware — replay perezoso + reset con `ADMIN_TOKEN`, desplegado (migración 0002 remota) |
 | B7 | ✅ | P1 | Bloqueo en código de avisos sin propuesta aprobada | Test: `notificar_proveedor` falla con propuesta `pending` — `api/src/agent/notify.ts` + 5 tests; envío inyectado, falta conectar Gmail (U1) |
 | B8 | ✅ | P1 | `/api/arrivals`: llegada, liberar restricción, puntaje | Tarjeta → restricción `released` — `api/src/lib/arrivals.ts` + 3 tests; probado en local (37 min tarde, `late` +1, repetida no suma). Falta `wrangler secret put GATE_TOKEN` y deploy |
-| B9 | ⬜ | P2 | Rechazo ajusta `alert_margin_min` | Rechazo cambia el margen |
-| B10 | ⬜ | P2 | Cron antes de cada ventana | Camión sin posición genera alerta |
+| B9 | ✅ | P2 | Rechazo ajusta `alert_margin_min` | Rechazo cambia el margen — +5 min, tope 30; probado en local |
+| B10 | ✅ | P2 | Cron antes de cada ventana | Camión sin posición genera alerta — `lib/window-check.ts` + tests; no corre con replay cargado |
 | B11 | ⬜ | P3 | Adaptador de una API de flota real (cron cada 1 min) | Posición real entra por `ingestPosition` |
 | B12 | ⬜ | P3 | Enlace del chofer `/track/:token` o aviso por correo | Posición/hora del chofer actualiza la ETA |
 
 ## Panel / correo (UI)
 | # | Estado | P | Tarea | Hecho cuando |
 |---|---|---|---|---|
-| U1 | ⬜ | P1 | Integrar `agent/claude.ts` y `agent/gmail.ts` de `feat/agente` en `api/src/` | Correo de prueba sale desde el Worker |
-| U2 | ⬜ | P1 | Vista `web/` `approve/[token]` + `GET/POST /api/proposals/:token` | Aprobar desde el celular cambia el estado |
-| U3 | ⬜ | P1 | Plantilla del correo de propuesta | Se entiende en 5 s en un celular |
-| U4 | ⬜ | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos |
+| U1 | 🟡 | P1 | Integrar `agent/claude.ts` y `agent/gmail.ts` de `feat/agente` en `api/src/` | Correo de prueba sale desde el Worker — Gmail en `api/src/mail/`, Claude con SDK; sin secretos queda `mail_dry_run`; **falta probar con credenciales** |
+| U2 | 🟡 | P1 | Vista `web/` `approve/[token]` + `GET/POST /api/proposals/:token` | Aprobar desde el celular cambia el estado — backend listo y probado (409, ventana movida); **falta la página** |
+| U3 | ✅ | P1 | Plantilla del correo de propuesta | Se entiende en 5 s en un celular — `sendApprovalEmail` en `lib/proposals.ts` |
+| U4 | 🟡 | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos — agente `decision` + B7; probado en dry run; falta Gmail real |
 | U5 | 🟡 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector — `GET /api/dashboard` + panel shadcn-svelte (agenda, camión, restricciones, bitácora, iniciar/reiniciar); falta deploy, propuestas (U2) y verlo en el proyector |
 | U6 | ⬜ | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay |
 | U7 | ⬜ | P2 | Puntaje por proveedor | Cambia tras la llegada |

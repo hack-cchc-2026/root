@@ -29,6 +29,7 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | TinyGSM (fork de LILYGO, `lewisxhe/TinyGSM-fork`) | Módem SIM7670G, GNSS y TLS por 4G |
 | MFRC522 (Arduino) | Lector RFID |
 | Hono | API en Cloudflare Workers |
+| @anthropic-ai/sdk | Cliente oficial de la API de Claude para el agente |
 | SvelteKit + adapter-static | Panel, aprobación y página del camionero |
 | shadcn-svelte, bits-ui, Tailwind CSS v4, tailwind-variants, tw-animate-css, Lucide (íconos), Geist (fuente) | Componentes y estilos del panel |
 | TODO | — |

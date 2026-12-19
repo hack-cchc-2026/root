@@ -13,14 +13,13 @@ Propósito: qué hace el agente, con qué herramientas y hasta dónde llega solo
 |---|---|---|
 | `calcular_eta(truck_id)` | ETA según distancia restante y velocidad reciente | Código |
 | `detectar_conflicto(order_id)` | Choque de la ETA con ventana, grúa, partida y cuadrilla | Código |
-| `buscar_ventana_libre(fecha, recurso)` | Ventanas libres de grúa/portón | Código |
-| `proponer_plan(order_id)` | Guarda el plan propuesto (mover ventana, reasignar cuadrilla) con token | Claude redacta |
-| `enviar_correo_aprobacion(proposal_id)` | Correo al jefe de obra con enlace Aprobar/Rechazar | — |
+| `buscar_ventana_libre(order_id)` | Ventanas libres del mismo recurso después de la ETA | Código |
+| `proponer_plan(order_id, new_window_id, crew_changes, summary)` | Guarda el plan (mover ventana, reasignar cuadrilla); el código valida que la ventana esté libre | Claude redacta el resumen |
+| `enviar_correo_aprobacion(proposal_id)` | Correo al jefe de obra con enlace Aprobar/Rechazar (plantilla en código con datos de D1) | — |
 | `notificar_proveedor(proposal_id, mensaje)` | Aviso de la nueva ventana del plan aprobado (falla si no está aprobada) | Claude redacta |
 | `notificar_capataz(proposal_id, crew_id, mensaje)` | Aviso de cambio de tarea a una cuadrilla del plan aprobado (ídem) | Claude redacta |
-| `liberar_restriccion(order_id)` | Restricción → `released` | Código |
-| `registrar_cumplimiento(truck_id)` | Llegada: a tiempo/atrasado y minutos de desvío | Código |
-| `actualizar_puntaje_proveedor(supplier_id)` | Recalcula puntualidad | Código |
+
+Liberar la restricción, registrar el cumplimiento y actualizar el puntaje no son herramientas del agente: los hace `POST /api/arrivals` en código (B8), sin LLM.
 
 ## Reglas de autonomía
 - Puede: seguir, calcular, alertar, redactar y enviar el correo de aprobación al jefe de obra.
