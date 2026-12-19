@@ -58,3 +58,4 @@ Propósito: trazabilidad de cada decisión técnica y su motivo (25% de la rúbr
 | 2026-12-19 | La idea de ruido se trabaja en la rama `dev/planner`, no en `dev/ruido` | Decisión del equipo: una rama menos que mantener; el código del planner que no sirve ya se sacó |
 | 2026-12-19 | Eliminar ObraPulse del repo y renombrar Worker y D1 a `root-ruido` (D1 nueva, esquema en una sola migración) | Decisión del equipo: el proyecto anterior quedó atrás y el nombre confundía. La historia queda en este archivo y en git |
 | 2026-12-19 | Sin cron por ahora: `weekly` y `daily` se disparan desde el panel (`/api/admin/run/:job`) | El reloj de la demo es simulado; un cron real dispararía al agente fuera del guion |
+| 2026-12-19 | Medir con el sensor ESP32, no con el celular; se descarta la página `/sensor` | Decisión del equipo: el firmware se trabaja en paralelo y el backend solo expone `POST /api/noise` |

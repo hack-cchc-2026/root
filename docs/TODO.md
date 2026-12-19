@@ -19,17 +19,17 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 | 5 | ✅ | `POST /api/noise` con `NOISE_TOKEN` (fail-closed) + Leq de 1 min | Test de la media energética; 401 sin token |
 | 6 | ✅ | `noise_rules.ts`: excedencia ≥ 3 min, fuera de horario > 55, faena → capataz, escalamiento a los 15 min | Tests con series sintéticas |
 | 7 | ✅ | Agente: triggers y herramientas de `03-agente.md`; bloqueo de vecinos/municipio | Test: `notificar_vecinos` falla sin aprobación; expediente armado. Falta probar `daily_plan` |
-| 8 | ⬜ | Sensor plan B `/sensor/[id]` (Web Audio, offset, Wake Lock, POST cada 10 s) | Celular real en la URL pública mueve el medidor del panel |
+| 8 | ➖ | ~~Sensor plan B `/sensor/[id]` en el celular~~ | Descartado: se mide con el sensor ESP32 (firmware lo ve otra parte del equipo, contrato en `04-api.md`) |
 | 9 | ⬜ | Vecino `/vecino/[token]`: calendario 3 semanas + "Reportar ruido ahora" | El reclamo dispara `complaint` |
-| 10 | ⬜ | Panel `/`: medidor + última hora con umbral, faena y capataz, avisos con fecha límite, alertas y reclamos, mapa, bitácora | Se lee en el proyector |
+| 10 | ✅ | Panel `/`: medidor + última hora con umbral, faena y capataz, avisos con fecha límite, alertas y reclamos, mapa, bitácora, botones de operador | Probado en local con muestras sintéticas; falta verlo en el proyector |
 | 11 | ✅ | Reloj simulado + `/api/admin/day/advance`, `/api/admin/run/{weekly,daily}`, `/api/reset` | Reset deja el 25-mar-2027 |
 | — | ✅ | `/approve/[token]` para avisos, respuestas (con expediente) y reclasificación | svelte-check sin errores |
-| — | ⬜ | Desplegar: crear D1 `root-ruido`, migrar, secretos (`ADMIN_TOKEN`, `NOISE_TOKEN`, `ANTHROPIC_API_KEY`, Gmail, `DEMO_EMAIL_*`), deploy, reset, y probar en la URL pública con `/sensor` desde un celular | Guion completo en producción |
+| — | ⬜ | Desplegar: crear D1 `root-ruido`, migrar, secretos (`ADMIN_TOKEN`, `NOISE_TOKEN`, `ANTHROPIC_API_KEY`, Gmail, `DEMO_EMAIL_*`), deploy, reset, y probar en la URL pública con el sensor ESP32 enviando a `/api/noise` | Guion completo en producción |
 
 ## P1 — sensor físico y reprogramación
 | # | Estado | Tarea |
 |---|---|---|
-| 12 | ⬜ | Firmware del sensor desde cero (INMP441 I2S, Leq 10 s, ponderación A IIR, LTE/WiFi, buffer) |
+| 12 | 🟡 | Firmware del sensor desde cero (otra parte del equipo) (INMP441 I2S, Leq 10 s, ponderación A IIR, LTE/WiFi, buffer) |
 | 13 | ⬜ | Reprogramación: 2 días seguidos con excedencia → proponer franja u holgura sin tocar la ruta crítica (`schedule.ts`) |
 | 14 | ⬜ | Informe mensual imprimible (avisos, excedencias, reclamos y respuestas) |
 
