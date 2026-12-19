@@ -18,7 +18,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 - 🟡 Panel mínimo (U5): `GET /api/dashboard` + panel shadcn-svelte (agenda grúa/portón, camión, restricciones, bitácora, iniciar/reiniciar). Desplegado; falta verlo en el proyector. Local: `npm run dev` desde la raíz.
 
 **Siguiente en el camino crítico**
-1. **Backend completo en local** (agente, propuestas, aprobación, avisos, cron, llegada). Desplegado con secretos; alerta → propuesta → correo probado en producción. Falta probar aprobar → avisos y la llegada con tarjeta.
+1. ✅ **Backend completo y desplegado.** Alerta → propuesta → correo → aprobación en el celular → avisos al proveedor y al capataz probado en producción. Falta probar la llegada por QR en producción.
 2. ✅ U2 página `/approve/[token]` desplegada; aprobación desde el celular probada en producción.
 3. ✅ **U8 llegada por QR** lista en local; falta migración 0004 + seed remotos y deploy.
 4. Propuestas en el panel (U5).
@@ -80,7 +80,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | U1 | ✅ | P1 | Integrar `agent/claude.ts` y `agent/gmail.ts` de `feat/agente` en `api/src/` | Correo de prueba sale desde el Worker — Gmail en `api/src/mail/`, Claude con SDK; correo real recibido en producción (vía `MAIL_TO_OVERRIDE`) |
 | U2 | ✅ | P1 | Vista `web/` `approve/[token]` + `GET/POST /api/proposals/:token` | Aprobar desde el celular cambia el estado — página shadcn-svelte (detalle, comentario, Aprobar/Rechazar, estado ya decidido) probada en local (aprobar 200, segundo intento 409, rechazar 200, token desconocido 404) y desplegada; aprobación real desde el celular en producción |
 | U3 | ✅ | P1 | Plantilla del correo de propuesta | Se entiende en 5 s en un celular — `sendApprovalEmail` en `lib/proposals.ts` |
-| U4 | 🟡 | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos — agente `decision` + B7; en producción llegó el del proveedor (ventana 12:00–13:00). El del capataz no salió porque el plan no reasignaba la cuadrilla (correcto según B7): ahora `detectar_conflicto` ofrece tareas sin material pendiente (Prearmado de fierro piso 9) y el prompt pide reasignar; falta deploy y ensayo |
+| U4 | ✅ | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos — probado en producción: el agente propone mover a 12:00 y reasignar a Enfierradores A al prearmado de fierro piso 9; al aprobar llegan el correo al proveedor (nueva ventana) y al capataz (cambio de tarea) |
 | U5 | 🟡 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector — `GET /api/dashboard` + panel shadcn-svelte (agenda, camión, restricciones, bitácora, iniciar/reiniciar); desplegado; tarjeta «Propuestas del agente» (estado, nueva ventana, cambios de cuadrilla, resumen, comentario; la pendiente resaltada) probada en local; falta deploy y verlo en el proyector |
 | U6 | ✅ | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay — tarjeta «Seguimiento» con Leaflet + OSM en gris: ruta planificada, tramo recorrido (rojo si está en riesgo), camión con OC y ETA, obra con su geocerca; probado en local con el replay; falta deploy |
 | U7 | ✅ | P2 | Puntaje por proveedor | Cambia tras la llegada — tarjeta «Puntualidad de proveedores» (% a tiempo, barra roja bajo 70%, a tiempo/tarde, margen de alerta); probado en local: llegada por QR sube 6→7 a tiempo; falta deploy |

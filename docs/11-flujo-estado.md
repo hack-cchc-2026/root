@@ -29,7 +29,7 @@ flowchart TD
     AG["Agente Claude: analiza, propone<br/>✅ B5 (probado en producción)"]:::listo
     MAIL["Correo de aprobación<br/>✅ U3 + U1 (llegó por Gmail)"]:::listo
     DEC["POST /api/proposals/:token<br/>aplica el plan · ✅ backend"]:::listo
-    AVISOS["Agente: avisos proveedor y capataz<br/>🟡 U4 (dry run local, falta prod)"]:::parcial
+    AVISOS["Agente: avisos proveedor y capataz<br/>✅ U4 (probado en producción)"]:::listo
     ARR["POST /api/arrivals: libera restricción<br/>y puntaje · ✅ B8 (local)"]:::listo
     PANEL["Panel en proyector<br/>🟡 U5 (mapa, propuestas y puntaje; falta proyector)"]:::parcial
   end
@@ -74,7 +74,7 @@ flowchart TD
 | 3 | ETA y conflicto (código) | ✅ | ETA, choque con ventana, grúa y partida con HH en riesgo; 31 tests | — |
 | 4 | Agente propone y envía el correo | ✅ | Probado en producción: propuso la ventana de 12:00 y llegó el correo | — |
 | 5 | Jefe de obra decide | ✅ | Página `/approve/[token]` + backend probados en local: aprobar mueve ventana y cuadrillas; rechazar sube el margen; doble clic da 409 | Deploy y abrir el enlace del correo real en el celular |
-| 6 | Avisos al proveedor y al capataz | 🟡 | Agente `decision` + bloqueo B7; probado en dry run local | Probar en producción con Gmail real |
+| 6 | Avisos al proveedor y al capataz | ✅ | Agente `decision` + bloqueo B7; probado en producción: correo al proveedor (nueva ventana) y al capataz (cambio de tarea al prearmado) | — |
 | 7 | Llegada en la obra | 🟡 | QR (U8): el chofer muestra el QR, el bodeguero lo escanea y confirma; probado en local (restricción liberada, puntaje, repetido no suma). Portón RFID como opcional | Migración 0004 + seed remotos, deploy y probarlo con dos celulares |
 | 8 | Puntaje del proveedor | ✅ | Se actualiza en cada llegada (`on_time` / `late`) y se ve en el panel con el margen de alerta (U7) | — |
 | — | Panel en el proyector | 🟡 | Agenda, camión, restricciones, propuestas del agente, puntualidad de proveedores, bitácora, iniciar/reiniciar | Verlo en el proyector; mapa (U6, P2) |
@@ -83,7 +83,7 @@ flowchart TD
 
 | # | Caso | Disparador | Qué hace ObraPulse | Estado | Cómo se probó |
 |---|---|---|---|---|---|
-| C1 | **Camino feliz con atraso** | Replay: fierro OC-1001 cae en un taco | Restricción en riesgo → agente propone 12:00 → correo → aprobación → avisos → llegada libera la restricción → puntaje | 🟡 | Hasta el correo, en producción. Aprobar → avisos: local. Llegada: local con `curl` |
+| C1 | **Camino feliz con atraso** | Replay: fierro OC-1001 cae en un taco | Restricción en riesgo → agente propone 12:00 → correo → aprobación → avisos → llegada libera la restricción → puntaje | 🟡 | Hasta los avisos, en producción (proveedor + capataz con reasignación al prearmado). Llegada por QR: local |
 | C2 | Sin choque | Camión con ETA dentro de la ventana + margen | Solo actualiza el panel; no llama al agente | ✅ | Tests de ETA; en el replay, antes de las 08:43 no pasa nada |
 | C3 | Rechazo | Jefe de obra rechaza | No avisa a nadie; sube el margen del proveedor 5 min (tope 30) | ✅ | Local: margen 10 → 15 |
 | C4 | Doble decisión | Dos clics o enlace abierto dos veces | La segunda responde 409; el plan se aplica una vez | ✅ | Local |
