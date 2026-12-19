@@ -99,6 +99,8 @@
     const d = e.detail ?? {};
     if (e.type === 'restriction_status')
       return `${d.order_id}: ${STATUS[String(d.from)]?.label ?? d.from} → ${STATUS[String(d.to)]?.label ?? d.to} (ETA ${hhmm(d.eta_ts as number)}, atraso ${d.delay_min} min)`;
+    if (e.type === 'arrival')
+      return `${d.order_id}: llegó al portón (${d.truck_id}) · ${d.on_time ? 'a tiempo' : `${d.delay_min} min tarde`}`;
     return `${e.type} ${JSON.stringify(d)}`;
   }
 </script>

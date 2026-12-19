@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
+import { parseArrival, registerArrival } from './lib/arrivals.ts';
 import { getDashboard } from './lib/dashboard.ts';
 import { ingestPosition, parsePosition } from './lib/positions.ts';
 import { ROUTES, resetDemo, startReplay, tickReplay } from './lib/replay.ts';
@@ -12,12 +13,14 @@ export type Bindings = {
   POSITIONS_TOKEN: string;
   /** Demo operator: start replay and reset. The repo is public, so these must not be open. */
   ADMIN_TOKEN: string;
+  /** Connected gate (LILYGO + RC522): POST /api/arrivals. */
+  GATE_TOKEN: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();
 
 /** Bearer check against a secret. Fail closed: an unset secret rejects everyone. */
-const tokenAuth = (secret: 'POSITIONS_TOKEN' | 'ADMIN_TOKEN') =>
+const tokenAuth = (secret: 'POSITIONS_TOKEN' | 'ADMIN_TOKEN' | 'GATE_TOKEN') =>
   createMiddleware<{ Bindings: Bindings }>(async (c, next) => {
     const token = c.env[secret];
     if (!token) return c.json({ ok: false, error: `${secret} not configured` }, 503);
@@ -43,6 +46,15 @@ const routes = app
     const result = await ingestPosition(c.env.DB, input);
     if (!result) return c.json({ ok: false as const, error: 'unknown vehicle_id' }, 404);
     // TODO(B5): if result.became_at_risk → runAgent({ trigger: 'eta_changed', truck_id }) via c.executionCtx.waitUntil
+    return c.json({ ok: true as const, ...result });
+  })
+  .post('/api/arrivals', tokenAuth('GATE_TOKEN'), async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const input = parseArrival(body);
+    if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
+    const result = await registerArrival(c.env.DB, input, now(), ROUTES);
+    if (!result) return c.json({ ok: false as const, error: 'unknown card' }, 404);
+    // TODO(B5): if !result.duplicate → runAgent({ trigger: 'arrival', truck_id }) via c.executionCtx.waitUntil
     return c.json({ ok: true as const, ...result });
   })
   .post('/api/replay/start', tokenAuth('ADMIN_TOKEN'), async (c) => {

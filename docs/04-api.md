@@ -32,8 +32,11 @@ Headers: `Authorization: Bearer <GATE_TOKEN>`
 ```json
 { "gate": "gate-1", "uid": "04A1B2C3", "ts": 1766152700 }
 ```
-- `uid` en hex mayúsculas sin separadores.
-- `200` `{ "ok": true, "truck_id": "truck-1", "order_id": "OC-1001", "delay_min": 42, "on_time": false }` · `404` tarjeta desconocida
+- `uid`: 4–10 bytes en hex; se normaliza a mayúsculas sin separadores (`04:a1:b2:c3` → `04A1B2C3`). `ts` opcional (por defecto, la hora del servidor).
+- Con el replay activo para ese camión, la llegada se mide con la **hora simulada** (la ventana vive en ese reloj); el `ts` del equipo se ignora.
+- A tiempo = llega antes del inicio de la ventana (`delay_min` redondeado = 0). En una transacción: inserta en `arrivals`, suma `on_time` o `late` al proveedor, libera la restricción y registra eventos (`arrival` y `restriction_status`).
+- `200` `{ "ok": true, "truck_id": "truck-1", "order_id": "OC-1001", "ts": 1766152700, "delay_min": 37, "on_time": false, "duplicate": false }` · `400` cuerpo inválido · `401` token incorrecto · `404` tarjeta desconocida · `503` `GATE_TOKEN` no configurado
+- Pasar la tarjeta otra vez devuelve la primera llegada con `"duplicate": true` y no cambia nada.
 
 ---
 

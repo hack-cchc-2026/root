@@ -21,3 +21,10 @@ export function dueUntil(points: RoutePoint[], from: number, elapsedSim: number)
   while (i < points.length && points[i].t <= elapsedSim) i++;
   return i;
 }
+
+export type ReplayRow = { route: string; vehicle_id: string; started_at: number; sim_start: number; speed: number; next_index: number; total: number };
+
+/** Simulated elapsed seconds since the first point, capped at the last point. */
+export function simElapsed(row: ReplayRow, points: RoutePoint[], now: number): number {
+  return Math.min((now - row.started_at) * row.speed, points.at(-1)!.t);
+}

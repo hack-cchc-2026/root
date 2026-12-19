@@ -3,3 +3,5 @@
 POSITIONS_TOKEN=
 # Operador de la demo: iniciar replay y reiniciar (POST /api/replay/start, /api/reset)
 ADMIN_TOKEN=
+# Portón conectado (LILYGO + RC522): POST /api/arrivals
+GATE_TOKEN=

@@ -5,7 +5,7 @@
 import lateRebar from '../../../data/routes/late-rebar.json';
 import seed from '../../../data/seed.sql';
 import { ingestPositions, type IngestResult } from './positions.ts';
-import { dueUntil, hhmmToSeconds, localMidnight, type RoutePoint } from './clock.ts';
+import { dueUntil, hhmmToSeconds, localMidnight, simElapsed, type ReplayRow, type RoutePoint } from './clock.ts';
 
 type Route = { vehicle_id: string; start_local: string; points: RoutePoint[] };
 
@@ -31,12 +31,6 @@ export async function startReplay(db: D1Database, routeName: string, speed: numb
   return { route: routeName, vehicle_id: route.vehicle_id, sim_start, speed, total: route.points.length };
 }
 
-export type ReplayRow = { route: string; vehicle_id: string; started_at: number; sim_start: number; speed: number; next_index: number; total: number };
-
-/** Simulated elapsed seconds since the first point, capped at the last point. */
-export function simElapsed(row: ReplayRow, route: Route, now: number): number {
-  return Math.min((now - row.started_at) * row.speed, route.points.at(-1)!.t);
-}
 
 export type TickResult =
   | { active: false }
@@ -48,7 +42,7 @@ export async function tickReplay(db: D1Database, now: number): Promise<TickResul
   if (!row || !route) return { active: false };
 
   const elapsedSim = (now - row.started_at) * row.speed;
-  const sim_now = row.sim_start + simElapsed(row, route, now);
+  const sim_now = row.sim_start + simElapsed(row, route.points, now);
   const to = dueUntil(route.points, row.next_index, elapsedSim);
   let ingested = 0;
   let result: IngestResult | null = null;

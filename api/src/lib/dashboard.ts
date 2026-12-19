@@ -1,7 +1,7 @@
 // GET /api/dashboard: everything the panel shows, in one D1 round trip (docs/04-api.md §3).
 import { delayMin, estimateEta, type Position } from './eta.ts';
-import { localMidnight } from './clock.ts';
-import { ROUTES, simElapsed, type ReplayRow } from './replay.ts';
+import { localMidnight, simElapsed, type ReplayRow } from './clock.ts';
+import { ROUTES } from './replay.ts';
 
 type TruckRow = {
   truck_id: string; vehicle_id: string; order_id: string; supplier: string; material: string;
@@ -51,7 +51,7 @@ export async function getDashboard(db: D1Database, now: number) {
     ? {
         active: true as const,
         route: row.route,
-        sim_now: row.sim_start + simElapsed(row, route, now),
+        sim_now: row.sim_start + simElapsed(row, route.points, now),
         progress: row.next_index,
         total: row.total,
         done: row.next_index >= row.total,
