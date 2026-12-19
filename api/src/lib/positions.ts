@@ -82,7 +82,7 @@ export async function ingestPositions(db: D1Database, vehicle_id: string, points
 
   const atRisk = !eta.arrived && isAtRisk(eta.eta_ts, ctx.window_start, ctx.alert_margin_min);
   const old = ctx.restriction_status ?? 'open';
-  // Release only happens at the gate (RFID), never from GPS; inside the geofence the status waits for the gate.
+  // Release only happens when the arrival is confirmed (QR or RFID), never from GPS; inside the geofence it waits.
   const restriction = old === 'released' || eta.arrived ? old : atRisk ? 'at_risk' : 'open';
   const became_at_risk = restriction === 'at_risk' && old !== 'at_risk';
   const result: IngestResult = {

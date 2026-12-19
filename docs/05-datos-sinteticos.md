@@ -42,17 +42,19 @@ Propósito: datos ficticios de la demo. Ninguna persona, empresa, obra o proveed
 | Carpinteros D | TODO | TODO |
 | Terminaciones C | TODO | TODO |
 
-## Camiones y tarjetas
-| Camión | vehicle_id (flota simulada) | UID tarjeta | OC |
+## Camiones y QR
+| Camión | vehicle_id (flota simulada) | Enlace del chofer | OC |
 |---|---|---|---|
-| Camión fierro | PROV-ACE-07 | TODO (leer) | OC-1001 |
-| Camión hormigón | PROV-HOR-12 | TODO | OC-1002 |
-| … | | | |
+| Camión fierro | PROV-ACE-07 | `/d/qr-oc1001-k7m2x9` | OC-1001 |
+| Camión hormigón | PROV-HOR-12 | `/d/qr-oc1002-p4t8w3` | OC-1002 |
+| Camión cerámica | PROV-CER-03 | `/d/qr-oc1003-z6n1r5` | OC-1003 |
+| Camión moldaje | PROV-MOL-05 | `/d/qr-oc1004-h2v7c8` | OC-1004 |
+
+Los tokens son públicos a propósito (datos de demo): con ellos solo se ve el despacho; confirmar la llegada requiere `GATE_TOKEN`.
 
 ## Rutas GPS
-- `data/routes/real.json`: ruta real grabada con la LILYGO (sáb temprano).
-- `data/routes/late-rebar.json`: misma ruta con detenciones para llegar ~40 min tarde a la ventana de 09:00 y chocar con el hormigón de 10:30 en la grúa.
-- Formato: `[{ "t": 0, "lat": -33.4, "lon": -70.5, "speed_kmh": 30 }, …]` (`t` en segundos desde el inicio).
+- `data/routes/late-rebar.json`: el fierro sale de Colina por la Ruta 5, cae en un taco (08:40–09:10) y llega 37 min tarde a la ventana de 09:00, chocando con el hormigón de 10:30 en la grúa. Sintética, ajustada a calles reales con `scripts/snap_route.py` (no se pudo grabar una ruta real).
+- Formato: `{ vehicle_id, start_local, points: [{ t, lat, lon, speed_kmh }], path: [[lat, lon], …] }` (`t` en segundos desde el inicio; `path` es la geometría de calles para el mapa).
 
 ## Opcional
 2 guías de despacho impresas (correcta y con faltante) para la foto en portón.

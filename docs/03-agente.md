@@ -5,7 +5,7 @@ Propósito: qué hace el agente, con qué herramientas y hasta dónde llega solo
 ## Disparadores
 - **Posición de la flota**: cada posición (API de flota, enlace del chofer o replay) recalcula la ETA (en código); si cambia más que el margen del proveedor, se llama al agente.
 - **Revisión antes de la ventana**: cron a una hora fija antes de cada ventana (camión sin posición o lejos = riesgo).
-- **Llegada al portón**: lectura RFID → liberar restricción y registrar cumplimiento.
+- **Llegada a la obra**: el bodeguero escanea el QR del chofer → el código libera la restricción y registra el cumplimiento (sin llamar al agente).
 - **Decisión humana**: aprobación → avisos; rechazo → ajuste de margen.
 
 ## Herramientas

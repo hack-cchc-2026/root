@@ -9,7 +9,7 @@ Contexto para agentes de IA que trabajan en este repo. Responder en español y d
 - Ejemplos oficiales del Track 2 con los que calza: "agente que toma las restricciones de la reunión semanal y les hace seguimiento hasta liberarlas" y "agente que anticipa faltantes de materiales".
 
 ## Proyecto
-**ObraPulse**: agente que trata cada material crítico de la semana como una **restricción** del programa (Last Planner). Sigue el camión del proveedor por GPS, calcula la hora estimada de llegada (ETA), la cruza con la ventana horaria, la grúa y la cuadrilla y, si hay riesgo, propone un plan. El jefe de obra aprueba por Gmail; recién entonces el agente avisa al proveedor y al capataz. Al llegar, el RFID del portón registra la hora real, libera la restricción y actualiza la puntualidad del proveedor.
+**ObraPulse**: agente que trata cada material crítico de la semana como una **restricción** del programa (Last Planner). Sigue el camión del proveedor por GPS, calcula la hora estimada de llegada (ETA), la cruza con la ventana horaria, la grúa y la cuadrilla y, si hay riesgo, propone un plan. El jefe de obra aprueba por Gmail; recién entonces el agente avisa al proveedor y al capataz. Al llegar, el bodeguero escanea el QR del chofer: se registra la hora real, se libera la restricción y se actualiza la puntualidad del proveedor (contra la ventana comprometida).
 
 Pitch: "La orden de compra ya es digital, pero el despacho muere en WhatsApp: el atraso se descubre cuando la cuadrilla y la grúa ya están esperando. ObraPulse avisa antes y propone qué hacer."
 
@@ -21,19 +21,19 @@ Respaldo (estudio Gemines/CChC 2026, 43 mandantes): 79% pone los plazos entre su
 - **Sin HX711 ni pesaje.** Ignorar cualquier handoff o rama de Testigo/StockSense.
 
 ## Posición del camión
-El camión es del proveedor: **no instalamos nada en él**. La posición viene de la **API de flota GPS del proveedor** (adaptador por plataforma, consulta cada 1 min o webhook). Respaldo: enlace de seguimiento para el chofer o aviso manual. En la demo, "flota simulada" = replay de una ruta real grabada con nuestra LILYGO.
+El camión es del proveedor: **no instalamos nada en él**. La posición viene de la **API de flota GPS del proveedor** (adaptador por plataforma, consulta cada 1 min o webhook). Respaldo: enlace de seguimiento para el chofer o aviso manual. En la demo, "flota simulada" = replay de una ruta sintética ajustada a calles reales (`scripts/snap_route.py`); no se pudo grabar una ruta real.
 
-## Hardware (disponible)
-- **Portón conectado**: LILYGO T-SIM7670G-S3 (ESP32-S3 + 4G) + RC522 + tarjetas Mifare S50 (una por camión) → registra la hora real de llegada por 4G.
-- GNSS de la LILYGO: solo para grabar la ruta real de la demo (sáb temprano, afuera: no hay señal en el piso -1).
+## Llegada y hardware
+- **Llegada por QR (la demo)**: el chofer abre `/d/<token>` y muestra el QR; el bodeguero lo escanea y confirma en `/arrive/<token>` con `GATE_TOKEN` guardado en su celular.
+- **Portón RFID (opcional)**: LILYGO T-SIM7670G-S3 (ESP32-S3 + 4G) + RC522 + tarjetas Mifare S50, misma entrada `POST /api/arrivals` con `uid`. Firmware en `firmware/`.
 - RC522 de repuesto, 18650, SIM con datos, antena GPS, celular para el correo, power bank, camión de juguete.
 
 ## Stack
-- Firmware del portón: PlatformIO, TinyGSM (módem 4G; GNSS para grabar la ruta) y MFRC522 → `firmware/`. Confirmar pines libres en el pinout oficial antes de cablear.
-- App: monorepo con un solo Worker de Cloudflare. `api/` = Hono (API, agente, D1, cron) y `web/` = SvelteKit estático (panel, aprobación, página del camionero) servido por el mismo Worker. Contratos en `docs/04-api.md`; estructura en `docs/10-estructura.md`.
-- Agente: API de Claude con tool use, dentro de la app. Clientes Claude y Gmail ya hechos en rama `feat/agente` (`agent/claude.ts`, `agent/gmail.ts`): reutilizar.
+- Firmware del portón (opcional): PlatformIO, TinyGSM y MFRC522 → `firmware/`.
+- App: monorepo con un solo Worker de Cloudflare. `api/` = Hono (API, agente, D1, cron) y `web/` = SvelteKit estático (panel, aprobación, página del camionero) servido por el mismo Worker. Contratos en `docs/04-api.md`; flujo y estado en `docs/11-flujo-estado.md`.
+- Agente: API de Claude con tool use (SDK oficial), en `api/src/agent/`. Gmail en `api/src/mail/`.
 - Correo: Gmail API (OAuth) con enlaces Aprobar/Rechazar; respaldo SMTP con contraseña de aplicación.
-- Datos sintéticos → `data/`. Replay y utilidades → `scripts/`.
+- Datos sintéticos y ruta de demo → `data/`. Utilidades → `scripts/`.
 
 ## Flujo (7 pasos)
 1. OC y ventanas del día cargadas; cada material crítico = restricción ligada a una partida.
@@ -41,7 +41,7 @@ El camión es del proveedor: **no instalamos nada en él**. La posición viene d
 3. El agente calcula ETA y detecta choque con ventana, grúa o partida.
 4. Propone un plan y lo envía por correo con Aprobar/Rechazar.
 5. Si el jefe de obra aprueba: aviso al proveedor (nueva ventana) y al capataz (cambio de tarea).
-6. Llegada: tarjeta RFID en el portón registra la hora real; restricción liberada.
+6. Llegada: el bodeguero escanea el QR del chofer y registra la hora real; restricción liberada.
 7. Se actualiza el puntaje de puntualidad del proveedor.
 Alternativos: sin choque → solo panel; rechazo → no se envía nada y se ajusta el margen; sin GPS → ETA desde aviso del chofer/proveedor.
 
@@ -49,11 +49,11 @@ Alternativos: sin choque → solo panel; rechazo → no se envía nada y se ajus
 `calcular_eta`, `detectar_conflicto`, `buscar_ventana_libre`, `proponer_plan`, `enviar_correo_aprobacion`, `notificar_proveedor`, `notificar_capataz`, `liberar_restriccion`, `registrar_cumplimiento`, `actualizar_puntaje_proveedor`. Los números (ETA, choques, puntaje) se calculan en código; Claude decide, propone y redacta.
 
 ## Las 5 preguntas del jurado
-- Dueño: jefe de obra / oficina técnica (el bodeguero opera el portón).
-- Cuándo actúa: con cada posición de la flota, a una hora fija antes de cada ventana y con cada llegada al portón.
+- Dueño: jefe de obra / oficina técnica (el bodeguero confirma las llegadas con el QR).
+- Cuándo actúa: con cada posición de la flota, a una hora fija antes de cada ventana y con cada llegada confirmada.
 - Hasta dónde llega solo: sigue, calcula, alerta y redacta. **Nunca** cambia ventanas, avisa a terceros ni reasigna cuadrillas sin aprobación.
 - Cómo se corrige: cada aprobación/rechazo queda registrado; los rechazos ajustan los márgenes de alerta por proveedor.
-- Qué necesita en empresa real: OC (iConstruye/ERP), programa o lookahead, API de flota GPS del proveedor o enlace de seguimiento, portón conectado, correo corporativo y una política de qué requiere aprobación.
+- Qué necesita en empresa real: OC (iConstruye/ERP), programa o lookahead, API de flota GPS del proveedor o enlace de seguimiento, celular del bodeguero con el token de la obra, correo corporativo y una política de qué requiere aprobación.
 
 ## Repo público: nada sensible en git
 El repo `hack-cchc-2026/root` es **público**. Todo lo que entra a git (código, docs, seed, commits, PR) lo puede leer cualquiera.

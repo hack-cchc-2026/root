@@ -1,6 +1,6 @@
 # Cómo funciona ObraPulse
 
-Propósito: explicar por secciones qué resuelve ObraPulse, cómo funciona y dónde entra nuestro hardware. Los diagramas usan Mermaid (se ven en GitHub y en la vista previa de VS Code).
+Propósito: explicar por secciones qué resuelve ObraPulse y cómo funciona. Los diagramas usan Mermaid (se ven en GitHub y en la vista previa de VS Code).
 
 ---
 
@@ -23,7 +23,8 @@ Cifras: estudio Gemines/CChC 2026 (43 mandantes socias de la CChC).
 | Rol | Qué hace con ObraPulse |
 |---|---|
 | Jefe de obra / oficina técnica | **Dueño.** Recibe el plan por correo y aprueba o rechaza |
-| Bodeguero | Opera el portón: pasa la tarjeta cuando llega el camión |
+| Bodeguero | Escanea el QR del chofer y confirma la llegada |
+| Chofer | Recibe un enlace con el QR de su despacho |
 | Capataz | Recibe el cambio de tarea aprobado |
 | Proveedor | Recibe la nueva ventana; su puntualidad queda registrada |
 
@@ -36,7 +37,7 @@ flowchart LR
     CH[Chofer sin GPS de flota<br/>enlace o aviso]
   end
   subgraph Obra
-    P["Portón conectado<br/>LILYGO 4G + RC522<br/>(nuestro hardware)"]
+    P["Bodeguero<br/>escanea el QR del chofer"]
     J[Jefe de obra]
     C[Capataz]
   end
@@ -56,7 +57,7 @@ flowchart LR
   J -- Aprobar / Rechazar --> AG
   AG -- aviso nueva ventana --> F2[Proveedor]
   AG -- cambio de tarea --> C
-  P -- llegada RFID por 4G --> DB
+  P -- confirma llegada --> DB
   DB --> PN
 ```
 
@@ -65,10 +66,10 @@ flowchart LR
 1. **Carga del día**: OC, ventanas (grúa/portón), partidas y cuadrillas. Cada material crítico es una **restricción** de su partida (Last Planner).
 2. **Camión en ruta**: ObraPulse lee la posición desde la API de flota del proveedor (ver sección 5).
 3. **ETA y conflicto** (código): distancia restante ÷ velocidad reciente. Si la ETA pasa la ventana más el margen del proveedor, revisa el choque con grúa, partida y cuadrilla.
-4. **Plan** (agente): busca una ventana libre, propone mover el despacho y reasignar la cuadrilla, y lo envía por correo al jefe de obra.
+4. **Plan** (agente): busca una ventana libre, propone mover el despacho y, si la cuadrilla quedaría esperando, reasignarla a una tarea sin material pendiente; lo envía por correo al jefe de obra.
 5. **Decisión**: el jefe de obra aprueba desde el celular. Recién entonces se avisa al proveedor (nueva ventana) y al capataz (cambio de tarea).
-6. **Llegada**: el bodeguero pasa la tarjeta del camión en el portón conectado. Se registra la hora real y la restricción se libera.
-7. **Puntaje**: la puntualidad del proveedor se actualiza para la próxima OC.
+6. **Llegada**: el chofer muestra el QR de su enlace y el bodeguero lo escanea con la cámara del celular. Se registra la hora real y la restricción se libera.
+7. **Puntaje**: la puntualidad del proveedor se actualiza contra la ventana que comprometió (no la reprogramada).
 
 ```mermaid
 sequenceDiagram
@@ -79,7 +80,7 @@ sequenceDiagram
   participant JO as Jefe de obra
   participant PR as Proveedor
   participant CA as Capataz
-  participant PT as Portón (LILYGO + RC522)
+  participant BO as Bodeguero (QR)
 
   loop cada 1 min
     OP->>FL: posición del camión de OC-1001
@@ -89,12 +90,12 @@ sequenceDiagram
   OP->>AG: ETA 09:40, ventana 09:00 (en riesgo)
   AG->>OP: detectar_conflicto · buscar_ventana_libre
   OP-->>AG: choca con hormigón en grúa 10:30; libre 12:00
-  AG->>JO: correo: "fierro a 12:00, carpinteros a losa piso 7"
+  AG->>JO: correo: "fierro a 12:00, enfierradores al prearmado piso 9"
   JO->>OP: Aprobar (página + botón)
   OP->>AG: propuesta aprobada
   AG->>PR: nueva ventana 12:00
   AG->>CA: cambio de tarea
-  PT->>OP: tarjeta del camión (hora real)
+  BO->>OP: escanea el QR del chofer (hora real)
   OP->>OP: libera restricción · puntaje del proveedor
 ```
 
@@ -117,22 +118,21 @@ flowchart TD
 
 - Por qué el proveedor comparte el dato: el estudio le recomienda dar "aviso de despacho, hora estimada y alerta temprana de atraso", la puntualidad pesa 4,9 de 5 al elegir proveedor, y para materiales críticos la constructora puede pedirlo como condición de la OC.
 - Cada plataforma de flota tiene su API: se escribe un adaptador por plataforma que normaliza a `{ lat, lon, speed_kmh, ts }`.
-- **En la demo** usamos una "flota simulada": un replay de la ruta real que grabamos con nuestra LILYGO, entregado por el mismo adaptador. Cambiarlo por una API real es cambiar el adaptador, no el agente.
+- **En la demo** usamos una "flota simulada": un replay de una ruta sintética ajustada a calles reales (Colina → Las Condes por la Ruta 5), entregado por la misma entrada. Cambiarlo por una API real es cambiar el adaptador, no el agente.
 
-## 6. Nuestro hardware: el portón conectado
+## 6. Llegada a la obra: QR del chofer
 
 ```mermaid
 flowchart LR
-  T[Tarjeta Mifare<br/>del camión] -- 13,56 MHz --> R[RC522]
-  R -- SPI --> L[LILYGO T-SIM7670G-S3<br/>ESP32-S3 + 4G]
-  L -- "POST /api/arrivals<br/>por 4G" --> W[ObraPulse]
-  L -. GNSS: grabó la ruta de la demo .-> RT[(data/routes/real.json)]
+  CH[Chofer<br/>enlace /d/&lt;token&gt;] -- muestra el QR --> BO[Celular del bodeguero<br/>cámara]
+  BO -- "/arrive/&lt;token&gt; + GATE_TOKEN" --> W[ObraPulse<br/>POST /api/arrivals]
+  RF[Portón RFID opcional<br/>LILYGO + RC522] -. misma entrada .-> W
 ```
 
-- **Rol en obra**: registra la hora real de llegada en el portón, que es el dato que libera la restricción y mide al proveedor. Sin este dato el sistema depende de que alguien anote la llegada.
-- **Por qué 4G**: el portón de una obra rara vez tiene WiFi estable.
-- **Por qué RFID**: el bodeguero pasa una tarjeta en un segundo, sin escribir nada. En una obra real puede ser un tag en el camión o la lectura de patente de la guía (la Res. Ex. SII N° 144 la exige desde mayo de 2027).
-- **GNSS de la LILYGO**: lo usamos el sábado para grabar una ruta real afuera (el GPS no tiene señal en el piso -1). Esa ruta alimenta la flota simulada de la demo.
+- **Rol en obra**: registra la hora real de llegada, que es el dato que libera la restricción y mide al proveedor.
+- **Por qué QR**: no hay nada que instalar en la obra ni tarjetas que repartir; el chofer ya tiene celular y el bodeguero confirma en un segundo.
+- **Quién confirma**: solo un celular con el `GATE_TOKEN` (el del bodeguero). El chofer no puede marcar "llegué" desde la ruta con su propio enlace.
+- **Hardware opcional**: el portón RFID (LILYGO 4G + RC522, `firmware/`) usa la misma entrada con el UID de una tarjeta. A futuro, la patente leída por cámara (la Res. Ex. SII N° 144 la exige en la guía desde mayo de 2027) podría confirmar sola.
 
 ## 7. Qué decide el agente y qué no
 
@@ -154,8 +154,8 @@ stateDiagram-v2
   abierta --> en_riesgo: ETA pasa la ventana
   en_riesgo --> abierta: plan aprobado (nueva ventana)
   en_riesgo --> en_riesgo: plan rechazado (sube el margen)
-  abierta --> liberada: llegada en portón
-  en_riesgo --> liberada: llegada en portón (atrasada)
+  abierta --> liberada: llegada confirmada (QR)
+  en_riesgo --> liberada: llegada confirmada (atrasada)
   liberada --> [*]
 ```
 
@@ -171,7 +171,7 @@ stateDiagram-v2
 - Programa de obra o lookahead (ventanas, partidas, cuadrillas).
 - Acceso a la API de flota de cada proveedor crítico (o enlace de seguimiento del chofer).
 - Correo corporativo.
-- Portón conectado (LILYGO + lector) en cada obra.
+- Celular del bodeguero con el token de la obra (o portón conectado, opcional).
 - Una política de qué decisiones requieren aprobación.
 
 Decisiones: ver [decisiones.md](decisiones.md). Contratos: ver [04-api.md](04-api.md).

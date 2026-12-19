@@ -75,7 +75,7 @@ flowchart TD
 | 4 | Agente propone y envía el correo | ✅ | Probado en producción: propuso la ventana de 12:00 y llegó el correo | — |
 | 5 | Jefe de obra decide | ✅ | Página `/approve/[token]` + backend probados en local: aprobar mueve ventana y cuadrillas; rechazar sube el margen; doble clic da 409 | Deploy y abrir el enlace del correo real en el celular |
 | 6 | Avisos al proveedor y al capataz | ✅ | Agente `decision` + bloqueo B7; probado en producción: correo al proveedor (nueva ventana) y al capataz (cambio de tarea al prearmado) | — |
-| 7 | Llegada en la obra | 🟡 | QR (U8): el chofer muestra el QR, el bodeguero lo escanea y confirma; probado en local (restricción liberada, puntaje, repetido no suma). Portón RFID como opcional | Migración 0004 + seed remotos, deploy y probarlo con dos celulares |
+| 7 | Llegada en la obra | ✅ | QR (U8): el chofer muestra el QR, el bodeguero lo escanea y confirma; probado en producción con dos celulares. Puntualidad contra la ventana comprometida. Portón RFID como opcional | — |
 | 8 | Puntaje del proveedor | ✅ | Se actualiza en cada llegada (`on_time` / `late`) y se ve en el panel con el margen de alerta (U7) | — |
 | — | Panel en el proyector | 🟡 | Agenda, camión, restricciones, propuestas del agente, puntualidad de proveedores, bitácora, iniciar/reiniciar | Verlo en el proyector; mapa (U6, P2) |
 
@@ -83,7 +83,7 @@ flowchart TD
 
 | # | Caso | Disparador | Qué hace ObraPulse | Estado | Cómo se probó |
 |---|---|---|---|---|---|
-| C1 | **Camino feliz con atraso** | Replay: fierro OC-1001 cae en un taco | Restricción en riesgo → agente propone 12:00 → correo → aprobación → avisos → llegada libera la restricción → puntaje | 🟡 | Hasta los avisos, en producción (proveedor + capataz con reasignación al prearmado). Llegada por QR: local |
+| C1 | **Camino feliz con atraso** | Replay: fierro OC-1001 cae en un taco | Restricción en riesgo → agente propone 12:00 → correo → aprobación → avisos → llegada libera la restricción → puntaje | ✅ | Completo en producción: propuesta con reasignación al prearmado, aprobación en el celular, avisos al proveedor y al capataz, llegada por QR |
 | C2 | Sin choque | Camión con ETA dentro de la ventana + margen | Solo actualiza el panel; no llama al agente | ✅ | Tests de ETA; en el replay, antes de las 08:43 no pasa nada |
 | C3 | Rechazo | Jefe de obra rechaza | No avisa a nadie; sube el margen del proveedor 5 min (tope 30) | ✅ | Local: margen 10 → 15 |
 | C4 | Doble decisión | Dos clics o enlace abierto dos veces | La segunda responde 409; el plan se aplica una vez | ✅ | Local |
@@ -91,8 +91,8 @@ flowchart TD
 | C6 | Ventana propuesta no válida | El modelo elige una ventana ocupada o de otro recurso | El código rechaza el plan y el agente debe elegir otra | ✅ | Tests de `validatePlan` |
 | C7 | Aviso sin aprobación | El agente intenta avisar con la propuesta pendiente | Bloqueado en código; queda `notification_blocked` en la bitácora | ✅ | Tests B7 + herramienta contra D1 local |
 | C8 | Camión silencioso | Sin posición 15 min y su ventana empieza en < 1 h | El cron marca en riesgo y llama al agente | ✅ | Tests; no corre con replay cargado (evita alertas no ensayadas en la demo) |
-| C9 | Llegada atrasada | Tarjeta pasa después del inicio de la ventana | Restricción liberada, `late +1`, evento en bitácora | ✅ | Local: 37 min tarde |
-| C10 | Llegada a tiempo | Tarjeta antes del inicio de la ventana | Restricción liberada, `on_time +1` | ✅ | Tests de `arrivalOutcome` |
+| C9 | Llegada atrasada | Se confirma después del inicio de la ventana comprometida (aunque la aprobación la haya movido) | Restricción liberada, `late +1`, evento en bitácora | ✅ | Local: 37 min tarde contra la ventana original de 09:00 |
+| C10 | Llegada a tiempo | Se confirma antes del inicio de la ventana | Restricción liberada, `on_time +1` | ✅ | Tests de `arrivalOutcome` |
 | C11 | QR repetido | El bodeguero lo escanea y confirma dos veces | Devuelve la primera llegada con `duplicate: true`; no suma | ✅ | Local |
 | C12 | QR desconocido | Token que no existe | La página dice "no corresponde a ningún despacho"; el POST da 404 | ✅ | Local |
 | C13 | Gmail no configurado o caído | Faltan credenciales | El correo queda como "simulado" en la bitácora y la demo sigue | ✅ | Local (dry run) |

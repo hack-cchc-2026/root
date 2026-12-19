@@ -56,4 +56,4 @@ En el panel, **Reiniciar** recarga el seed y **Iniciar demo** arranca la flota s
 ## Documentación
 - [Resumen](docs/00-resumen.md) · [Cómo funciona](docs/01-arquitectura.md) · [Flujo y estado](docs/11-flujo-estado.md) · [Agente](docs/03-agente.md) · [API y esquema D1](docs/04-api.md)
 - [Datos sintéticos](docs/05-datos-sinteticos.md) · [Demo](docs/06-demo.md) · [Pitch](docs/07-pitch.md) · [Mentorías](docs/08-mentorias.md) · [Declaración](docs/09-declaracion.md)
-- [Hardware](docs/02-hardware.md) · [Estructura](docs/10-estructura.md) · [Decisiones](docs/decisiones.md) · [TODO](docs/TODO.md)
+- [Hardware (portón RFID opcional)](docs/02-hardware.md) · [Decisiones](docs/decisiones.md) · [TODO](docs/TODO.md)

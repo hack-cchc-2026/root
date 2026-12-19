@@ -18,11 +18,11 @@ Respaldo (estudio Gemines/CChC 2026, 43 mandantes socias de la CChC, mayoría gr
 Regulación que viene: la Res. Ex. SII N° 144 (23-10-2026) exige en la guía de despacho nombre y cédula del chofer, RUT del transportista y patente; rige desde el 1 de mayo de 2027. Se presenta como "ya viene por ley", no como vigente.
 
 ## Solución
-ObraPulse trata cada material crítico de la semana como una restricción del programa (Last Planner). Sigue el camión con la API de flota GPS del proveedor, calcula la hora estimada de llegada, la cruza con la ventana, la grúa y la cuadrilla y, si hay riesgo, propone un plan (mover ventana, reasignar cuadrilla). El jefe de obra aprueba con un clic por correo y solo entonces se avisa al proveedor y al capataz. Al llegar, el portón conectado (LILYGO 4G + RFID) libera la restricción y registra la puntualidad del proveedor.
+ObraPulse trata cada material crítico de la semana como una restricción del programa (Last Planner). Sigue el camión con la API de flota GPS del proveedor, calcula la hora estimada de llegada, la cruza con la ventana, la grúa y la cuadrilla y, si hay riesgo, propone un plan (mover ventana, reasignar cuadrilla). El jefe de obra aprueba con un clic por correo y solo entonces se avisa al proveedor y al capataz. Al llegar, el bodeguero escanea el QR del chofer con su celular: se libera la restricción y se registra la puntualidad del proveedor contra la ventana que comprometió.
 
 ## Usuarios
 - **Jefe de obra / oficina técnica**: dueño; aprueba o rechaza los planes.
-- **Bodeguero**: opera el portón (pasa la tarjeta al llegar el camión).
+- **Bodeguero**: confirma la llegada escaneando el QR que muestra el chofer.
 - **Capataz**: recibe el cambio de tarea aprobado.
 - **Proveedor**: recibe la nueva ventana; mejora su puntaje si cumple.
 
