@@ -25,7 +25,8 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 | 11 | ✅ | Reloj simulado + `/api/admin/day/advance`, `/api/admin/run/{weekly,daily}`, `/api/reset` | Reset deja el 25-mar-2027 |
 | — | ✅ | `/approve/[token]` para avisos, respuestas (con expediente) y reclasificación | svelte-check sin errores |
 | — | ✅ | Desplegar en `root-ruido`: D1 migrada, 12 secretos, deploy y reset (https://root-ruido.mmoraga-m3.workers.dev) | `/api/noise` responde con token y 401 sin él |
-| — | ⬜ | Probar de punta a punta en producción: ESP32 enviando a `/api/noise` → alerta → capataz por correo; revisión semanal → aprobación → vecinos; reclamo → expediente | Guion completo con correos reales |
+| — | ✅ | Flujo completo en producción con correos reales (sáb 19-dic 17:30): revisión semanal → aprobación → vecinos y municipio; excedencia → capataz → escalamiento a los 15 min → cierre; reclamo → expediente → respuesta → vecino la ve; plan del día. 0 errores del agente | Sensor simulado con curl (mismo contrato) |
+| — | ⬜ | Repetir el paso del sensor con el ESP32 real | Alerta abierta por el hardware |
 
 ## P1 — sensor físico y reprogramación
 | # | Estado | Tarea |

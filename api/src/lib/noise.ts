@@ -309,7 +309,11 @@ export async function buildDossier(db: D1Database, complaint_id: number) {
     limite: workHourAt(site)(c.ts_reportado) ? site.cfg.threshold_db : site.cfg.offhours_db,
     faena: act ? { nombre: act.nombre, nivel: act.nivel, db_esperado: act.db_esperado } : null,
     notice: (notice.results[0] as { estado: string; enviado_at: number | null; fecha_envio_limite: string } | undefined) ?? null,
-    alerts: alerts.results as { ts_inicio: number; ts_fin: number | null; leq_max: number; escalado: number; capataz: string | null }[],
+    // capataz is stored as a role; the dossier shows the person, as the dashboard does.
+    alerts: (alerts.results as { ts_inicio: number; ts_fin: number | null; leq_max: number; escalado: number; capataz: string | null }[]).map((a) => ({
+      ...a,
+      capataz: a.capataz ? site.people.get(a.capataz)?.nombre ?? a.capataz : null,
+    })),
     measures: (measures.results as { ts: number; detail_json: string }[]).map((m) => {
       const d = JSON.parse(m.detail_json) as { a?: string; mensaje?: string };
       return { ts: m.ts, a: d.a ?? '', mensaje: d.mensaje ?? '' };
