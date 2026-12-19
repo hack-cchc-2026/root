@@ -55,6 +55,14 @@ Alternativos: sin choque → solo panel; rechazo → no se envía nada y se ajus
 - Cómo se corrige: cada aprobación/rechazo queda registrado; los rechazos ajustan los márgenes de alerta por proveedor.
 - Qué necesita en empresa real: OC (iConstruye/ERP), programa o lookahead, API de flota GPS del proveedor o enlace de seguimiento, portón conectado, correo corporativo y una política de qué requiere aprobación.
 
+## Repo público: nada sensible en git
+El repo `hack-cchc-2026/root` es **público**. Todo lo que entra a git (código, docs, seed, commits, PR) lo puede leer cualquiera.
+- **Nunca** subir API keys (Anthropic), credenciales OAuth de Gmail (client secret, refresh token), tokens de dispositivo/portón/fuentes, contraseñas ni archivos `.env`/`.dev.vars`.
+- Secretos locales en `api/.dev.vars` (ignorado); en producción con `wrangler secret put`. En el repo solo `api/.dev.vars.example` con nombres sin valores.
+- Sí se pueden subir: ids no secretos (`database_id` de D1, nombre del Worker, URL pública).
+- Correos en seed y docs: solo direcciones de prueba ficticias, nunca correos reales de integrantes, mentores ni empresas.
+- Antes de proponer un commit, revisar el diff buscando secretos y datos personales. Si algo se filtró, avisar de inmediato: hay que **rotar** la credencial (borrarla del historial no basta, el repo ya es público).
+
 ## Reglas
 - Sin datos personales reales: trabajadores, empresas, obras y proveedores ficticios.
 - Declarar toda API, servicio o material nuevo en `docs/09-declaracion.md`.
