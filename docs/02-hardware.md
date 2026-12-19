@@ -1,38 +1,39 @@
 # Hardware
 
-Propósito: lista de componentes, conexiones, montaje y calibración de las balanzas.
+Propósito: componentes, conexiones y montaje para la sonda de temperatura y el lector de probetas.
 
 ## Componentes
-| Componente | Cant. | Uso |
-|---|---|---|
-| LILYGO T-SIM7670G-S3 (ESP32-S3 + 4G) | 1 | Lectura de sensores y envío HTTPS |
-| Batería 18650 | 1 | Alimentación |
-| Celda de carga barra 5 kg | 3 (+1) | Una por bandeja |
-| HX711 | 3 (+1) | Amplificador/ADC por celda |
-| RC522 | 1 (+1) | Lector RFID 13,56 MHz |
-| Tarjetas Mifare S50 | 10 | Trabajadores y herramientas ficticios |
-| Placas MDF, pernos M4/M5, golillas, potes | — | Maqueta y bandejas |
+| Componente | Cant. | Uso | Estado |
+|---|---|---|---|
+| LILYGO T-SIM7670G-S3 (ESP32-S3 + 4G + GNSS) | 1 | Lee sonda y RFID, envía HTTPS/JSON por 4G | Comprado |
+| Batería 18650 | 1 | Alimentación | Comprado |
+| RC522 | 2 | Lector RFID 13,56 MHz | Comprado |
+| Tarjetas/tags Mifare S50 | 10 | Tags en tapas de probetas | Comprado |
+| Sonda DS18B20 sumergible | 2–3 | Temperatura en la losa (o vaso de yeso) | **Comprar sáb temprano** |
+| Resistencia 4,7 kΩ | 2–3 | Pull-up del bus OneWire | **Comprar sáb temprano** |
+| Yeso + vasos | — | Demo de calor de hidratación en vivo | **Comprar sáb temprano** |
+| NTC 10 kΩ + resistencia 10 kΩ | 1 | Alternativa si no hay DS18B20 (ADC) | Opcional |
+| HX711 + celdas de carga | — | **Fuera del MVP** | — |
 
 ## Pinout
-TODO: verificar GPIO libres contra el pinout oficial de la T-SIM7670G-S3 (el módem y la SD usan varios pines).
+**No asumir pines.** Revisar el pinout oficial de la T-SIM7670G-S3 y qué usan el módem, el GNSS y la SD antes de cablear.
 
 | Señal | GPIO LILYGO |
 |---|---|
-| HX711 #1 DOUT / SCK | TODO |
-| HX711 #2 DOUT / SCK | TODO |
-| HX711 #3 DOUT / SCK | TODO |
+| DS18B20 DATA (pull-up 4,7 kΩ a 3V3) | TODO |
 | RC522 SS / SCK / MOSI / MISO / RST | TODO |
-| HX711 y RC522 VCC | 3V3 (el RC522 **no** tolera 5 V) |
+| VCC sonda y RC522 | 3V3 (el RC522 **no** tolera 5 V) |
 
-## Montaje de balanzas (voladizo)
-- Celda fijada por un extremo a la base de MDF con pernos M4/M5; bandeja en el extremo libre.
-- Golillas como separadores para que la celda flecte sin tocar la base.
-- Respetar la flecha grabada en la celda (sentido de la carga).
-- TODO: fotos y medidas.
+## Firmware
+- Librerías: TinyGSM (módem), OneWire + DallasTemperature (DS18B20), MFRC522.
+- `platformio.ini`: confirmar board/flash/PSRAM con los ejemplos de LILYGO.
+- Lectura de temperatura cada 60 s (configurable); envío en lotes.
+- **Buffer offline**: si no hay red, guardar lecturas (RAM o flash) y reenviar en orden al reconectar.
+- RFID: al leer un tag, enviar el UID de inmediato.
 
-## Calibración
-1. Tara con la bandeja vacía.
-2. Pesar una masa conocida → factor de escala por balanza.
-3. Pesar N unidades del material → peso unitario.
-4. Guardar factores (TODO: en firmware o en backend).
-TODO: tabla de factores medidos por balanza.
+## Demo con yeso
+- Mezclar yeso con agua en un vaso, sonda sumergida: la temperatura sube por la hidratación.
+- TODO: probar antes cuánto sube y en cuánto tiempo (anotar aquí).
+
+## Calibración de la sonda
+- Comparar contra agua con hielo (0 °C) y temperatura ambiente; anotar offset. TODO: offset medido.

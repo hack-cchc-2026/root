@@ -1,27 +1,52 @@
 # Datos sintéticos
 
-Propósito: describir los datos ficticios de la demo. Ningún dato personal o empresa es real. Archivos en `data/`.
+Propósito: datos ficticios de la demo. Ninguna persona, obra o empresa es real. Archivos en `data/`.
 
-## Materiales
-| Material | Bandeja | Peso unitario | Stock mínimo |
+## Obra
+| Campo | Valor |
+|---|---|
+| Obra | Edificio Demo (ficticio), 12 pisos |
+| Ritmo | ~1 losa por semana |
+
+## Elementos
+| id | Tipo | Piso | Eje | Mezcla |
+|---|---|---|---|---|
+| `losa-p6-cd` | Losa | 6 | C-D | G25 |
+| `pilar-p6-c3` | Pilar | 6 | C-3 | G25 |
+| `pilar-p6-d3` | Pilar | 6 | D-3 | G25 |
+
+## Mezcla G25 (ilustrativa)
+- `fc_mpa` 25, `t0_c` 0, curva `f(M) = a + b·log10(M)` con `a`, `b` TODO (elegir para que a ~72 h a 20 °C dé un valor plausible).
+- `tol` 0,15 · `k7` 0,65 (regla simplificada, no NCh1998).
+- **Marcar en el panel y en el archivo: "curva ilustrativa; en obra real la entrega la hormigonera".**
+
+## Hormigoneras (ficticias)
+| id | Nombre | Nota inicial | Historial |
 |---|---|---|---|
-| Tornillos | 1 | TODO (medir) | TODO |
-| Tarugos | 2 | TODO (medir) | TODO |
-| Discos de corte | 3 | TODO (medir) | TODO |
+| `hormi-alfa` | Hormigonera Alfa (ficticia) | 5,5 | TODO: 10 despachos, 0 reclamos |
+| `hormi-beta` | Hormigonera Beta (ficticia) | 5,0 | TODO: 10 despachos, 1 reclamo |
 
-## Proveedores (ficticios)
-| Proveedor | Materiales | Lead time |
+## Guías de despacho (imagen)
+| Archivo | Caso | Datos clave |
 |---|---|---|
-| TODO | Tornillos, tarugos | TODO días |
-| TODO | Discos de corte | TODO días |
+| `data/guides/guia-normal.jpg` | Normal | G25, 7 m³, sin agua agregada |
+| `data/guides/guia-agua.jpg` | Agua agregada | G25, 7 m³, 40 L agregados en obra |
 
-## Programa de obra (semana)
-TODO: consumo programado por día y material, coherente con una partida (p. ej. tabiquería, anclajes de fachada).
+## Series de temperatura (3 días, 1 lectura/min)
+| Archivo | Caso |
+|---|---|
+| `data/temperature/normal.csv` | Sube por hidratación, pico ~día 1, madurez dentro de la banda |
+| `data/temperature/bajo_banda.csv` | Pico menor; la resistencia estimada queda bajo la banda desde ~día 2 |
+Formato: `ts,temp_c`.
 
-## Trabajadores y herramientas (tarjetas RFID)
-| UID | Nombre ficticio | Tipo |
-|---|---|---|
-| TODO | TODO | trabajador |
-| TODO | TODO | herramienta |
+## Informes de laboratorio (PDF, 7 días)
+| Archivo | Caso |
+|---|---|
+| `data/lab/lab-cumple.pdf` | 3 probetas, resultados ≥ `k7·f'c` |
+| `data/lab/lab-no-cumple.pdf` | 3 probetas, resultados bajo `k7·f'c` |
+Laboratorio ficticio. Cada probeta identificada por el UID de su tag.
 
-TODO: asignar las 10 tarjetas (p. ej. 6 trabajadores, 4 herramientas).
+## Tags RFID (10)
+| UID | Uso |
+|---|---|
+| TODO | 9 probetas (3 por elemento) + 1 de reserva |

@@ -3,18 +3,19 @@
 Propósito: preparar y registrar las conversaciones con mentores.
 
 ## Cristóbal López — gerente general, Glasstech
-Proveedor de cristal, aluminio y PVC que instala fachadas en obra. Objetivo: validar el problema y conversar un piloto real post-Hack.
+Proveedor de cristal, aluminio y PVC que instala fachadas en obra. No es su rubro el hormigón, pero vive la relación proveedor–constructora y los reclamos. Objetivo: validar el problema de trazabilidad y reclamos, y conversar un piloto post-Hack.
 
 ### Preguntas
-- ¿Cómo controlan hoy la bodega en obra? ¿Quién la lleva?
-- ¿Con qué frecuencia se para una cuadrilla por falta de material?
-- ¿Qué materiales son críticos en fachadas (fijaciones, sellos, perfiles)?
-- ¿Quién aprueba compras urgentes y cuánto tardan?
+- Como proveedor, ¿cómo les llegan los reclamos hoy? ¿Con qué evidencia?
+- ¿Qué evidencia necesitaría para aceptar (o rebatir) un reclamo sin discusión?
+- ¿Les sirve que la nota del proveedor se alimente de reclamos resueltos?
+- ¿Han visto en obra problemas de hormigón descubiertos tarde? ¿Qué costó?
+- ¿Quién en la constructora aprobaría las propuestas del agente?
 - ¿Usan iConstruye u otro ERP? ¿Cómo se integraría?
-- ¿Qué haría falta para probarlo en una de sus obras?
+- ¿Qué haría falta para probarlo en una obra (aunque sea con sus propios materiales)?
 
 ### Notas
 TODO
 
 ## Otras mentorías
-TODO
+TODO: buscar mentor con experiencia en hormigón/laboratorio para validar la curva de madurez y la regla de cumplimiento.

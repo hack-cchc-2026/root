@@ -1,131 +1,112 @@
 # API y contratos
 
-Propósito: contratos entre firmware, backend y agente para que cada frente avance en paralelo. Cambiar algo aquí = avisar al equipo.
+Propósito: contratos entre firmware, backend, agente y panel para avanzar en paralelo. Cambiar algo aquí = avisar al equipo.
 
-App única SvelteKit en Cloudflare Workers (`@sveltejs/adapter-cloudflare`) con D1 (`platform.env.DB`). Tiempos en segundos Unix (UTC). Todas las respuestas son JSON.
+App única SvelteKit en Cloudflare Workers (`@sveltejs/adapter-cloudflare`) con D1 (`platform.env.DB`). Tiempos en segundos Unix (UTC). Respuestas JSON.
 
 ---
 
 ## 1. Firmware → backend
 
-### `POST /api/readings`
-Lectura de una balanza.
-
 Headers: `Authorization: Bearer <DEVICE_TOKEN>`, `Content-Type: application/json`
 
+### `POST /api/temperature`
+Lote de lecturas (sirve también para vaciar el buffer offline).
 ```json
-{ "device": "bodega-1", "tray": 1, "grams": 812.4, "uid": "04A1B2C3", "ts": 1734550000 }
+{ "device": "sonda-1", "readings": [ { "ts": 1734550000, "temp_c": 21.4 }, { "ts": 1734550060, "temp_c": 21.6 } ] }
 ```
-| Campo | Tipo | Regla |
-|---|---|---|
-| `device` | string | Identificador fijo de la placa |
-| `tray` | int | 1 = tornillos, 2 = tarugos, 3 = discos |
-| `grams` | number | Peso **neto** (tara y factor de escala aplicados en el firmware) |
-| `uid` | string \| null | Última tarjeta leída en los **30 s** previos; si no, `null`. Hex mayúsculas sin separadores |
-| `ts` | int \| null | Hora de red del módem; `null` → el backend usa la hora de llegada |
+- El backend asocia `device` → elemento activo (`devices.element_id`).
+- `ts` del módem; si es `null`, usa la hora de llegada.
+- Lecturas duplicadas (`device`, `ts`) se ignoran (reintentos idempotentes).
 
-Cuándo enviar: cuando el peso cambia ≥ 2 g y se mantiene estable 1 s, más un latido cada 60 s por bandeja.
-
-Respuestas:
-- `200` `{ "ok": true, "material": "tornillos", "units": 325, "delta": -12 }`
-- `400` cuerpo inválido · `401` token incorrecto
+Respuesta `200`: `{ "ok": true, "stored": 2, "element_id": "losa-p6-cd", "status": "normal" }` · `400` inválido · `401` token.
 
 ### `POST /api/rfid`
-Lectura de tarjeta (sirve para préstamo/devolución de herramientas).
-
 ```json
-{ "device": "bodega-1", "uid": "04A1B2C3", "ts": 1734550000 }
+{ "device": "lector-1", "uid": "04A1B2C3", "ts": 1734550000 }
 ```
-Respuesta `200`: `{ "ok": true, "kind": "worker" | "tool" | "unknown", "name": "Pedro Soto (ficticio)" }`
-
-Regla de préstamo (backend): tarjeta de herramienta leída ≤ 30 s después de una de trabajador = préstamo; herramienta sola = devolución.
-
-Si no hay conexión: el firmware reintenta y guarda en RAM las últimas lecturas. TODO: tamaño de la cola.
+UID en hex mayúsculas sin separadores. Respuesta: `{ "ok": true, "specimen": { "uid": "04A1B2C3", "element_id": null } }` (crea la probeta si no existe; queda pendiente de asignar).
 
 ---
 
-## 2. Backend ↔ agente
+## 2. Recepción y laboratorio (panel → backend)
 
-El agente vive dentro de la app (`src/lib/server/agent/`) y llama funciones, no HTTP.
+| Método | Ruta | Cuerpo | Qué hace |
+|---|---|---|---|
+| POST | `/api/deliveries` | multipart `photo` | `leer_guia` → crea `deliveries` y devuelve los campos extraídos para confirmar |
+| POST | `/api/specimens/assign` | `{ uids: string[], delivery_id, element_id?, audio? }` | `asignar_probetas` |
+| POST | `/api/lab-reports` | multipart `pdf` (o desde Gmail) | `leer_informe_lab` + `evaluar_cumplimiento` |
+| POST | `/api/review` | `{ element_id? }` | Evaluación periódica (botón, cron o `curl`) |
+| POST | `/api/replay` | `{ series: "normal" \| "bajo_banda", element_id, speed }` | Inyecta una serie de `data/` a tiempo acelerado |
 
-### Punto de entrada (lo implementa Agente, lo llama Backend)
+## 3. Backend ↔ agente
+
+El agente vive en la app (`src/lib/server/agent/`) y llama funciones, no HTTP. Reutiliza `agent/claude.ts` y `agent/gmail.ts` (rama `feat/agente`).
+
 ```ts
 type AgentEvent =
-  | { trigger: 'withdrawal'; material_id: string; movement_id: number }
-  | { trigger: 'daily_review' }
+  | { trigger: 'delivery'; delivery_id: string }
+  | { trigger: 'temperature'; element_id: string }
+  | { trigger: 'formwork_due'; element_id: string }
+  | { trigger: 'lab_report'; lab_report_id: number }
 
 export async function runAgent(env: Env, event: AgentEvent): Promise<{ actions: string[] }>
 ```
-- `withdrawal`: el backend lo llama tras cada movimiento con `delta < 0`.
-- `daily_review`: lo llama `POST /api/review` (botón en el panel, cron o `curl`).
 
-### Herramientas
-Entradas y salidas en JSON (son el `input_schema` de las herramientas de Claude).
-
-| Herramienta | Responsable | Entrada | Salida |
-|---|---|---|---|
-| `consultar_stock` | Backend | `{ material_id?: string }` | `{ items: [{ material_id, name, unit, units, min_units, last_movement_at }] }` |
-| `proyectar_quiebre` | Backend | `{ material_id?: string, horizon_days?: number /* 14 */ }` | ver abajo |
-| `redactar_solicitud` | Agente | `{ material_id, quantity, reason }` | `{ request_id, subject, body }` |
-| `enviar_correo` | Agente | `{ request_id }` | `{ ok, message_id }` |
-| `registrar_hallazgo` | Agente | `{ type, detail, material_id?, uid? }` | `{ finding_id }` |
-
-Salida de `proyectar_quiebre`:
+Salida de `calcular_madurez` / `evaluar_vs_banda`:
 ```json
-{ "items": [{
-  "material_id": "tornillos", "name": "Tornillo volcanita 6x1\"", "units": 325,
-  "daily_real": 80.5, "daily_planned": 95,
-  "days_left": 3.4, "stockout_date": "2026-12-22",
-  "lead_time_days": 2, "order_by_date": "2026-12-20",
-  "priority": "alta"
-}] }
+{ "element_id": "losa-p6-cd", "age_h": 52, "maturity_ch": 1180,
+  "est_mpa": 11.2, "band_low": 12.8, "band_high": 17.4, "below_band_count": 4, "verdict": "bajo_banda" }
 ```
-- Consumo diario usado = máximo entre real (últimos 3 días) y programado.
-- `order_by_date = stockout_date − lead_time_days`.
-- `priority`: `alta` si `order_by_date` ≤ hoy · `media` si ≤ hoy + 2 días · `baja` si no.
+`verdict`: `en_banda` | `bajo_banda` | `sobre_banda` | `sin_datos`.
 
-`registrar_hallazgo.type`: `fuera_de_horario` | `consumo_inusual` | `herramienta_no_devuelta` | `otro`.
+## 4. Aprobación (correo → backend)
 
-`redactar_solicitud` inserta en `purchase_requests` con estado `pending` y genera el `token`. `enviar_correo` arma los enlaces con `PUBLIC_URL`.
-
----
-
-## 3. Aprobación (correo → backend)
-
-Los enlaces del correo **no aprueban con un GET**, porque Gmail y los antivirus abren los enlaces por su cuenta. El GET muestra una página de confirmación y el botón hace POST.
+Los enlaces **no aprueban con GET** (Gmail y antivirus abren enlaces solos). El GET muestra la propuesta y el botón hace POST.
 
 | Método | Ruta | Uso |
 |---|---|---|
-| GET | `/requests/:id?token=` | Página con la solicitud y los botones Aprobar / Rechazar / Corregir |
-| POST | `/api/requests/:id` | `{ token, decision: "approve" \| "reject" \| "correct", quantity?, comment? }` |
+| GET | `/proposals/:id?token=` | Página con evidencia y botones Aprobar / Rechazar |
+| POST | `/api/proposals/:id` | `{ token, decision: "approve" \| "reject", comment? }` |
 
-Rechazar o corregir → el backend ajusta `min_units` del material (regla en [03-agente.md](03-agente.md)).
+Aprobar un `reclamo` → envía el reclamo y ejecuta `actualizar_nota_proveedor`. Rechazar una alerta de banda → ajusta `tol` de la mezcla.
 
-## 4. Panel y operación
+## 5. Panel
 
 | Método | Ruta | Uso |
 |---|---|---|
-| GET | `/api/stock` | Igual que `consultar_stock` |
-| POST | `/api/counts` | Recuento manual `{ material_id, units }` → movimiento `count` |
-| POST | `/api/review` | Dispara `runAgent({ trigger: 'daily_review' })` |
+| GET | `/api/elements/:id` | Estado, curva de temperatura, madurez vs banda, probetas, entrega, resultados |
+| GET | `/api/proposals` | Bandeja de propuestas y su estado |
+| GET | `/api/suppliers` | Ranking de hormigoneras |
 
 ---
 
-## 5. Esquema D1 (borrador)
+## 6. Esquema D1 (propuesta)
 
 ```sql
-CREATE TABLE suppliers (id TEXT PRIMARY KEY, name TEXT, email TEXT, lead_time_days INTEGER);
-CREATE TABLE materials (id TEXT PRIMARY KEY, name TEXT, unit TEXT, tray INTEGER UNIQUE,
-  unit_weight_g REAL, units INTEGER, min_units INTEGER, supplier_id TEXT REFERENCES suppliers(id));
-CREATE TABLE tags (uid TEXT PRIMARY KEY, name TEXT, kind TEXT CHECK (kind IN ('worker','tool')));
-CREATE TABLE readings (id INTEGER PRIMARY KEY, ts INTEGER, device TEXT, tray INTEGER, grams REAL, uid TEXT);
-CREATE TABLE movements (id INTEGER PRIMARY KEY, ts INTEGER, material_id TEXT, delta INTEGER,
-  source TEXT CHECK (source IN ('scale','dispatch_guide','count')), uid TEXT);
-CREATE TABLE schedule (date TEXT, material_id TEXT, planned_units INTEGER, PRIMARY KEY (date, material_id));
-CREATE TABLE purchase_requests (id INTEGER PRIMARY KEY, created_at INTEGER, material_id TEXT, quantity INTEGER,
-  status TEXT CHECK (status IN ('pending','approved','rejected','corrected')), token TEXT,
-  subject TEXT, body TEXT, decided_at INTEGER, comment TEXT);
-CREATE TABLE findings (id INTEGER PRIMARY KEY, ts INTEGER, type TEXT, detail TEXT, material_id TEXT, uid TEXT,
-  status TEXT CHECK (status IN ('open','confirmed','dismissed')));
-CREATE TABLE tool_loans (id INTEGER PRIMARY KEY, tool_uid TEXT, worker_uid TEXT, out_at INTEGER, returned_at INTEGER);
+CREATE TABLE suppliers (id TEXT PRIMARY KEY, name TEXT, email TEXT, score REAL DEFAULT 5.0);
+CREATE TABLE mixes (id TEXT PRIMARY KEY, grade TEXT, fc_mpa REAL,        -- ej. G25, 25
+  t0_c REAL DEFAULT 0, curve_a REAL, curve_b REAL,                       -- f(M) = a + b·log10(M), ilustrativa
+  tol REAL DEFAULT 0.15, k7 REAL DEFAULT 0.65);                          -- k7: regla simplificada, no NCh1998
+CREATE TABLE elements (id TEXT PRIMARY KEY, kind TEXT, floor INTEGER, axis TEXT, mix_id TEXT REFERENCES mixes(id),
+  poured_at INTEGER, formwork_due_at INTEGER,
+  status TEXT CHECK (status IN ('normal','en_observacion','liberado','bloqueado')) DEFAULT 'normal');
+CREATE TABLE deliveries (id TEXT PRIMARY KEY, guide_no TEXT, supplier_id TEXT REFERENCES suppliers(id),
+  mix_id TEXT REFERENCES mixes(id), element_id TEXT REFERENCES elements(id),
+  loaded_at INTEGER, arrived_at INTEGER, m3 REAL, grade TEXT, water_added_l REAL, photo_key TEXT, raw_json TEXT);
+CREATE TABLE devices (id TEXT PRIMARY KEY, element_id TEXT REFERENCES elements(id));
+CREATE TABLE specimens (uid TEXT PRIMARY KEY, delivery_id TEXT REFERENCES deliveries(id),
+  element_id TEXT REFERENCES elements(id), test_age_days INTEGER, created_at INTEGER);
+CREATE TABLE temperature_readings (device_id TEXT, element_id TEXT, ts INTEGER, temp_c REAL,
+  PRIMARY KEY (device_id, ts));
+CREATE TABLE lab_results (id INTEGER PRIMARY KEY, specimen_uid TEXT REFERENCES specimens(uid),
+  age_days INTEGER, mpa REAL, pdf_key TEXT, complies INTEGER, created_at INTEGER);
+CREATE TABLE proposals (id INTEGER PRIMARY KEY, created_at INTEGER, element_id TEXT, delivery_id TEXT,
+  type TEXT CHECK (type IN ('bloquear_descimbre','ensayo_temprano','liberar_descimbre','reclamo')),
+  status TEXT CHECK (status IN ('pending','approved','rejected')) DEFAULT 'pending',
+  token TEXT, subject TEXT, body TEXT, decided_at INTEGER, comment TEXT);
+CREATE TABLE events (id INTEGER PRIMARY KEY, ts INTEGER, actor TEXT, -- 'agent' | 'user' | 'device'
+  type TEXT, entity TEXT, entity_id TEXT, detail TEXT);
 ```
+- Alertas = `proposals` + `events` (sin tabla `alerts` aparte).
+- Fotos y PDFs: guardar clave (`photo_key`, `pdf_key`); almacenamiento TODO (R2 o base64 en D1 para la demo).

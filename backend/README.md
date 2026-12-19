@@ -1,6 +1,6 @@
 # Backend
 
-SvelteKit (TypeScript) en Cloudflare Workers + D1. Recibe las lecturas de la LILYGO, calcula stock y expone los endpoints de aprobación/rechazo.
+SvelteKit (TypeScript) en Cloudflare Workers + D1. Recibe temperatura y RFID de la LILYGO, guarda la trazabilidad (guía → elemento → probetas → resultado), corre el agente y expone la página de aprobación.
 
-- Endpoints y esquema: [docs/04-api.md](../docs/04-api.md)
-- TODO: inicializar proyecto (`wrangler.toml`, `package.json`, `src/index.ts`).
+- Endpoints y esquema D1: [docs/04-api.md](../docs/04-api.md)
+- TODO: inicializar proyecto (SvelteKit + adapter-cloudflare, `wrangler.toml`, migraciones).

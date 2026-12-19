@@ -1,38 +1,38 @@
 # Arquitectura
 
-Propósito: mostrar cómo fluye un dato desde la balanza hasta la aprobación de compra.
+Propósito: mostrar cómo fluye cada evidencia hasta la propuesta y el reclamo.
 
 ## Diagrama
 
 ```mermaid
 flowchart LR
-  subgraph Bodega
-    B1[Balanza 1<br/>tornillos] --> H[HX711 x3]
-    B2[Balanza 2<br/>tarugos] --> H
-    B3[Balanza 3<br/>discos] --> H
-    R[RC522<br/>tarjetas RFID] --> L
-    H --> L[LILYGO T-SIM7670G-S3]
+  subgraph Obra
+    S[Sonda DS18B20<br/>en la losa] --> L[LILYGO T-SIM7670G-S3]
+    R[RC522<br/>tags en probetas] --> L
+    F[Foto guía mixer] -.-> W
+    AU[Audio capataz] -.-> W
   end
-  L -- HTTPS/JSON por 4G --> W[SvelteKit<br/>Cloudflare Workers]
+  L -- HTTPS/JSON por 4G<br/>buffer offline --> W[SvelteKit<br/>Cloudflare Workers]
+  RP[scripts/ replay] -. series grabadas .-> W
   W <--> D[(D1)]
-  W --> A[Agente<br/>Claude API + herramientas]
+  W --> A[Agente<br/>Claude API: tools, visión, PDF]
   A <--> D
   A --> G[Gmail API]
-  G --> M[Administrador de obra]
-  M -- Aprobar / Rechazar --> W
-  P[Panel de bodega] <--> W
-  C[Cámara: guía de despacho] -. visión .-> A
+  G --> J[Jefe de obra]
+  J -- Aprobar / Rechazar --> W
+  LAB[Laboratorio: PDF 7 días] --> G
+  P[Panel] <--> W
 ```
 
 ## Flujo
-1. La LILYGO envía cada lectura estable de peso (y el último UID RFID leído) al Worker.
-2. El Worker convierte peso → unidades y registra el movimiento en D1.
-3. Con cada retiro y en la revisión antes del cierre diario, el agente proyecta quiebres.
-4. Si hay riesgo, redacta la solicitud y la envía por correo con enlaces Aprobar/Rechazar.
-5. La respuesta del administrador vuelve al Worker y ajusta umbrales.
+1. **Recepción**: se sube la foto de la guía → `leer_guia` crea la entrega. Se escanean las probetas (RFID) y se asignan a un elemento (texto o audio).
+2. **Monitoreo**: la LILYGO envía lecturas de temperatura en lotes (o el replay las inyecta). El backend calcula madurez y resistencia estimada en código.
+3. **Evaluación periódica**: con cada lote, el agente compara contra la banda. Bajo la banda → marca "en observación" y envía una propuesta (`ensayo_temprano` / `bloquear_descimbre`) con Aprobar/Rechazar.
+4. **Cierre**: llega el PDF del laboratorio → `leer_informe_lab` + `evaluar_cumplimiento`. Si no cumple, propone el reclamo; al aprobarlo se envía y baja la nota del proveedor.
+5. Cada acción queda en `events` (auditoría).
 
 ## Decisiones
 Ver [decisiones.md](decisiones.md).
 
 ## Pendiente
-TODO: autenticación del dispositivo, manejo sin conectividad (buffer en el ESP32), cron de revisión diaria.
+TODO: autenticación del dispositivo, lectura del correo del laboratorio (polling Gmail vs subida manual), cron de evaluación.
