@@ -14,6 +14,7 @@
   import SunriseIcon from '@lucide/svelte/icons/sunrise';
   import CalendarSearchIcon from '@lucide/svelte/icons/calendar-search';
   import CheckCheckIcon from '@lucide/svelte/icons/check-check';
+  import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
 
   let { children } = $props();
 
@@ -83,6 +84,7 @@
               <DropdownMenu.Label>Agente</DropdownMenu.Label>
               <DropdownMenu.Item onclick={() => act('/api/admin/run/weekly', 'Agente revisando avisos de la semana')}><CalendarSearchIcon />Revisión semanal</DropdownMenu.Item>
               <DropdownMenu.Item onclick={() => act('/api/admin/run/daily', 'Agente enviando medidas del día')}><SunriseIcon />Plan del día</DropdownMenu.Item>
+              <DropdownMenu.Item onclick={() => act('/api/admin/run/trends', 'Agente analizando tendencias de ruido')}><TrendingUpIcon />Analizar tendencias</DropdownMenu.Item>
               <DropdownMenu.Item onclick={openApproval}><CheckCheckIcon />Abrir aprobación pendiente</DropdownMenu.Item>
               <DropdownMenu.Separator />
               <DropdownMenu.Label>Reloj de la obra</DropdownMenu.Label>
