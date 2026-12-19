@@ -41,7 +41,7 @@ export async function getDashboard(db: D1Database, now: number) {
        FROM restrictions r JOIN orders o ON o.id = r.order_id LEFT JOIN activities a ON a.id = r.activity_id
        ORDER BY a.start_at`,
     ),
-    db.prepare('SELECT id, name, on_time, late FROM suppliers ORDER BY name'),
+    db.prepare('SELECT id, name, on_time, late, alert_margin_min FROM suppliers ORDER BY name'),
     db.prepare('SELECT id, ts, actor, type, detail_json FROM events ORDER BY id DESC LIMIT 20'),
     // Never the token: it is the approval credential and this endpoint is public.
     db.prepare(
@@ -100,7 +100,7 @@ export async function getDashboard(db: D1Database, now: number) {
     order_id: string | null; material: string | null; restriction: 'open' | 'at_risk' | 'released' | null };
   type RestrictionRow = { id: number; order_id: string; status: 'open' | 'at_risk' | 'released'; updated_at: number;
     material: string; activity: string | null; activity_start: number | null };
-  type SupplierRow = { id: string; name: string; on_time: number; late: number };
+  type SupplierRow = { id: string; name: string; on_time: number; late: number; alert_margin_min: number };
   type ProposalRow = { id: number; order_id: string; kind: string; status: 'pending' | 'approved' | 'rejected'; created_at: number;
     decided_at: number | null; comment: string | null; summary: string | null; new_start: number | null; new_end: number | null;
     crew_text: string | null };

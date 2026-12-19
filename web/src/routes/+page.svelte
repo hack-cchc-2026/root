@@ -92,6 +92,10 @@
     rejected: { label: 'Rechazada', variant: 'destructive' },
   };
 
+  /** On-time share in whole percent; null with no deliveries yet. */
+  const punctuality = (s: { on_time: number; late: number }) =>
+    s.on_time + s.late === 0 ? null : Math.round((100 * s.on_time) / (s.on_time + s.late));
+
   const RESOURCES = [
     { key: 'crane', label: 'Grúa' },
     { key: 'gate', label: 'Portón' },
@@ -106,7 +110,7 @@
           ? `${d.order_id}: ${label(d.from)} → ${label(d.to)} (camión sin posición antes de la ventana)`
           : `${d.order_id}: ${label(d.from)} → ${label(d.to)} (ETA ${hhmm(d.eta_ts as number)}, atraso ${d.delay_min} min)`;
       case 'arrival':
-        return `${d.order_id}: llegó al portón (${d.truck_id}) · ${d.on_time ? 'a tiempo' : `${d.delay_min} min tarde`}`;
+        return `${d.order_id}: ${d.via === 'qr' ? 'llegada confirmada por QR' : 'llegó al portón'} (${d.truck_id}) · ${d.on_time ? 'a tiempo' : `${d.delay_min} min tarde`}`;
       case 'proposal_created':
         return `${d.order_id}: propuesta ${d.proposal_id} · ${d.summary}`;
       case 'approval_mail_sent':
@@ -271,21 +275,56 @@
         </Card.Root>
       </div>
 
-      <Card.Root>
-        <Card.Header><Card.Title>Restricciones</Card.Title></Card.Header>
-        <Card.Content>
-          <ul class="flex flex-col gap-2">
-            {#each data.restrictions as r (r.id)}
-              {@const s = STATUS[r.status]}
-              <li class="flex items-center gap-3">
-                <Badge variant={s.variant}>{s.label}</Badge>
-                <span class="font-medium">{r.order_id}</span>
-                <span class="text-muted-foreground truncate text-sm">{r.material} → {r.activity ?? '—'} ({hhmm(r.activity_start)})</span>
-              </li>
-            {/each}
-          </ul>
-        </Card.Content>
-      </Card.Root>
+      <div class="flex flex-col gap-4">
+        <Card.Root>
+          <Card.Header><Card.Title>Restricciones</Card.Title></Card.Header>
+          <Card.Content>
+            <ul class="flex flex-col gap-2">
+              {#each data.restrictions as r (r.id)}
+                {@const s = STATUS[r.status]}
+                <li class="flex items-center gap-3">
+                  <Badge variant={s.variant}>{s.label}</Badge>
+                  <span class="font-medium">{r.order_id}</span>
+                  <span class="text-muted-foreground truncate text-sm">{r.material} → {r.activity ?? '—'} ({hhmm(r.activity_start)})</span>
+                </li>
+              {/each}
+            </ul>
+          </Card.Content>
+        </Card.Root>
+
+        <Card.Root>
+          <Card.Header>
+            <Card.Title>Puntualidad de proveedores</Card.Title>
+            <Card.Description>Llegadas antes del inicio de la ventana · margen de alerta</Card.Description>
+          </Card.Header>
+          <Card.Content>
+            <ul class="flex flex-col gap-3">
+              {#each data.suppliers as s (s.id)}
+                {@const pctOk = punctuality(s)}
+                <li class="flex flex-col gap-1">
+                  <div class="flex items-baseline gap-3">
+                    <span class="truncate font-medium">{s.name}</span>
+                    <span class="ml-auto font-mono tabular-nums">{pctOk == null ? '—' : `${pctOk}%`}</span>
+                  </div>
+                  <div
+                    class="bg-muted h-2 overflow-hidden rounded-full"
+                    role="meter"
+                    aria-label="Puntualidad {s.name}"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={pctOk ?? 0}
+                  >
+                    <div class={['h-full', (pctOk ?? 0) < 70 ? 'bg-destructive' : 'bg-primary']} style:width="{pctOk ?? 0}%"></div>
+                  </div>
+                  <span class="text-muted-foreground text-sm">
+                    {s.on_time} a tiempo · {s.late} tarde · alerta con {s.alert_margin_min} min de margen
+                  </span>
+                </li>
+              {/each}
+            </ul>
+          </Card.Content>
+        </Card.Root>
+      </div>
     </div>
 
     <Collapsible.Root>

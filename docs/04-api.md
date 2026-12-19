@@ -87,7 +87,7 @@ Los enlaces **no deciden con un GET**: Gmail y los antivirus abren los enlaces s
                 "order_id": "OC-1001", "material": "…", "restriction": "open | at_risk | released" }],
   "restrictions": [{ "id": 1, "order_id": "OC-1001", "status": "open | at_risk | released", "updated_at": 0,
                      "material": "…", "activity": "Losa piso 8 (enfierradura)", "activity_start": 0 }],
-  "suppliers": [{ "id": "sup-ace", "name": "…", "on_time": 6, "late": 4 }],
+  "suppliers": [{ "id": "sup-ace", "name": "…", "on_time": 6, "late": 4, "alert_margin_min": 10 }],
   "events": [{ "id": 1, "ts": 0, "actor": "system", "type": "restriction_status", "detail": { "order_id": "OC-1001", "from": "open", "to": "at_risk" } }]
 }
 ```
