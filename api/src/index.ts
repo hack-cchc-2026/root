@@ -103,8 +103,10 @@ const routes = app
   .post('/api/admin/day/advance', admin, async (c) => c.json({ ok: true as const, ...(await advanceDay(c.env.DB, now())) }))
   .post('/api/admin/run/:job', admin, async (c) => {
     const job = c.req.param('job');
-    if (job !== 'weekly' && job !== 'daily') return c.json({ ok: false as const, error: 'job: weekly | daily' }, 400);
-    agentLater(c.env, c.executionCtx, { trigger: job === 'weekly' ? 'weekly_lookahead' : 'daily_plan' });
+    const jobs = { weekly: 'weekly_lookahead', daily: 'daily_plan', trends: 'trend_review' } as const;
+    const trigger = Object.hasOwn(jobs, job) ? jobs[job as keyof typeof jobs] : null;
+    if (!trigger) return c.json({ ok: false as const, error: 'job: weekly | daily | trends' }, 400);
+    agentLater(c.env, c.executionCtx, { trigger });
     return c.json({ ok: true as const, job });
   })
   .post('/api/admin/config', admin, async (c) => {

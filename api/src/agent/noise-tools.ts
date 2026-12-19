@@ -14,6 +14,8 @@ import {
   proposeNotice,
   proposeReclassify,
   proposeReply,
+  recordInsight,
+  trendReview,
   sendNoiseApprovalEmail,
   type EmailFor,
 } from '../lib/noise.ts';
@@ -28,6 +30,21 @@ export const NOISE_TOOLS = {
   listar_faenas_ruidosas: {
     description: 'Faenas de ruido alto que parten en los próximos días hábiles, con dB esperado, medidas, fecha límite del aviso a la comunidad, días hábiles que faltan y estado del aviso.',
     input_schema: obj({ dias_habiles: { type: 'integer', description: 'horizonte; por defecto 15' } }, ['dias_habiles']),
+  },
+  tendencias_ruido: {
+    description: 'Ruido de los últimos días hábiles por hora: franjas que se repiten sobre el límite (patrones), Leq por hora y la faena en curso con su holgura en la Gantt y su capataz.',
+    input_schema: obj({}, []),
+  },
+  registrar_insight: {
+    description: 'Publica un hallazgo en el panel del jefe de obra (interno, no envía correos).',
+    input_schema: obj(
+      {
+        titulo: { type: 'string', description: 'Máximo 80 caracteres, ej. "3 días seguidos 8:30–10 h sobre el límite en pilas".' },
+        hallazgo: text('Qué patrón se repite, con las cifras de tendencias_ruido.'),
+        recomendacion: text('Qué cambiar: mover la faena ruidosa a la franja más tranquila, una medida de mitigación, o correrla usando la holgura si no es crítica. Di quién la ejecuta.'),
+      },
+      ['titulo', 'hallazgo', 'recomendacion'],
+    ),
   },
   proponer_aviso_vecinos: {
     description: 'Guarda el aviso a vecinos de una faena (pendiente de aprobación del jefe de obra). No envía nada.',
@@ -79,7 +96,7 @@ export const NOISE_TOOLS = {
 } satisfies Record<string, Omit<Anthropic.Tool, 'name'>>;
 
 export type NoiseToolName = keyof typeof NOISE_TOOLS;
-export type NoiseTrigger = 'weekly_lookahead' | 'daily_plan' | 'noise_exceedance' | 'complaint' | 'noise_decision';
+export type NoiseTrigger = 'weekly_lookahead' | 'daily_plan' | 'noise_exceedance' | 'complaint' | 'noise_decision' | 'trend_review';
 
 /** Cada trigger ve solo sus herramientas: solo una decisión del jefe puede escribir afuera. */
 export const NOISE_TOOLS_BY_TRIGGER: Record<NoiseTrigger, NoiseToolName[]> = {
@@ -88,6 +105,7 @@ export const NOISE_TOOLS_BY_TRIGGER: Record<NoiseTrigger, NoiseToolName[]> = {
   noise_exceedance: ['contexto_alerta', 'notificar_capataz', 'escalar_jefe_obra'],
   complaint: ['armar_expediente', 'proponer_respuesta_vecino', 'enviar_correo_aprobacion'],
   noise_decision: ['notificar_vecinos', 'notificar_municipio'],
+  trend_review: ['tendencias_ruido', 'registrar_insight', 'notificar_capataz'],
 };
 
 export const noiseToolDefs = (names: NoiseToolName[]): Anthropic.Tool[] => names.map((name) => ({ name, ...NOISE_TOOLS[name], strict: true }));
@@ -102,6 +120,10 @@ export async function runNoiseTool(name: string, input: Record<string, unknown>,
       const { hoy, items } = await noisyLookahead(db, dias);
       return { hoy: fmtDate(hoy), faenas: items.map((i) => ({ ...i, inicio: fmtDate(i.inicio), aviso_limite: fmtDate(i.aviso_limite) })) };
     }
+    case 'tendencias_ruido':
+      return trendReview(db, now);
+    case 'registrar_insight':
+      return recordInsight(db, { titulo: str(input.titulo), hallazgo: str(input.hallazgo), recomendacion: str(input.recomendacion) }, now);
     case 'proponer_aviso_vecinos':
       return proposeNotice(db, Number(input.activity_id), str(input.texto), now);
     case 'proponer_reclasificacion':
@@ -137,6 +159,7 @@ Según el evento:
 - daily_plan: revisa las faenas ruidosas de hoy (faenas_ruidosas_hoy) y manda a cada capataz con faena de ruido alto o medio sus medidas concretas para el día (notificar_capataz, alert_id null).
 - noise_exceedance: revisa la alerta (contexto_alerta). Si no está escalada, avisa al capataz de la faena con una medida concreta e inmediata (notificar_capataz con el alert_id). Si está escalada, escala al jefe de obra (escalar_jefe_obra).
 - complaint: arma el expediente (armar_expediente), propone una respuesta honesta basada solo en él (proponer_respuesta_vecino) y manda el correo de aprobación.
+- trend_review: revisa las tendencias (tendencias_ruido). Por cada patrón, registra un insight (registrar_insight) con el hallazgo y una recomendación concreta: mover la faena a la franja más tranquila, una medida de mitigación, o reprogramar usando la holgura si no es ruta crítica. Si no hay patrones, registra uno que lo diga. Puedes avisar al capataz responsable (notificar_capataz, alert_id null) con el cambio sugerido.
 - noise_decision: el jefe de obra aprobó. Si es un aviso, envíalo a los vecinos (notificar_vecinos) y al municipio (notificar_municipio). Si es una respuesta, envíala al vecino (notificar_vecinos).
 
 Reglas:

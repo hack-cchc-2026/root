@@ -4,6 +4,7 @@ import type { SendMail } from '../mail/send.ts';
 import type { MailContent } from '../mail/template.ts';
 import { classify, DEFAULT_PROFILES, type NoiseLevel, type NoiseProfile } from './noise_classify.ts';
 import { activeNoisyActivity, DEFAULT_CONFIG, evaluate, isWorkHour, localMinuteOfDay, minuteLeqs, type Minute, type NoiseConfig, type NoisyActivity, type Sample } from './noise_rules.ts';
+import { findPatterns, hourlyStats, type HourStat } from './trends.ts';
 import { addWorkdays, buildCalendar, noticeDeadline, workdaysBetween, type Calendar } from './workdays.ts';
 
 // ---------- Utilidades ----------
@@ -582,7 +583,7 @@ export async function getNeighborView(db: D1Database, token: string) {
 export async function getNoiseDashboard(db: D1Database, now: number) {
   const site = await loadSite(db);
   const isWork = workHourAt(site);
-  const [samples, alerts, complaints, sensors, receptors, events, pending, notices] = await db.batch([
+  const [samples, alerts, complaints, sensors, receptors, events, pending, insights, notices] = await db.batch([
     db.prepare('SELECT sensor_id, ts, leq_10s, lmax FROM noise_samples WHERE ts > ? ORDER BY ts').bind(now - 3600),
     db.prepare('SELECT a.*, g.nombre AS faena FROM noise_alerts a LEFT JOIN gantt_activities g ON g.id = a.activity_id WHERE a.ts_inicio > ? ORDER BY a.id DESC LIMIT 10').bind(now - 86400),
     db.prepare('SELECT c.id, c.ts_reportado, c.texto, c.estado, r.nombre AS receptor FROM complaints c JOIN receptors r ON r.id = c.receptor_id ORDER BY c.id DESC LIMIT 10'),
@@ -590,6 +591,7 @@ export async function getNoiseDashboard(db: D1Database, now: number) {
     db.prepare('SELECT id, nombre, tipo, lat, lng FROM receptors'),
     db.prepare('SELECT id, ts, actor, type, detail_json FROM events ORDER BY id DESC LIMIT 30'),
     db.prepare("SELECT id, kind, created_at FROM proposals WHERE status = 'pending' ORDER BY id DESC"),
+    db.prepare('SELECT id, ts, titulo, hallazgo, recomendacion FROM insights ORDER BY id DESC LIMIT 3'),
     db.prepare('SELECT n.id, n.activity_id, n.fecha_envio_limite, n.estado, n.enviado_at, a.nombre, a.inicio FROM notices n JOIN gantt_activities a ON a.id = n.activity_id WHERE a.inicio > ? ORDER BY n.fecha_envio_limite LIMIT 6').bind(site.today),
   ]);
   const ss = samples.results as (Sample & { sensor_id: string })[];
@@ -612,6 +614,7 @@ export async function getNoiseDashboard(db: D1Database, now: number) {
     complaints: (complaints.results as { id: number; ts_reportado: number; texto: string | null; estado: string; receptor: string }[]).map((c) => ({ ...c, hora: hhmm(c.ts_reportado) })),
     map: { site: { lat: -33.4569, lng: -70.5975 }, sensors: sensors.results as { id: string; nombre: string; lat: number; lng: number }[], receptors: receptors.results as { id: number; nombre: string; tipo: string; lat: number; lng: number }[] },
     pending_proposals: pending.results as { id: number; kind: string; created_at: number }[],
+    insights: (insights.results as { id: number; ts: number; titulo: string; hallazgo: string; recomendacion: string }[]).map((i) => ({ ...i, hora: hhmm(i.ts) })),
     events: (events.results as { id: number; ts: number; actor: string; type: string; detail_json: string }[]).map(({ detail_json, ...e }) => ({ ...e, hora: hhmm(e.ts), detail: JSON.parse(detail_json) as Record<string, unknown> })),
   };
 }
@@ -717,3 +720,83 @@ export async function getEventLog(db: D1Database, limit = 200) {
 
 /** Fecha real corta (America/Santiago) para historiales: '19-dic'. */
 const fmtTs = (ts: number) => new Date(ts * 1000).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', timeZone: 'America/Santiago' }).replace(/\.$/, '').replace(' ', '-');
+
+// ---------- Tendencias e insights ----------
+
+/** Inicio (ts) del día local de `now`. */
+const startOfLocalDay = (now: number) => now - (now % 60) - localMinuteOfDay(now) * 60;
+
+/**
+ * Historia sintética para la demo: los 3 días reales anteriores, una muestra por minuto de 08:00 a 18:00, base bajo el
+ * límite y 08:30–10:00 sobre el límite (la pilotera parte con todo). Una alerta cerrada y escalada por día.
+ */
+export async function seedTrendHistory(db: D1Database, now: number) {
+  const site = await loadSite(db);
+  const act = activeNoisyActivity(site.noisy, site.today);
+  const off = DEFAULT_CONFIG.calibration_offset;
+  const writes: D1PreparedStatement[] = [];
+  for (let k = 1; k <= 3; k++) {
+    const start = startOfLocalDay(now) - k * 86400 + 8 * 3600;
+    writes.push(
+      db
+        .prepare(
+          `INSERT INTO noise_samples (sensor_id, ts, leq_10s, lmax)
+           WITH RECURSIVE m(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM m WHERE i < 599)
+           SELECT 'cierro-norte', ? + i * 60,
+             CASE WHEN i BETWEEN 30 AND 119 THEN 66 + (abs(random()) % 40) / 10.0 ELSE 52 + (abs(random()) % 60) / 10.0 END - ?, NULL FROM m`,
+        )
+        .bind(start, off),
+      db
+        .prepare("INSERT INTO noise_alerts (sensor_id, ts_inicio, ts_fin, leq_max, activity_id, capataz, fuera_horario, estado, escalado) VALUES ('cierro-norte', ?, ?, ?, ?, ?, 0, 'cerrada', 1)")
+        .bind(start + 30 * 60, start + 120 * 60, 69 + k / 10, act?.id ?? null, act?.responsable_role ?? 'jefe_obra'),
+    );
+  }
+  await db.batch(writes);
+}
+
+/** tendencias_ruido: franjas horarias que se repiten sobre el límite en los últimos días, con la faena y su holgura. */
+export async function trendReview(db: D1Database, now: number) {
+  const site = await loadSite(db);
+  const today0 = startOfLocalDay(now);
+  const samples = (await db.prepare('SELECT ts, leq_10s, lmax FROM noise_samples WHERE ts BETWEEN ? AND ? ORDER BY ts').bind(today0 - 4 * 86400, today0 - 1).all<Sample>()).results;
+  const minutes = minuteLeqs(samples, site.cfg.calibration_offset);
+  const [h0, h1] = site.cfg.horario.lv.map((m) => Math.floor(m / 60));
+  const stats = hourlyStats(minutes, site.cfg.threshold_db, h0, h1);
+  // Días reales → días de obra del reloj simulado (el más reciente es ayer hábil).
+  const realDays = [...new Set(stats.map((s) => s.day))].sort().reverse();
+  const label = (d: string) => fmtDate(addWorkdays(site.cal, site.today, -(realDays.indexOf(d) + 1)));
+  const act = site.acts.find((a) => a.id === activeNoisyActivity(site.noisy, site.today)?.id);
+  const cap = act ? site.people.get(act.responsable_role) : undefined;
+  return {
+    hoy: fmtDate(site.today),
+    dias_analizados: realDays.map(label).reverse(),
+    limite_db: site.cfg.threshold_db,
+    horario_faenas: horarioText(site.cfg),
+    patrones: findPatterns(stats).map((p) => ({
+      franja: `${p.desde}:00–${p.hasta}:00`,
+      dias: p.dias.map(label),
+      minutos_sobre_limite: p.minutos_sobre,
+      leq_franja_db: p.leq,
+      por_dia: p.por_dia.map((d) => ({ dia: label(d.day), minutos_sobre_limite: d.minutos_sobre, leq_db: d.leq })),
+    })),
+    por_hora: hourlyMeans(stats),
+    faena_en_curso: act
+      ? { activity_id: act.id, nombre: act.nombre, desde: fmtDate(act.inicio), hasta: fmtDate(act.fin), db_esperado: act.db_esperado, medidas: act.medidas, ruta_critica: !!act.critica, holgura_dias_habiles: act.holgura, capataz: cap ? `${cap.nombre} (${cap.cargo})` : act.responsable_role }
+      : null,
+  };
+}
+
+/** Leq promedio por hora en todos los días (para que el agente vea qué franjas son tranquilas). */
+const hourlyMeans = (stats: HourStat[]) =>
+  [...new Set(stats.map((s) => s.hour))].sort((a, b) => a - b).map((h) => {
+    const rs = stats.filter((s) => s.hour === h);
+    return { hora: `${h}:00`, leq_db: Math.round(10 * Math.log10(rs.reduce((e, r) => e + 10 ** (r.leq / 10), 0) / rs.length) * 10) / 10, minutos_sobre_limite_sumando_dias: rs.reduce((n, r) => n + r.over, 0) };
+  });
+
+export async function recordInsight(db: D1Database, input: { titulo: string; hallazgo: string; recomendacion: string }, now: number) {
+  const t = input.titulo.trim().slice(0, 120);
+  if (!t || !input.hallazgo.trim() || !input.recomendacion.trim()) return { ok: false, error: 'titulo, hallazgo y recomendacion son obligatorios' };
+  const r = await db.prepare('INSERT INTO insights (ts, titulo, hallazgo, recomendacion) VALUES (?, ?, ?, ?) RETURNING id').bind(now, t, input.hallazgo.trim().slice(0, 800), input.recomendacion.trim().slice(0, 800)).first<{ id: number }>();
+  await logEvent(db, now, 'agent', 'insight_recorded', { insight_id: r!.id, titulo: t });
+  return { ok: true, insight_id: r!.id };
+}
