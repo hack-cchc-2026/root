@@ -2,15 +2,22 @@ import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
 import { ingestPosition, parsePosition } from './lib/positions.ts';
+import { decideProposal, getProposalByToken } from './lib/proposals.ts';
 import { ROUTES, resetDemo, startReplay, tickReplay } from './lib/replay.ts';
+import { runAgent, type AgentEnv } from './agent/run.ts';
+import {
+  HYBRID_ROUTING_POLICY,
+  analyzeDriverAudioHybrid,
+  extractDte52Hybrid,
+} from './agent/router.ts';
 
-export type Bindings = {
-  DB: D1Database;
+export type Bindings = AgentEnv & {
   ASSETS: Fetcher;
   /** shortcut: one token for every position source; switch to one per supplier when a real fleet API is connected. */
   POSITIONS_TOKEN: string;
   /** Demo operator: start replay and reset. The repo is public, so these must not be open. */
   ADMIN_TOKEN: string;
+  GATE_TOKEN?: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();
@@ -25,6 +32,20 @@ const tokenAuth = (secret: 'POSITIONS_TOKEN' | 'ADMIN_TOKEN') =>
 
 const now = () => Math.floor(Date.now() / 1000);
 
+function triggerAgentAsync(
+  c: { env: Bindings; executionCtx?: { waitUntil: (promise: Promise<unknown>) => void } },
+  event: Parameters<typeof runAgent>[1]
+): void {
+  const hasAnyLlm = Boolean(c.env.ANTHROPIC_API_KEY?.trim() || c.env.GEMINI_API_KEY?.trim());
+  if (!hasAnyLlm) return;
+  const promise = runAgent(c.env, event).catch(() => {});
+  try {
+    c.executionCtx?.waitUntil(promise);
+  } catch {
+    // executionCtx may be absent in direct app.request() unit tests.
+  }
+}
+
 // Chained so AppType carries every route for the typed client in web/.
 const routes = app
   .get('/api/health', async (c) => {
@@ -33,13 +54,31 @@ const routes = app
       .first<{ tables: number }>();
     return c.json({ ok: true, tables: row?.tables ?? 0 });
   })
+  .get('/api/agents/routing', (c) => {
+    return c.json({
+      ok: true,
+      configured: {
+        claude: Boolean(c.env.ANTHROPIC_API_KEY?.trim()),
+        gemini: Boolean(c.env.GEMINI_API_KEY?.trim()),
+        gmail: Boolean(
+          c.env.GMAIL_CLIENT_ID?.trim() &&
+            c.env.GMAIL_CLIENT_SECRET?.trim() &&
+            c.env.GMAIL_REFRESH_TOKEN?.trim() &&
+            c.env.GMAIL_FROM?.trim()
+        ),
+      },
+      policy: HYBRID_ROUTING_POLICY,
+    });
+  })
   .post('/api/positions', tokenAuth('POSITIONS_TOKEN'), async (c) => {
     const body = await c.req.json().catch(() => null);
     const input = parsePosition(body, now());
     if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
     const result = await ingestPosition(c.env.DB, input);
     if (!result) return c.json({ ok: false as const, error: 'unknown vehicle_id' }, 404);
-    // TODO(B5): if result.became_at_risk → runAgent({ trigger: 'eta_changed', truck_id }) via c.executionCtx.waitUntil
+    if (result.became_at_risk) {
+      triggerAgentAsync(c, { trigger: 'eta_changed', truck_id: result.truck_id });
+    }
     return c.json({ ok: true as const, ...result });
   })
   .post('/api/replay/start', tokenAuth('ADMIN_TOKEN'), async (c) => {
@@ -53,12 +92,78 @@ const routes = app
   // No token: it only advances an already started replay according to the clock (the panel calls it while polling).
   .post('/api/replay/tick', async (c) => {
     const result = await tickReplay(c.env.DB, now());
-    // TODO(B5): if result.result?.became_at_risk → runAgent({ trigger: 'eta_changed', truck_id })
+    if (result.active && result.result?.became_at_risk) {
+      triggerAgentAsync(c, { trigger: 'eta_changed', truck_id: result.result.truck_id });
+    }
     return c.json({ ok: true as const, ...result });
   })
   .post('/api/reset', tokenAuth('ADMIN_TOKEN'), async (c) => {
     const statements = await resetDemo(c.env.DB);
     return c.json({ ok: true as const, statements });
+  })
+  .get('/api/proposals/:token', async (c) => {
+    const proposal = await getProposalByToken(c.env.DB, c.req.param('token'));
+    if (!proposal) return c.json({ ok: false as const, error: 'proposal not found' }, 404);
+    return c.json({ ok: true as const, proposal });
+  })
+  .post('/api/proposals/:token', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { decision?: unknown; comment?: unknown } | null;
+    if (!body || (body.decision !== 'approve' && body.decision !== 'reject')) {
+      return c.json({ ok: false as const, error: 'decision must be "approve" or "reject"' }, 400);
+    }
+    const comment = typeof body.comment === 'string' ? body.comment.trim() || undefined : undefined;
+    const res = await decideProposal(c.env, c.req.param('token'), body.decision, comment);
+    if (res.kind === 'not_found') return c.json({ ok: false as const, error: 'proposal not found' }, 404);
+    if (res.kind === 'already_decided') {
+      return c.json({ ok: false as const, error: 'proposal already decided', status: res.status }, 409);
+    }
+    return c.json({ ok: true as const, ...res });
+  })
+  .post('/api/dte/inspect', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as {
+      order_id?: unknown;
+      image_base64?: unknown;
+      mime_type?: unknown;
+    } | null;
+    if (!body || typeof body.image_base64 !== 'string' || typeof body.order_id !== 'string') {
+      return c.json({ ok: false as const, error: 'order_id and image_base64 are required' }, 400);
+    }
+    const mimeType =
+      body.mime_type === 'image/jpeg' || body.mime_type === 'image/webp' ? body.mime_type : 'image/png';
+    const base64 = body.image_base64.replace(/^data:[^;]+;base64,/, '');
+    try {
+      const vision = await extractDte52Hybrid(c.env, base64, mimeType);
+      await c.env.DB
+        .prepare("INSERT INTO events (ts, actor, type, detail_json) VALUES (?, 'agent', 'dte_inspected', ?)")
+        .bind(now(), JSON.stringify({ order_id: body.order_id, provider: vision.provider, model: vision.model, extracted: vision.extracted }))
+        .run();
+      return c.json({ ok: true as const, ...vision });
+    } catch (error) {
+      return c.json({ ok: false as const, error: error instanceof Error ? error.message : String(error) }, 502);
+    }
+  })
+  .post('/api/driver/audio', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as {
+      vehicle_id?: unknown;
+      audio_base64?: unknown;
+      mime_type?: unknown;
+    } | null;
+    if (!body || typeof body.audio_base64 !== 'string') {
+      return c.json({ ok: false as const, error: 'audio_base64 is required' }, 400);
+    }
+    const mimeType =
+      body.mime_type === 'audio/webm' || body.mime_type === 'audio/mp3' ? body.mime_type : 'audio/wav';
+    const base64 = body.audio_base64.replace(/^data:[^;]+;base64,/, '');
+    try {
+      const audio = await analyzeDriverAudioHybrid(c.env, base64, mimeType);
+      await c.env.DB
+        .prepare("INSERT INTO events (ts, actor, type, detail_json) VALUES (?, 'agent', 'driver_audio', ?)")
+        .bind(now(), JSON.stringify({ vehicle_id: body.vehicle_id ?? null, ...audio }))
+        .run();
+      return c.json({ ok: true as const, ...audio });
+    } catch (error) {
+      return c.json({ ok: false as const, error: error instanceof Error ? error.message : String(error) }, 502);
+    }
   });
 
 export type AppType = typeof routes;

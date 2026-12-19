@@ -17,7 +17,8 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 ## APIs y servicios externos
 | Servicio | Uso |
 |---|---|
-| Anthropic Claude API | Agente con herramientas |
+| Anthropic Claude API | Orquestación de herramientas y redacción formal a proveedores/capataces (primario en router híbrido) |
+| Google Gemini API | Multimodalidad nativa (Visión DTE 52 + audio del chofer) y respaldo automático de orquestación |
 | Gmail API (OAuth; respaldo SMTP) | Propuestas con Aprobar/Rechazar y avisos a proveedor y capataz |
 | Cloudflare Workers + D1 | App y base de datos |
 | Red móvil 4G (SIM) | Conectividad de la LILYGO |

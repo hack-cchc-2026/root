@@ -3,3 +3,24 @@
 POSITIONS_TOKEN=
 # Operador de la demo: iniciar replay y reiniciar (POST /api/replay/start, /api/reset)
 ADMIN_TOKEN=
+# Portón conectado (LILYGO ESP32-S3 + RC522)
+GATE_TOKEN=
+
+# --- Arquitectura Híbrida IA (Claude + Gemini) ---
+# Primario para orquestación de herramientas y redacción formal (opcional: si falta, cae a Gemini)
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=claude-sonnet-5-5
+
+# Primario para multimodal (Visión DTE 52 + Audio nativo del chofer) y fallback de orquestación
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
+
+# --- Correo Gmail API (OAuth2) ---
+GMAIL_CLIENT_ID=
+GMAIL_CLIENT_SECRET=
+GMAIL_REFRESH_TOKEN=
+GMAIL_FROM=
+APPROVER_EMAIL=
+
+# URL pública del Worker/web para los enlaces /approve/:token enviados por correo
+PUBLIC_URL=http://localhost:5173
