@@ -8,10 +8,9 @@
 #include <TinyGsmClient.h>
 
 #include "board.h"
+#include "modem_power.h"
 
-#define SerialAT Serial1
-
-static TinyGsm modem(SerialAT);
+static TinyGsm modem(Serial1);
 
 static const unsigned long SAMPLE_EVERY_MS = 5000;
 static const uint8_t GNSS_MODE_ALL = 15;  // GPS + GLONASS + GALILEO + BDS
@@ -20,31 +19,6 @@ static const double KNOTS_TO_KMH = 1.852;
 static unsigned long startMs = 0;
 static unsigned long lastSampleMs = 0;
 static bool rawShown = false;
-
-static void pulsePwrKey() {
-  digitalWrite(MODEM_PWRKEY_PIN, LOW);
-  delay(100);
-  digitalWrite(MODEM_PWRKEY_PIN, HIGH);
-  delay(MODEM_POWERON_PULSE_MS);
-  digitalWrite(MODEM_PWRKEY_PIN, LOW);
-}
-
-// Power-on sequence from LILYGO's examples for this board.
-static void powerOnModem() {
-  pinMode(MODEM_RESET_PIN, OUTPUT);
-  digitalWrite(MODEM_RESET_PIN, !MODEM_RESET_LEVEL);
-  delay(100);
-  digitalWrite(MODEM_RESET_PIN, MODEM_RESET_LEVEL);
-  delay(2600);
-  digitalWrite(MODEM_RESET_PIN, !MODEM_RESET_LEVEL);
-
-  // DTR low keeps the modem awake.
-  pinMode(MODEM_DTR_PIN, OUTPUT);
-  digitalWrite(MODEM_DTR_PIN, LOW);
-
-  pinMode(MODEM_PWRKEY_PIN, OUTPUT);
-  pulsePwrKey();
-}
 
 static int splitCsv(const String &line, String *out, int max) {
   int count = 0;
@@ -128,18 +102,7 @@ void setup() {
   while (!Serial && millis() - waitStart < 3000) delay(10);
 
   Serial.println("Encendiendo modem...");
-  powerOnModem();
-  SerialAT.begin(MODEM_BAUDRATE, SERIAL_8N1, MODEM_RX_PIN, MODEM_TX_PIN);
-  delay(3000);
-
-  int retry = 0;
-  while (!modem.testAT(1000)) {
-    Serial.print('.');
-    if (++retry % 30 == 0) pulsePwrKey();
-  }
-  Serial.println();
-  modem.sendAT("E0");  // no command echo
-  modem.waitResponse();
+  startModem(modem, Serial1);
   Serial.printf("Modem: %s\n", modem.getModemName().c_str());
 
   while (!modem.enableGPS(MODEM_GPS_ENABLE_GPIO, MODEM_GPS_ENABLE_LEVEL)) {

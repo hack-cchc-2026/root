@@ -16,8 +16,9 @@ Propósito: componentes y conexiones del **portón conectado** y cómo grabar la
 ## Placa y firmware
 - T-SIM7670G-S3: ESP32-S3-WROOM-1, flash 16 MB (QSPI), PSRAM 8 MB (OPI). En PlatformIO, `board = esp32s3box`, igual que el env `T-SIM7670G` de [LilyGo-Modem-Series](https://github.com/Xinyuan-LilyGO/LilyGo-Modem-Series).
 - TinyGSM: se usa el fork de LILYGO (`lewisxhe/TinyGSM-fork`, commit fijo) con `TINY_GSM_MODEM_SIM7670G`; el TinyGSM oficial no soporta este módem. El fork trae cliente TLS (`TinyGsmClientSecure`) para F3.
-- Dos programas, uno por env de PlatformIO (la placa corre uno a la vez):
-  - `cd firmware && pio run -e gate -t upload -t monitor` → portón: lee la tarjeta ([`src/gate/`](../firmware/src/gate/main.cpp)).
+- Programas, uno por env de PlatformIO (la placa corre uno a la vez):
+  - `cd firmware && pio run -e gate -t upload -t monitor` → portón por **WiFi** (demo): lee la tarjeta y la envía ([`src/gate/`](../firmware/src/gate/main.cpp)).
+  - `cd firmware && pio run -e gate-4g -t upload -t monitor` → mismo portón por **4G** (obra real; necesita antena LTE).
   - `cd firmware && pio run -e gnss -t upload -t monitor` → grabador de ruta: GNSS del módem ([`src/gnss/`](../firmware/src/gnss/main.cpp)).
 - Si no sube, mantener **BOOT** apretado al conectar el USB-C.
 - Verificado: el firmware del portón y el ejemplo `GPS_BuiltIn` de LILYGO compilan con esta configuración.
@@ -63,7 +64,12 @@ Al arrancar, el firmware lee el registro de versión del RC522: imprime `RC522 O
 Una tarjeta en el borde del campo se lee varias veces seguidas: el firmware ignora el mismo UID hasta que pasen 2,5 s sin verlo (`REPEAT_WINDOW_MS`). Una tarjeta distinta se lee de inmediato.
 
 ## Portón conectado
-- Al pasar una tarjeta: leer UID → `POST /api/arrivals` por 4G con `GATE_TOKEN` (contrato en [04-api.md](04-api.md)).
+- Al pasar una tarjeta: leer UID → `POST /api/arrivals` con `GATE_TOKEN` (contrato en [04-api.md](04-api.md)). Imprime el código HTTP, la respuesta y cuánto tardó.
+- Configuración en `firmware/include/secrets.h` (no se sube; copiar de `secrets.example.h`): `GATE_ID`, `API_BASE_URL`, `GATE_TOKEN`, `WIFI_SSID`/`WIFI_PASSWORD` y `NETWORK_APN`.
+- **WiFi (env `gate`, demo)**: hotspot de un celular en **2,4 GHz** (en iPhone, "Maximizar compatibilidad"); el WiFi de un evento puede tener portal de login. El certificado del backend se valida contra las raíces de Google Trust Services, Let's Encrypt y SSL.com ([`include/root_ca.h`](../firmware/include/root_ca.h)); hoy la cadena es WE1 → GTS Root R4.
+- **4G (env `gate-4g`, obra)**: cliente HTTPS del propio módem. Solo admite **un** header propio, que se usa para `Authorization`. La SIM es Claro (APN `bam.clarochile.cl`).
+- Probado sáb 19 dic por WiFi: tarjeta → `POST /api/arrivals` al backend desplegado en ~1,9 s, certificado validado (`401` con token de relleno).
+- Probado sáb 19 dic: en el piso -1 el módem ve la SIM (`+CPIN: READY`) pero no hay señal (`+CSQ: 99,99`, `+CPSI: NO SERVICE`) sin antena LTE; por eso la demo va por WiFi.
 - Feedback al bodeguero: LED azul de la placa (GPIO 12) o buzzer al recibir `200`.
 - Sin señal: guardar la lectura con su hora y reenviar. TODO: tamaño de la cola.
 

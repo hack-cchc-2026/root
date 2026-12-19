@@ -51,7 +51,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 |---|---|---|---|---|
 | F1 | ✅ | P1 | Confirmar board/PSRAM en `platformio.ini`, quitar HX711, agregar TinyGSM; pinout libre para RC522; leer UID | Compila un ejemplo de LILYGO; UID por serial; tabla en `02-hardware.md` — probado en la placa: RC522 `0x92`, 11 UID leídos (lista en `02-hardware.md`) |
 | F2 | 🟡 | P1 | Leer GNSS por serial | Lat/lon válidos con cielo abierto — programa `gnss` probado bajo techo (módem y GNSS encendidos, sin fix); falta probarlo afuera |
-| F3 | ⬜ | P1 | Portón: `POST /api/arrivals` por 4G con `GATE_TOKEN` | Pasar la tarjeta da `200` del backend desplegado |
+| F3 | 🟡 | P1 | Portón: `POST /api/arrivals` por 4G con `GATE_TOKEN` | Pasar la tarjeta da `200` del backend desplegado — demo por WiFi (env `gate`), 4G en env `gate-4g` (sin señal en el piso -1). Probado: la tarjeta llega al backend desplegado por WiFi + HTTPS en ~1,9 s (`401` con token de relleno). Falta el valor de `GATE_TOKEN` en `secrets.h` y un UID real en D1 |
 | F4 | ⬜ | P1 | Grabar ruta real afuera (punto cercano → obra) | `data/routes/real.json` con ≥ 50 puntos |
 | F5 | ⬜ | P2 | Feedback LED/buzzer + cola de llegadas sin señal | Corte de 1 min sin perder la llegada |
 | F6 | ⬜ | P2 | Maqueta: portón rotulado con el lector, camión de juguete con su tarjeta | Lista para demo |

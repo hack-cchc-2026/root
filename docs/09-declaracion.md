@@ -20,7 +20,8 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | Anthropic Claude API | Agente con herramientas |
 | Gmail API (OAuth; respaldo SMTP) | Propuestas con Aprobar/Rechazar y avisos a proveedor y capataz |
 | Cloudflare Workers + D1 | App y base de datos |
-| Red móvil 4G (SIM) | Conectividad de la LILYGO |
+| Red móvil 4G (SIM Claro) | Conectividad de la LILYGO en obra (env `gate-4g`) |
+| WiFi (hotspot de celular) | Conectividad del portón en la demo: el piso -1 no tiene señal LTE |
 | API de flota GPS de proveedores | No se usa una real en el evento: se simula con replay de una ruta grabada (diseño del adaptador en [04-api.md](04-api.md)) |
 
 ## Librerías open source
