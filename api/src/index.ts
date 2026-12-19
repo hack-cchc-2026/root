@@ -7,6 +7,10 @@ import {
   neighborLinks, parseComplaint, parseConfigPatch, parseDecision, parseNoise, patchConfig,
 } from './lib/noise.ts';
 import { resetNoise } from './lib/noise-reset.ts';
+import {
+  createCommunityComplaint, createCommunityNotice, getCommunityInfo, listCommunityComplaints,
+  parseCommunityComplaint, parseCommunityNotice, parseComplaintPatch, updateCommunityComplaint,
+} from './lib/comunidad.ts';
 import { adminAuth, checkCredentials, endSession, hasSession, parseLogin, startSession } from './lib/auth.ts';
 
 export type Bindings = AgentEnv & {
@@ -137,6 +141,36 @@ const routes = app
     const proposal = await getNoiseProposal(c.env.DB, c.req.param('token'));
     if (!proposal) return c.json({ ok: false as const, error: 'not found' }, 404);
     return c.json({ ok: true as const, proposal });
+  })
+  // ---- Comunidades (QR público vecinos + gestión desde dashboard).
+  .get('/api/comunidad/info', async (c) => {
+    const info = await getCommunityInfo(c.env.DB);
+    return c.json({ ok: true as const, ...info });
+  })
+  .post('/api/comunidad/quejas', async (c) => {
+    const input = parseCommunityComplaint(await c.req.json().catch(() => null));
+    if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
+    const complaint = await createCommunityComplaint(c.env.DB, input, now());
+    return c.json({ ok: true as const, id: complaint.id, folio: complaint.folio, complaint });
+  })
+  .get('/api/comunidad/quejas', admin, async (c) => {
+    const data = await listCommunityComplaints(c.env.DB);
+    return c.json({ ok: true as const, ...data });
+  })
+  .patch('/api/comunidad/quejas/:id', admin, async (c) => {
+    const id = Number(c.req.param('id'));
+    if (!Number.isInteger(id) || id <= 0) return c.json({ ok: false as const, error: 'id inválido' }, 400);
+    const patch = parseComplaintPatch(await c.req.json().catch(() => null));
+    if (typeof patch === 'string') return c.json({ ok: false as const, error: patch }, 400);
+    const complaint = await updateCommunityComplaint(c.env.DB, id, patch, now());
+    if (!complaint) return c.json({ ok: false as const, error: 'not found' }, 404);
+    return c.json({ ok: true as const, complaint });
+  })
+  .post('/api/comunidad/avisos', admin, async (c) => {
+    const input = parseCommunityNotice(await c.req.json().catch(() => null));
+    if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
+    const notice = await createCommunityNotice(c.env.DB, input, now());
+    return c.json({ ok: true as const, notice });
   })
   .post('/api/proposals/:token', async (c) => {
     const body = await c.req.json().catch(() => null);

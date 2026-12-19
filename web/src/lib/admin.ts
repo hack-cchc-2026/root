@@ -98,6 +98,12 @@ export function describeEvent(e: { type: string; detail: Record<string, unknown>
       return 'Agente sin clave de API';
     case 'mail_dry_run':
       return `Correo (simulado) a ${s(d.to)}: ${s(d.subject)}`;
+    case 'community_complaint_created':
+      return `Reporte vecinal ${s(d.folio)} (${s(d.category)})`;
+    case 'community_complaint_updated':
+      return `Reporte vecinal ${s(d.folio)} → ${s(d.status)}`;
+    case 'community_notice_published':
+      return `Aviso comunitario publicado: ${s(d.title)}`;
     default:
       return null;
   }

@@ -6,6 +6,7 @@
   import CalendarRangeIcon from '@lucide/svelte/icons/calendar-range';
   import SirenIcon from '@lucide/svelte/icons/siren';
   import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
+  import UsersIcon from '@lucide/svelte/icons/users';
   import Volume2Icon from '@lucide/svelte/icons/volume-2';
   import UserIcon from '@lucide/svelte/icons/user-round';
   import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
@@ -17,6 +18,7 @@
     { href: '/', label: 'Resumen', icon: LayoutDashboardIcon },
     { href: '/avisos', label: 'Avisos y Gantt', icon: CalendarRangeIcon },
     { href: '/alertas', label: 'Alertas y reclamos', icon: SirenIcon },
+    { href: '/comunidades', label: 'Comunidades', icon: UsersIcon },
     { href: '/bitacora', label: 'Bitácora y config', icon: ScrollTextIcon },
   ];
   const active = (href: string) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
