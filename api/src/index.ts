@@ -11,6 +11,9 @@ import {
   createCommunityComplaint, createCommunityNotice, getCommunityInfo, listCommunityComplaints,
   parseCommunityComplaint, parseCommunityNotice, parseComplaintPatch, updateCommunityComplaint,
 } from './lib/comunidad.ts';
+import {
+  approveAntiparalisisAction, getAntiparalisisBoard, isValidSimKind, simulateHardwareEvent,
+} from './lib/antiparalisis.ts';
 import { adminAuth, checkCredentials, endSession, hasSession, parseLogin, startSession } from './lib/auth.ts';
 
 export type Bindings = AgentEnv & {
@@ -173,6 +176,26 @@ const routes = app
     if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
     const notice = await createCommunityNotice(c.env.DB, input, now());
     return c.json({ ok: true as const, notice });
+  })
+  // ---- Equipo de 3 Agentes Antiparálisis (Ruido, Clima UV, Comunidades) + 3 roles + respaldo ESP32.
+  .get('/api/antiparalisis/board', admin, async (c) => {
+    const board = await getAntiparalisisBoard(c.env.DB, now());
+    return c.json({ ok: true as const, ...board });
+  })
+  .post('/api/antiparalisis/actions/:id/approve', admin, async (c) => {
+    const id = Number(c.req.param('id'));
+    if (!Number.isInteger(id) || id <= 0) return c.json({ ok: false as const, error: 'id inválido' }, 400);
+    const approver = c.env.ADMIN_USER ?? 'Administrador de Obra';
+    const res = await approveAntiparalisisAction(c.env.DB, id, approver, now());
+    if (res.kind === 'not_found') return c.json({ ok: false as const, error: 'not found' }, 404);
+    if (res.kind === 'already_approved') return c.json({ ok: true as const, already: true, action: res.action });
+    return c.json({ ok: true as const, action: res.action });
+  })
+  .post('/api/antiparalisis/simulate/:kind', admin, async (c) => {
+    const kind = c.req.param('kind');
+    if (!isValidSimKind(kind)) return c.json({ ok: false as const, error: 'kind: noise_spike | climate_uv | community_complaint' }, 400);
+    const res = await simulateHardwareEvent(c.env.DB, kind, now());
+    return c.json(res);
   })
   .post('/api/proposals/:token', async (c) => {
     const body = await c.req.json().catch(() => null);

@@ -10,6 +10,10 @@
   import NoiseMap from '#lib/components/noise-map.svelte';
   import { ACTOR, adminJson, adminPost, describeEvent, poll } from '#lib/admin.ts';
   import Volume2Icon from '@lucide/svelte/icons/volume-2';
+  import SunIcon from '@lucide/svelte/icons/sun';
+  import UsersIcon from '@lucide/svelte/icons/users';
+  import CheckCircle2Icon from '@lucide/svelte/icons/check-circle-2';
+  import RadioIcon from '@lucide/svelte/icons/radio';
   import LightbulbIcon from '@lucide/svelte/icons/lightbulb';
   import SirenIcon from '@lucide/svelte/icons/siren';
   import MegaphoneIcon from '@lucide/svelte/icons/megaphone';
@@ -17,19 +21,119 @@
 
   type Dashboard = Extract<InferResponseType<typeof api.api.ruido.$get>, { today: string }>;
 
-  let data = $state<Dashboard | null>(null);
-  let error = $state<string | null>(null);
+  type RoleDispatch = {
+    role: 'Administrador de Obra' | 'Jefe de Terreno' | 'Capataz / Cuadrilla';
+    status: 'aprobado' | 'notificado';
+    channel: string;
+    message: string;
+    ts: number;
+  };
 
-  onMount(() =>
-    poll(async () => {
-      try {
-        data = await adminJson<Dashboard>('/api/ruido');
-        error = null;
-      } catch (e) {
-        error = e instanceof Error ? e.message : String(e);
+  type AntiAction = {
+    id: number;
+    agent: 'ruido' | 'clima' | 'comunidades';
+    severity: 'critico' | 'alto' | 'medio';
+    title: string;
+    pattern_summary: string;
+    recommended_action: string;
+    affected_task: string;
+    role_terreno_msg: string;
+    role_capataz_msg: string;
+    status: 'pendiente' | 'aprobada' | 'descartada';
+    approved_by: string | null;
+    approved_at: number | null;
+    dispatched_roles: RoleDispatch[];
+    source_ref: string | null;
+  };
+
+  type AgentCard = {
+    name: string;
+    subtitle: string;
+    metric: string;
+    trend_note: string;
+    action: AntiAction | null;
+  };
+
+  type AntiBoard = {
+    ok: true;
+    agents: { ruido: AgentCard; clima: AgentCard; comunidades: AgentCard };
+    dispatches: AntiAction[];
+    production_channel_note: string;
+  };
+
+  let data = $state<Dashboard | null>(null);
+  let anti = $state<AntiBoard | null>(null);
+  let error = $state<string | null>(null);
+  let simToast = $state<string | null>(null);
+  let simBusy = $state<string | null>(null);
+  let approveBusy = $state<number | null>(null);
+
+  function flash(msg: string) {
+    simToast = msg;
+    setTimeout(() => {
+      if (simToast === msg) simToast = null;
+    }, 5000);
+  }
+
+  async function refreshAll() {
+    try {
+      const [ruidoRes, antiRes] = await Promise.all([
+        adminJson<Dashboard>('/api/ruido'),
+        adminJson<AntiBoard>('/api/antiparalisis/board'),
+      ]);
+      data = ruidoRes;
+      if (antiRes) anti = antiRes;
+      error = null;
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  async function triggerSim(kind: 'noise_spike' | 'climate_uv' | 'community_complaint') {
+    if (simBusy) return;
+    simBusy = kind;
+    error = null;
+    try {
+      const res = await adminPost<{ ok: true; message: string }>(`/api/antiparalisis/simulate/${kind}`);
+      if (res) {
+        flash(res.message);
+        await refreshAll();
       }
-    }, 3000),
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally {
+      simBusy = null;
+    }
+  }
+
+  async function approveAction(id: number) {
+    if (approveBusy !== null) return;
+    approveBusy = id;
+    error = null;
+    try {
+      const res = await adminPost<{ ok: true; action: AntiAction }>(`/api/antiparalisis/actions/${id}/approve`);
+      if (res) {
+        flash('Decisión aprobada por Administrador · Notificaciones enviadas a Jefe de Terreno y Capataz.');
+        await refreshAll();
+      }
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally {
+      approveBusy = null;
+    }
+  }
+
+  const AGENT_CARDS = $derived(
+    anti
+      ? [
+          { key: 'ruido' as const, card: anti.agents.ruido, accent: 'border-risk/60', icon: Volume2Icon, badge: 'bg-risk text-white' },
+          { key: 'clima' as const, card: anti.agents.clima, accent: 'border-warn', icon: SunIcon, badge: 'bg-warn text-graphite' },
+          { key: 'comunidades' as const, card: anti.agents.comunidades, accent: 'border-info/60', icon: UsersIcon, badge: 'bg-info text-white' },
+        ]
+      : []
   );
+
+  onMount(() => poll(refreshAll, 3000));
 
   const limit = $derived(data ? (data.config.en_horario ? data.config.threshold_db : data.config.offhours_db) : 60);
   const live = $derived(data?.live && !data.live.stale ? data.live : null);
@@ -96,6 +200,123 @@
   <p class="text-muted-foreground -mt-1 text-sm">
     Obra al <strong class="text-foreground">{data.today_label}</strong> · {data.config.en_horario ? 'en horario de faena' : 'fuera de horario'} · {data.config.horario} · límite {data.config.threshold_db} dB(A), fuera de horario {data.config.offhours_db}
   </p>
+
+  {#if simToast}
+    <div class="bg-safe rounded-md px-4 py-2.5 text-sm font-semibold text-white" role="status">{simToast}</div>
+  {/if}
+
+  <!-- Salvavidas Demo Hardware (Anti-fallo Wi-Fi ESP32) -->
+  <Card.Root class="border-dashed border-graphite/30 bg-card/80">
+    <Card.Content class="flex flex-wrap items-center justify-between gap-2.5 py-3">
+      <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        <RadioIcon class="text-info size-4" />
+        Simular Evento en Vivo (Respaldo ESP32)
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" disabled={simBusy !== null} onclick={() => triggerSim('noise_spike')} class="text-xs font-bold">
+          {simBusy === 'noise_spike' ? 'Simulando…' : '🔊 Simular pico ruido (Sector Norte)'}
+        </Button>
+        <Button size="sm" variant="outline" disabled={simBusy !== null} onclick={() => triggerSim('climate_uv')} class="text-xs font-bold">
+          {simBusy === 'climate_uv' ? 'Simulando…' : '☀️ Simular alerta calor UV / lluvia'}
+        </Button>
+        <Button size="sm" variant="outline" disabled={simBusy !== null} onclick={() => triggerSim('community_complaint')} class="text-xs font-bold">
+          {simBusy === 'community_complaint' ? 'Simulando…' : '🏘️ Simular reclamo vecino (Polvo/Ruido)'}
+        </Button>
+      </div>
+    </Card.Content>
+  </Card.Root>
+
+  <!-- Equipo de 3 Agentes Antiparálisis (Tendencias + Cadena de 3 Roles) -->
+  {#if anti}
+    <section aria-label="Equipo de 3 Agentes Antiparálisis" class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 class="font-display text-2xl font-bold leading-tight">Equipo de 3 Agentes Antiparálisis</h2>
+          <p class="text-muted-foreground text-sm">
+            Insights accionables por tendencia (no solo reglas umbral) con aprobación del Administrador y despacho a 3 roles reales de obra.
+          </p>
+        </div>
+        <span class="text-muted-foreground text-xs">{anti.production_channel_note}</span>
+      </div>
+
+      <div class="grid gap-4 xl:grid-cols-3">
+        {#each AGENT_CARDS as item (item.key)}
+          {@const act = item.card.action}
+          <Card.Root class={['flex flex-col border-2', item.accent]}>
+            <Card.Header class="pb-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class={['flex size-8 items-center justify-center rounded-md', item.badge]}>
+                    <item.icon class="size-4" />
+                  </span>
+                  <div>
+                    <Card.Title class="font-display text-lg font-bold leading-tight">{item.card.name}</Card.Title>
+                    <Card.Description class="text-xs">{item.card.subtitle}</Card.Description>
+                  </div>
+                </div>
+                <Badge variant="outline" class="shrink-0 text-[11px] font-bold">{item.card.metric}</Badge>
+              </div>
+              <p class="bg-muted/70 mt-2 rounded-sm px-2.5 py-1.5 text-xs font-medium">{item.card.trend_note}</p>
+            </Card.Header>
+
+            <Card.Content class="flex flex-1 flex-col gap-3 pt-1 text-xs">
+              {#if act}
+                <div>
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="font-bold text-sm leading-snug">{act.title}</p>
+                    <Badge class={act.status === 'aprobada' ? 'bg-safe text-white text-[10px]' : 'bg-risk text-white text-[10px]'}>
+                      {act.status === 'aprobada' ? 'Aprobada' : 'Pendiente'}
+                    </Badge>
+                  </div>
+                  <p class="text-muted-foreground mt-1 leading-snug">{act.pattern_summary}</p>
+                  <p class="mt-1.5 leading-snug">
+                    <strong class="text-foreground">Acción sugerida:</strong> {act.recommended_action}
+                  </p>
+                </div>
+
+                <!-- Cadena de decisión: 3 roles reales de obra -->
+                <div class="border-border bg-background/70 mt-auto rounded-md border p-2.5">
+                  <p class="text-muted-foreground mb-1.5 text-[10px] font-bold uppercase tracking-wider">Cadena de decisión (3 roles)</p>
+                  <ol class="flex flex-col gap-1.5">
+                    <li class="flex items-start gap-1.5">
+                      <span class="bg-graphite mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white">1</span>
+                      <span><strong>Administrador de Obra:</strong> {act.status === 'aprobada' ? `Aprobado por ${act.approved_by ?? 'admin'}` : 'Aprueba decisión con 1 clic'}</span>
+                    </li>
+                    <li class="flex items-start gap-1.5">
+                      <span class="bg-info mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white">2</span>
+                      <span><strong>Jefe de Terreno ({act.affected_task}):</strong> {act.role_terreno_msg}</span>
+                    </li>
+                    <li class="flex items-start gap-1.5">
+                      <span class="bg-safe mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white">3</span>
+                      <span><strong>Capataz / Cuadrilla:</strong> {act.role_capataz_msg}</span>
+                    </li>
+                  </ol>
+
+                  {#if act.status === 'pendiente'}
+                    <Button
+                      size="sm"
+                      disabled={approveBusy !== null}
+                      onclick={() => approveAction(act.id)}
+                      class="bg-safe hover:bg-safe/90 mt-2.5 w-full text-xs font-bold text-white"
+                    >
+                      {approveBusy === act.id ? 'Despachando a los 3 roles…' : 'Aprobar y notificar 3 roles (1-clic)'}
+                    </Button>
+                  {:else}
+                    <div class="bg-safe/15 text-safe mt-2.5 flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-[11px] font-bold">
+                      <CheckCircle2Icon class="size-4 shrink-0" />
+                      Despachado a los 3 perfiles (WhatsApp / Correo en prod.)
+                    </div>
+                  {/if}
+                </div>
+              {:else}
+                <p class="text-muted-foreground">Sin acciones pendientes para este agente.</p>
+              {/if}
+            </Card.Content>
+          </Card.Root>
+        {/each}
+      </div>
+    </section>
+  {/if}
 
   {#if data.insights.length}
     <Card.Root class="border-primary/40">

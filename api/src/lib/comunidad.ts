@@ -73,7 +73,87 @@ export type CommunityComplaint = {
   obra_response: string | null;
   created_at: number;
   updated_at: number;
+  mitigation_recommendation?: string;
 };
+
+export type CommunityMitigationPlan = {
+  title: string;
+  recommendation: string;
+  affected_task: string;
+  terreno_msg: string;
+  capataz_msg: string;
+  severity: 'critico' | 'alto' | 'medio';
+};
+
+export function recommendCommunityMitigation(
+  category: CommunityCategory,
+  description = ''
+): CommunityMitigationPlan {
+  const snippet = description.trim().slice(0, 90);
+  const ctx = snippet ? ` («${snippet}${description.trim().length > 90 ? '…' : ''}»)` : '';
+  switch (category) {
+    case 'polvo':
+      return {
+        title: `Mitigación de polvo vecinal${ctx ? ' reportada en QR' : ''}`,
+        recommendation:
+          'Humectación preventiva de terreno y lavado de ruedas antes de salida; publicar aviso de aseo en el QR /comunidad.',
+        affected_task: 'Control de polvo y veredas colindantes',
+        terreno_msg: `Coordinar humectación inmediata y revisión de lavado de ruedas${ctx}.`,
+        capataz_msg: 'Ejecutar riego de vereda exterior y humectar tolvas antes del próximo retiro.',
+        severity: 'alto',
+      };
+    case 'ruido':
+      return {
+        title: 'Cruce ruido vecinal ↔ sensor cierro norte',
+        recommendation:
+          'Cruzar con nodo de ruido Cierro Norte, revisar pantallas acústicas y emitir aviso horario a vecinos en /comunidad.',
+        affected_task: 'Excavación y hormigonado pilas de socalzado',
+        terreno_msg: `Verificar fuente de ruido reportada en cierro norte y ajustar ventana de faena${ctx}.`,
+        capataz_msg: 'Cerrar pantalla acústica perimetral y revisar equipos metálicos/vibradores.',
+        severity: 'critico',
+      };
+    case 'transito_camiones':
+      return {
+        title: 'Ordenamiento de camiones en acceso norte',
+        recommendation:
+          'Desplegar señalero permanente en acceso norte y publicar ventana de descarga para vecinos en /comunidad.',
+        affected_task: 'Descarga y acceso camiones portón norte',
+        terreno_msg: `Regular fila de camiones para no bloquear accesos vecinales${ctx}.`,
+        capataz_msg: 'Asignar señalero fijo en portón norte y coordinar espera dentro del terreno.',
+        severity: 'alto',
+      };
+    case 'horarios':
+      return {
+        title: 'Verificación de horario permitido de faena',
+        recommendation:
+          'Confirmar registro de inicio/término dentro de horario legal (L–V 08:00–18:00 / Sáb 09:00–13:00) y responder al vecino.',
+        affected_task: 'Control de acceso y apertura de obra',
+        terreno_msg: `Auditar hora efectiva de encendido de maquinaria${ctx}.`,
+        capataz_msg: 'No encender equipos ni iniciar descarga antes de las 08:00 hrs.',
+        severity: 'medio',
+      };
+    case 'seguridad':
+      return {
+        title: 'Inspección inmediata de seguridad perimetral',
+        recommendation:
+          'Inspección inmediata de cierro, señalética y vereda junto al Prevencionista y Jefe de Terreno.',
+        affected_task: 'Cierro perimetral y tránsito peatonal',
+        terreno_msg: `Acudir con Prevencionista a revisar punto reportado${ctx}.`,
+        capataz_msg: 'Delimitar zona con conos y despejar inmediatamente el paso peatonal.',
+        severity: 'critico',
+      };
+    default:
+      return {
+        title: 'Revisión de reporte comunitario',
+        recommendation:
+          'Realizar inspección en terreno, documentar acción correctiva y emitir respuesta oficial desde Comunidades.',
+        affected_task: 'Relacionamiento comunitario en terreno',
+        terreno_msg: `Revisar situación reportada por vecinos${ctx}.`,
+        capataz_msg: 'Aplicar medida correctiva y confirmar ejecución con fotografía al Jefe de Terreno.',
+        severity: 'medio',
+      };
+  }
+}
 
 export type CommunityMetrics = {
   total: number;
@@ -320,6 +400,30 @@ export async function createCommunityComplaint(
     .run()
     .catch(() => {});
 
+  const mitigation = recommendCommunityMitigation(inserted.category, inserted.description);
+  inserted.mitigation_recommendation = mitigation.recommendation;
+
+  await db
+    .prepare(
+      `INSERT INTO antiparalisis_actions
+        (agent, severity, title, pattern_summary, recommended_action, affected_task,
+         role_terreno_msg, role_capataz_msg, status, source_ref, created_at)
+       VALUES ('comunidades', ?, ?, ?, ?, ?, ?, ?, 'pendiente', ?, ?)`
+    )
+    .bind(
+      mitigation.severity,
+      `${inserted.folio}: ${mitigation.title}`,
+      `Reporte recibido vía QR /comunidad (${inserted.category}): «${inserted.description.slice(0, 140)}».`,
+      mitigation.recommendation,
+      mitigation.affected_task,
+      mitigation.terreno_msg,
+      mitigation.capataz_msg,
+      inserted.folio,
+      ts
+    )
+    .run()
+    .catch(() => {});
+
   return inserted;
 }
 
@@ -327,7 +431,10 @@ export async function listCommunityComplaints(db: D1Database) {
   const { results } = await db
     .prepare('SELECT * FROM community_complaints ORDER BY created_at DESC, id DESC')
     .all<CommunityComplaint>();
-  const complaints = results ?? [];
+  const complaints = (results ?? []).map((c) => ({
+    ...c,
+    mitigation_recommendation: recommendCommunityMitigation(c.category, c.description).recommendation,
+  }));
   const metrics = computeCommunityMetrics(complaints);
 
   let open_noise_alerts = 0;

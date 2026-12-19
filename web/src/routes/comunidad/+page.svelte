@@ -163,9 +163,14 @@
       <!-- Cabecera de la Obra + Término estimado -->
       <header class="flex flex-col gap-3">
         <div>
-          <span class="bg-graphite inline-flex items-center rounded-sm px-2 py-0.5 font-display text-xs font-semibold tracking-wider text-white uppercase">
-            Canal Vecinal Oficial
-          </span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="bg-graphite inline-flex items-center rounded-sm px-2 py-0.5 font-display text-xs font-semibold tracking-wider text-white uppercase">
+              Canal Vecinal Oficial
+            </span>
+            <span class="border-safe/40 bg-safe/10 text-safe inline-flex items-center rounded-sm border px-2 py-0.5 text-[11px] font-bold">
+              Transparencia inspirada en Manual de Relacionamiento Comunitario (Compromiso PRO)
+            </span>
+          </div>
           <h1 class="font-display mt-2 text-3xl leading-tight font-bold text-foreground sm:text-4xl">
             {site.project_name}
           </h1>

@@ -51,6 +51,7 @@
     obra_response: string | null;
     created_at: number;
     updated_at: number;
+    mitigation_recommendation?: string;
   };
 
   type Metrics = {
@@ -637,6 +638,24 @@
                   <strong>Vecino:</strong> {c.neighbor_name ?? 'Anónimo'}
                   {#if c.neighbor_contact} · {c.neighbor_contact}{/if}
                 </p>
+
+                {#if c.mitigation_recommendation}
+                  <div class="border-info/40 bg-info/[0.06] mt-2.5 flex flex-wrap items-start justify-between gap-2 rounded-md border p-2.5 text-xs">
+                    <div class="min-w-0 flex-1">
+                      <p class="text-info text-[10px] font-bold uppercase tracking-wider">Agente de Comunidades (Compromiso PRO)</p>
+                      <p class="mt-0.5 leading-snug font-medium">{c.mitigation_recommendation}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onclick={() => {
+                        drafts = { ...drafts, [c.id]: c.mitigation_recommendation ?? '' };
+                      }}
+                      class="border-info/40 bg-card text-info hover:bg-info shrink-0 rounded-xs border px-2 py-1 text-[10.5px] font-bold transition-colors hover:text-white"
+                    >
+                      Usar como respuesta
+                    </button>
+                  </div>
+                {/if}
 
                 <div class="mt-3 flex flex-col gap-2 border-t pt-3">
                   <label class="text-muted-foreground text-[11px] font-bold uppercase">

@@ -106,6 +106,10 @@ export function describeEvent(e: { type: string; detail: Record<string, unknown>
       return `Reporte vecinal ${s(d.folio)} → ${s(d.status)}`;
     case 'community_notice_published':
       return `Aviso comunitario publicado: ${s(d.title)}`;
+    case 'antiparalisis_approved':
+      return `Aprobado por Administrador (${s(d.agent)}): ${s(d.title)} → notificados Jefe de Terreno y Capataz`;
+    case 'antiparalisis_simulated':
+      return `Simulación respaldo ESP32 (${s(d.kind)}): ${s(d.detail ?? d.folio ?? '')}`;
     default:
       return null;
   }
