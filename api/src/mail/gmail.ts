@@ -64,7 +64,7 @@ export function buildRawMimeMessage(input: GmailSendInput & { from: string }): s
 
   let mimeMessage: string;
   if (input.htmlBody) {
-    const boundary = `obrapulse_${crypto.randomUUID().replace(/-/g, '')}`;
+    const boundary = `root_${crypto.randomUUID().replace(/-/g, '')}`;
     mimeMessage = [
       ...headers,
       `Content-Type: multipart/alternative; boundary="${boundary}"`,

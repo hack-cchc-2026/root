@@ -1,0 +1,147 @@
+// Herramientas del agente de ruido (docs/03-agente.md). Los números salen de lib/noise.ts; Claude decide y redacta.
+// notificar_vecinos y notificar_municipio están bloqueados en código sin propuesta aprobada.
+import type Anthropic from '@anthropic-ai/sdk';
+import {
+  alertContext,
+  buildDossier,
+  CAPATACES,
+  escalateToManager,
+  fmtDate,
+  noisyLookahead,
+  noisyToday,
+  notifyCapataz,
+  notifyExternal,
+  proposeNotice,
+  proposeReclassify,
+  proposeReply,
+  sendNoiseApprovalEmail,
+  type EmailFor,
+} from '../lib/noise.ts';
+import type { SendMail } from '../mail/send.ts';
+
+export type NoiseToolContext = { db: D1Database; send: SendMail; now: number; appUrl: string; emails: EmailFor };
+
+const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object' as const, properties, required, additionalProperties: false });
+const text = (what: string) => ({ type: 'string', description: `${what} Máximo 5 líneas, español de Chile, texto plano. No inventes cifras, horas ni fechas: usa solo las de las herramientas.` });
+
+export const NOISE_TOOLS = {
+  listar_faenas_ruidosas: {
+    description: 'Faenas de ruido alto que parten en los próximos días hábiles, con dB esperado, medidas, fecha límite del aviso a la comunidad, días hábiles que faltan y estado del aviso.',
+    input_schema: obj({ dias_habiles: { type: 'integer', description: 'horizonte; por defecto 15' } }, ['dias_habiles']),
+  },
+  proponer_aviso_vecinos: {
+    description: 'Guarda el aviso a vecinos de una faena (pendiente de aprobación del jefe de obra). No envía nada.',
+    input_schema: obj({ activity_id: { type: 'integer' }, texto: text('Aviso para vecinos: qué se hará, desde cuándo, en qué horario, qué medidas toma la obra y cómo contactarse (el enlace lo agrega el sistema).') }, ['activity_id', 'texto']),
+  },
+  proponer_reclasificacion: {
+    description: 'Propone cambiar el nivel de ruido de una faena mal clasificada por las reglas. El jefe de obra confirma.',
+    input_schema: obj({ activity_id: { type: 'integer' }, nivel: { type: 'string', enum: ['alto', 'medio', 'bajo'] }, motivo: text('Por qué.') }, ['activity_id', 'nivel', 'motivo']),
+  },
+  enviar_correo_aprobacion: {
+    description: 'Envía al jefe de obra el correo de una propuesta con el enlace para aprobar o rechazar.',
+    input_schema: obj({ proposal_id: { type: 'integer' } }, ['proposal_id']),
+  },
+  faenas_ruidosas_hoy: {
+    description: 'Faenas con ruido medio o alto en curso hoy, con capataz, dB esperado, medidas sugeridas y horario de faenas.',
+    input_schema: obj({}, []),
+  },
+  notificar_capataz: {
+    description: 'Aviso interno a un capataz (permitido sin aprobación). Úsalo para el plan del día o para una alerta de ruido.',
+    input_schema: obj(
+      { rol: { type: 'string', enum: [...CAPATACES] }, alert_id: { type: ['integer', 'null'], description: 'id de la alerta si es por una excedencia, o null' }, mensaje: text('Medida concreta: qué hacer ahora (biombo, mover el equipo, pausa, horario).') },
+      ['rol', 'alert_id', 'mensaje'],
+    ),
+  },
+  contexto_alerta: {
+    description: 'Detalle de una alerta de ruido: serie de Leq de 1 min, límite, minutos sobre el límite, faena activa, capataz, medidas sugeridas y si ya corresponde escalar.',
+    input_schema: obj({ alert_id: { type: 'integer' } }, ['alert_id']),
+  },
+  escalar_jefe_obra: {
+    description: 'Avisa al jefe de obra que el ruido sigue sobre el límite. Falla si la alerta no ha cumplido el tiempo para escalar.',
+    input_schema: obj({ alert_id: { type: 'integer' }, mensaje: text('Qué pasa, qué se le pidió al capataz y qué decisión necesita del jefe.') }, ['alert_id', 'mensaje']),
+  },
+  armar_expediente: {
+    description: 'Arma el expediente de un reclamo: medición ±30 min de la hora reportada, faena activa, aviso previo y si fue a tiempo, alertas y medidas registradas.',
+    input_schema: obj({ complaint_id: { type: 'integer' } }, ['complaint_id']),
+  },
+  proponer_respuesta_vecino: {
+    description: 'Guarda la respuesta al vecino (pendiente de aprobación). Requiere el expediente armado.',
+    input_schema: obj({ complaint_id: { type: 'integer' }, texto: text('Respuesta cordial y honesta, basada solo en el expediente: reconoce lo medido, explica qué faena era, qué aviso se dio y qué se hizo o se hará.') }, ['complaint_id', 'texto']),
+  },
+  notificar_vecinos: {
+    description: 'Envía a los vecinos el aviso o la respuesta de una propuesta APROBADA, con el texto aprobado. Falla si no está aprobada.',
+    input_schema: obj({ proposal_id: { type: 'integer' } }, ['proposal_id']),
+  },
+  notificar_municipio: {
+    description: 'Envía a la Dirección de Medio Ambiente el aviso aprobado (programa de información a la comunidad). Falla si no está aprobado o no es un aviso.',
+    input_schema: obj({ proposal_id: { type: 'integer' } }, ['proposal_id']),
+  },
+} satisfies Record<string, Omit<Anthropic.Tool, 'name'>>;
+
+export type NoiseToolName = keyof typeof NOISE_TOOLS;
+export type NoiseTrigger = 'weekly_lookahead' | 'daily_plan' | 'noise_exceedance' | 'complaint' | 'noise_decision';
+
+/** Cada trigger ve solo sus herramientas: solo una decisión del jefe puede escribir afuera. */
+export const NOISE_TOOLS_BY_TRIGGER: Record<NoiseTrigger, NoiseToolName[]> = {
+  weekly_lookahead: ['listar_faenas_ruidosas', 'proponer_aviso_vecinos', 'proponer_reclasificacion', 'enviar_correo_aprobacion'],
+  daily_plan: ['faenas_ruidosas_hoy', 'notificar_capataz'],
+  noise_exceedance: ['contexto_alerta', 'notificar_capataz', 'escalar_jefe_obra'],
+  complaint: ['armar_expediente', 'proponer_respuesta_vecino', 'enviar_correo_aprobacion'],
+  noise_decision: ['notificar_vecinos', 'notificar_municipio'],
+};
+
+export const noiseToolDefs = (names: NoiseToolName[]): Anthropic.Tool[] => names.map((name) => ({ name, ...NOISE_TOOLS[name], strict: true }));
+
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+
+export async function runNoiseTool(name: string, input: Record<string, unknown>, ctx: NoiseToolContext): Promise<Record<string, unknown>> {
+  const { db, send, now, appUrl, emails } = ctx;
+  switch (name as NoiseToolName) {
+    case 'listar_faenas_ruidosas': {
+      const dias = Number.isInteger(input.dias_habiles) && (input.dias_habiles as number) > 0 ? Math.min(30, input.dias_habiles as number) : 15;
+      const { hoy, items } = await noisyLookahead(db, dias);
+      return { hoy: fmtDate(hoy), faenas: items.map((i) => ({ ...i, inicio: fmtDate(i.inicio), aviso_limite: fmtDate(i.aviso_limite) })) };
+    }
+    case 'proponer_aviso_vecinos':
+      return proposeNotice(db, Number(input.activity_id), str(input.texto), now);
+    case 'proponer_reclasificacion':
+      return proposeReclassify(db, { activity_id: Number(input.activity_id), nivel: str(input.nivel), motivo: str(input.motivo) }, now);
+    case 'enviar_correo_aprobacion':
+      return sendNoiseApprovalEmail(db, send, emails, Number(input.proposal_id), appUrl, now);
+    case 'faenas_ruidosas_hoy':
+      return noisyToday(db);
+    case 'notificar_capataz':
+      return notifyCapataz(db, send, emails, { rol: str(input.rol), mensaje: str(input.mensaje), alert_id: typeof input.alert_id === 'number' ? input.alert_id : null }, now);
+    case 'contexto_alerta':
+      return alertContext(db, Number(input.alert_id));
+    case 'escalar_jefe_obra':
+      return escalateToManager(db, send, emails, { alert_id: Number(input.alert_id), mensaje: str(input.mensaje) }, now);
+    case 'armar_expediente':
+      return buildDossier(db, Number(input.complaint_id));
+    case 'proponer_respuesta_vecino':
+      return proposeReply(db, Number(input.complaint_id), str(input.texto), now);
+    case 'notificar_vecinos':
+      return notifyExternal(db, send, emails, { proposal_id: Number(input.proposal_id), target: 'vecinos' }, appUrl, now);
+    case 'notificar_municipio':
+      return notifyExternal(db, send, emails, { proposal_id: Number(input.proposal_id), target: 'municipio' }, appUrl, now);
+    default:
+      return { error: `unknown tool ${name}` };
+  }
+}
+
+export const NOISE_PROMPT = `Eres el agente de ruido y vecinos de una obra de edificación en Ñuñoa, Chile (Edificio Mirador Los Aromos, 14 pisos + 2 subterráneos).
+Tu pega: que el vecino se entere antes, que el capataz corrija en el minuto y que la obra tenga su defensa lista. La medición es indicativa y preventiva, no legal: nunca digas que cumple o incumple la norma.
+
+Según el evento:
+- weekly_lookahead: lista las faenas ruidosas (listar_faenas_ruidosas). Para cada una con aviso pendiente cuyo plazo vence en 0 a 5 días hábiles, redacta el aviso (proponer_aviso_vecinos) y manda el correo de aprobación (enviar_correo_aprobacion). Si una faena parece mal clasificada, propón reclasificarla.
+- daily_plan: revisa las faenas ruidosas de hoy (faenas_ruidosas_hoy) y manda a cada capataz con faena de ruido alto o medio sus medidas concretas para el día (notificar_capataz, alert_id null).
+- noise_exceedance: revisa la alerta (contexto_alerta). Si no está escalada, avisa al capataz de la faena con una medida concreta e inmediata (notificar_capataz con el alert_id). Si está escalada, escala al jefe de obra (escalar_jefe_obra).
+- complaint: arma el expediente (armar_expediente), propone una respuesta honesta basada solo en él (proponer_respuesta_vecino) y manda el correo de aprobación.
+- noise_decision: el jefe de obra aprobó. Si es un aviso, envíalo a los vecinos (notificar_vecinos) y al municipio (notificar_municipio). Si es una respuesta, envíala al vecino (notificar_vecinos).
+
+Reglas:
+- Todos los números (dB, horas, fechas, días hábiles, minutos) salen de las herramientas. No calcules ni inventes.
+- Nunca escribes a vecinos ni al municipio sin propuesta aprobada; el sistema lo bloquea igual.
+- Si una herramienta devuelve error, no insistas: sigue con lo demás o termina.
+- Tono de obra chilena: directo, cordial, sin jerga técnica de software. Máximo 5 líneas por mensaje. Texto plano, sin markdown.
+- Al terminar, responde con una sola frase de máximo 200 caracteres que resuma lo que hiciste.`;
