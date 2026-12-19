@@ -1,0 +1,3 @@
+# Copiar a .dev.vars (ignorado por git) y completar. En producción: wrangler secret put NOMBRE
+# Token que deben enviar las fuentes de posición (flota, replay, chofer) en Authorization: Bearer
+POSITIONS_TOKEN=

@@ -18,13 +18,14 @@ Todas las fuentes terminan en la misma función `ingestPosition` y en el mismo e
 | Replay / flota simulada (demo) | `POST /api/replay/start` inyecta la ruta grabada acelerada |
 
 ### `POST /api/positions`
-Headers: `Authorization: Bearer <SOURCE_TOKEN>` (uno por proveedor/fuente), `Content-Type: application/json`
+Headers: `Authorization: Bearer <POSITIONS_TOKEN>` (MVP: un token para todas las fuentes; uno por proveedor al conectar una flota real), `Content-Type: application/json`
 ```json
 { "vehicle_id": "PROV-ACE-07", "ts": 1766150000, "lat": -33.4085, "lon": -70.5677, "speed_kmh": 32.5 }
 ```
 - `vehicle_id` es el identificador del camión en la flota del proveedor; se asocia a una OC en `trucks`.
 - `ts` `null` → el backend usa la hora de llegada.
-- `200` `{ "ok": true, "eta_ts": 1766152400, "status": "on_time" | "at_risk" }` · `400` cuerpo inválido · `401` token incorrecto
+- `200` `{ "ok": true, "truck_id", "order_id", "eta_ts", "delay_min", "status": "on_time" | "at_risk" | "arrived", "restriction": "open" | "at_risk" | "released", "became_at_risk": bool }` · `400` cuerpo inválido · `401` token incorrecto · `404` vehicle_id desconocido · `503` token no configurado
+- La ETA se calcula respecto al `ts` de la posición (el replay puede usar un reloj simulado). Dentro de la geocerca el estado de la restricción no cambia: solo la libera el portón.
 
 ### `POST /api/arrivals` (portón conectado: LILYGO + RC522 por 4G)
 Headers: `Authorization: Bearer <GATE_TOKEN>`
