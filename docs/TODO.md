@@ -6,27 +6,24 @@ Prioridad: **P1** imprescindible · **P2** si va bien · **P3** si sobra tiempo
 
 Roles: **HW** hardware/firmware · **BE** backend/agente · **UI** panel/correo · **PD** pitch/datos. TODO: poner nombres.
 
-## Estado (actualizado sáb 03:00)
+## Estado (actualizado sáb 06:30)
 Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 
-**Listo**
-- App desplegada en un Worker: `api/` (Hono + D1) y `web/` (SvelteKit 3 estático) → https://obrapulse.mmoraga-m3.workers.dev
-- Esquema D1 migrado y seed cargado (local y remoto).
-- `POST /api/positions`: valida, guarda, recalcula la ETA y pasa la restricción a "en riesgo" (con token, desplegado).
-- ETA, conflictos (ventana, grúa, partida con HH) y ventanas libres, con tests.
-- Ruta sintética `late-rebar` y replay + reset desplegados (en riesgo a las 08:43, llega 37 min tarde).
-- 🟡 Panel mínimo (U5): `GET /api/dashboard` + panel shadcn-svelte (agenda grúa/portón, camión, restricciones, bitácora, iniciar/reiniciar). Desplegado; falta verlo en el proyector. Local: `npm run dev` desde la raíz.
+**Listo y probado en producción** → https://obrapulse.mmoraga-m3.workers.dev
+- Flujo completo: flota simulada sobre calles reales → en riesgo → el agente propone (mover a 12:00 + reasignar a Enfierradores A al prearmado) → correo → aprobación en el celular → avisos al proveedor y al capataz → QR del chofer escaneado por el bodeguero → restricción liberada → puntualidad contra la ventana comprometida.
+- Panel: agenda, mapa de seguimiento, camión, propuestas del agente, restricciones, puntualidad de proveedores, bitácora, iniciar/reiniciar.
+- 32 tests; README y guion de la demo al día.
 
-**Siguiente en el camino crítico**
-1. ✅ **Backend completo y desplegado.** Alerta → propuesta → correo → aprobación en el celular → avisos al proveedor y al capataz probado en producción. Falta probar la llegada por QR en producción.
-2. ✅ U2 página `/approve/[token]` desplegada; aprobación desde el celular probada en producción.
-3. ✅ **U8 llegada por QR** lista en local; falta migración 0004 + seed remotos y deploy.
-4. Propuestas en el panel (U5).
+**Siguiente (sin código)**
+1. Ensayo cronometrado con los cuatro roles y video de respaldo (D3, D6). Practicar qué decir mientras el agente propone (30–45 s).
+2. Mentoría con Cristóbal López (D4): validar la cifra de HH protegidas y si su chofer abriría el enlace del QR.
+3. Láminas del pitch (D5) y ficha antes del dom 09:00 (D7).
+4. Verlo en el proyector (U5).
 
 **Necesita al equipo**
-- Secretos: Anthropic y Gmail (`wrangler secret put`); correos de prueba ficticios; nombres por rol; avisar a gabmarinh.
-- Avisar al equipo que la llegada pasa a QR (U8) y el portón RFID queda opcional.
-- F4 descartado: no se puede grabar afuera; la ruta de demo es sintética sobre calles reales (`scripts/snap_route.py`).
+- Nombres por rol (arriba) y avisar a gabmarinh del cambio a QR (U8) y del portón RFID como opcional.
+- Decidir si se muestra el portón RFID por WiFi en 10 s como "obra con portón conectado" o se dice que el hardware es opcional (ver `07-pitch.md`).
+- Otros agentes de IA usados para programar, para `09-declaracion.md`.
 
 ## Hitos
 - ✅ **Sáb 03:00**: app desplegada con esquema, seed y `POST /api/positions` respondiendo (logrado 02:00).
@@ -81,16 +78,16 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | U2 | ✅ | P1 | Vista `web/` `approve/[token]` + `GET/POST /api/proposals/:token` | Aprobar desde el celular cambia el estado — página shadcn-svelte (detalle, comentario, Aprobar/Rechazar, estado ya decidido) probada en local (aprobar 200, segundo intento 409, rechazar 200, token desconocido 404) y desplegada; aprobación real desde el celular en producción |
 | U3 | ✅ | P1 | Plantilla del correo de propuesta | Se entiende en 5 s en un celular — `sendApprovalEmail` en `lib/proposals.ts` |
 | U4 | ✅ | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos — probado en producción: el agente propone mover a 12:00 y reasignar a Enfierradores A al prearmado de fierro piso 9; al aprobar llegan el correo al proveedor (nueva ventana) y al capataz (cambio de tarea) |
-| U5 | 🟡 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector — `GET /api/dashboard` + panel shadcn-svelte (agenda, camión, restricciones, bitácora, iniciar/reiniciar); desplegado; tarjeta «Propuestas del agente» (estado, nueva ventana, cambios de cuadrilla, resumen, comentario; la pendiente resaltada) probada en local; falta deploy y verlo en el proyector |
-| U6 | ✅ | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay — tarjeta «Seguimiento» con Leaflet + OSM en gris: ruta planificada, tramo recorrido (rojo si está en riesgo), camión con OC y ETA, obra con su geocerca; probado en local con el replay; falta deploy |
-| U7 | ✅ | P2 | Puntaje por proveedor | Cambia tras la llegada — tarjeta «Puntualidad de proveedores» (% a tiempo, barra roja bajo 70%, a tiempo/tarde, margen de alerta); probado en local: llegada por QR sube 6→7 a tiempo; falta deploy |
-| U8 | ✅ | P1 | Llegada por QR: token por camión (migración + seed), `POST /api/arrivals` acepta el token además del UID, `/d/<token>` muestra el QR al chofer, `/arrive/<token>` confirma solo con `GATE_TOKEN` en el celular del bodeguero; dependencia `qrcode` declarada | Escanear el QR del chofer y confirmar libera la restricción y suma al puntaje — probado en local: sin token 401, confirmar 200, repetido `duplicate`, token desconocido 404, restricción `released`; el QR decodificado abre `/arrive/<token>`. Falta migración 0004 remota, seed remoto y deploy |
+| U5 | 🟡 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector — `GET /api/dashboard` + panel shadcn-svelte (agenda, camión, restricciones, bitácora, iniciar/reiniciar); desplegado; tarjeta «Propuestas del agente» (estado, nueva ventana, cambios de cuadrilla, resumen, comentario; la pendiente resaltada) desplegada y probada en producción; falta verlo en el proyector |
+| U6 | ✅ | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay — tarjeta «Seguimiento» con Leaflet + OSM en gris: ruta planificada, tramo recorrido (rojo si está en riesgo), camión con OC y ETA, obra con su geocerca; desplegado y probado en producción |
+| U7 | ✅ | P2 | Puntaje por proveedor | Cambia tras la llegada — tarjeta «Puntualidad de proveedores» (% a tiempo, barra roja bajo 70%, a tiempo/tarde, margen de alerta); desplegado; mide contra la ventana comprometida (la llegada atrasada baja el %) |
+| U8 | ✅ | P1 | Llegada por QR: token por camión (migración + seed), `POST /api/arrivals` acepta el token además del UID, `/d/<token>` muestra el QR al chofer, `/arrive/<token>` confirma solo con `GATE_TOKEN` en el celular del bodeguero; dependencia `qrcode` declarada | Escanear el QR del chofer y confirmar libera la restricción y suma al puntaje — probado en local: sin token 401, confirmar 200, repetido `duplicate`, token desconocido 404, restricción `released`; el QR decodificado abre `/arrive/<token>`. Migración 0004 remota y probado en producción con dos celulares |
 | U9 | ⬜ | P3 | Foto de la patente al confirmar: Claude lee la patente, el código la compara con la esperada; si no coincide avisa, no bloquea; se guarda el texto, no la imagen | La bitácora anota "patente coincide / no coincide" |
 
 ## Pitch / datos (PD)
 | # | Estado | P | Tarea | Hecho cuando |
 |---|---|---|---|---|
-| D1 | 🟡 | P1 | Datos sintéticos + seed (`05-datos-sinteticos.md` sin TODO) | Seed carga en D1 — `data/seed.sql` cargado en local y remoto; faltan coords reales de la obra, UID de tarjetas y correos de prueba (fuera del repo) |
+| D1 | ✅ | P1 | Datos sintéticos + seed (`05-datos-sinteticos.md` sin TODO) | Seed carga en D1 — `data/seed.sql` cargado en local y remoto; tokens QR por camión y prearmado de fierro como tarea alternativa; la obra y sus coordenadas son ficticias a propósito |
 | D2 | ✅ | P1 | Ruta sintética `late-rebar` | Replay produce el choque del guion — `data/routes/late-rebar.json`: 08:25 a tiempo, taco 08:40–09:10, llega 09:37 (37 min tarde); en riesgo a las 08:43. Ajustada a calles reales desde Colina por la Ruta 5 (`scripts/snap_route.py`): mismos tiempos, verificado |
 | D3 | 🟡 | P1 | Guion y ensayo (`06-demo.md`) | Demo en 3 min — guion con tiempos del replay, roles (jefe de obra, chofer, bodeguero), checklist y plan B escritos; falta ensayarlo cronometrado |
 | D4 | ⬜ | P1 | Mentoría con Cristóbal López (`08-mentorias.md`) | Notas escritas |

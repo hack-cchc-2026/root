@@ -27,4 +27,6 @@ ObraPulse trata cada material crítico de la semana como una restricción del pr
 - **Proveedor**: recibe la nueva ventana; mejora su puntaje si cumple.
 
 ## Propuesta de valor
-Pasar de descubrir el atraso con la cuadrilla esperando a resolverlo antes de que llegue el camión. TODO: estimar HH protegidas por atraso evitado en una obra tipo (validar con mentor).
+Pasar de descubrir el atraso con la cuadrilla esperando a resolverlo antes de que llegue el camión.
+
+**HH protegidas (escenario de la demo, datos sintéticos):** el fierro llega 37 min tarde; con la descarga de 1 h, la losa del piso 8 parte ~47 min tarde y su cuadrilla de 8 personas queda esperando: **~6 HH en riesgo en un solo despacho**. El plan las protege reasignando a la cuadrilla al prearmado. Pendiente: validar con el mentor cuántos despachos críticos atrasados tiene una obra tipo por semana para extrapolar (no usar cifras sin respaldo).
