@@ -15,11 +15,11 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 - `POST /api/positions`: valida, guarda, recalcula la ETA y pasa la restricción a "en riesgo" (con token, desplegado).
 - ETA, conflictos (ventana, grúa, partida con HH) y ventanas libres, con tests.
 - Ruta sintética `late-rebar` y replay + reset desplegados (en riesgo a las 08:43, llega 37 min tarde).
-- 🟡 Panel mínimo (U5): `GET /api/dashboard` + panel shadcn-svelte (agenda grúa/portón, camión, restricciones, bitácora, iniciar/reiniciar). Probado en local y commiteado en `dev/obra`; **falta deploy** (`npm run deploy`) y verlo en el proyector. Local: `npm run dev` desde la raíz.
+- 🟡 Panel mínimo (U5): `GET /api/dashboard` + panel shadcn-svelte (agenda grúa/portón, camión, restricciones, bitácora, iniciar/reiniciar). Desplegado; falta verlo en el proyector. Local: `npm run dev` desde la raíz.
 
 **Siguiente en el camino crítico**
 1. **Backend completo en local** (agente, propuestas, aprobación, avisos, cron, llegada). Desplegado con secretos; alerta → propuesta → correo probado en producción. Falta probar aprobar → avisos y la llegada con tarjeta.
-2. U2 página `/approve/[token]` en `web/` (el backend ya responde).
+2. ✅ U2 página `/approve/[token]` lista en local; falta deploy y aprobar desde el celular el correo real.
 3. Propuestas en el panel (U5) y UID reales de las tarjetas en el seed.
 
 **Necesita al equipo**
@@ -76,10 +76,10 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | # | Estado | P | Tarea | Hecho cuando |
 |---|---|---|---|---|
 | U1 | ✅ | P1 | Integrar `agent/claude.ts` y `agent/gmail.ts` de `feat/agente` en `api/src/` | Correo de prueba sale desde el Worker — Gmail en `api/src/mail/`, Claude con SDK; correo real recibido en producción (vía `MAIL_TO_OVERRIDE`) |
-| U2 | 🟡 | P1 | Vista `web/` `approve/[token]` + `GET/POST /api/proposals/:token` | Aprobar desde el celular cambia el estado — backend listo y probado (409, ventana movida); **falta la página** |
+| U2 | ✅ | P1 | Vista `web/` `approve/[token]` + `GET/POST /api/proposals/:token` | Aprobar desde el celular cambia el estado — página shadcn-svelte (detalle, comentario, Aprobar/Rechazar, estado ya decidido) probada en local: aprobar 200, segundo intento 409, rechazar 200, token desconocido 404; falta deploy |
 | U3 | ✅ | P1 | Plantilla del correo de propuesta | Se entiende en 5 s en un celular — `sendApprovalEmail` en `lib/proposals.ts` |
 | U4 | 🟡 | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos — agente `decision` + B7; probado en dry run; falta Gmail real |
-| U5 | 🟡 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector — `GET /api/dashboard` + panel shadcn-svelte (agenda, camión, restricciones, bitácora, iniciar/reiniciar); falta deploy, propuestas (U2) y verlo en el proyector |
+| U5 | 🟡 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector — `GET /api/dashboard` + panel shadcn-svelte (agenda, camión, restricciones, bitácora, iniciar/reiniciar); desplegado; faltan propuestas en el panel y verlo en el proyector |
 | U6 | ⬜ | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay |
 | U7 | ⬜ | P2 | Puntaje por proveedor | Cambia tras la llegada |
 

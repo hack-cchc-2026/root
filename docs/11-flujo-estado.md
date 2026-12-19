@@ -35,7 +35,7 @@ flowchart TD
   end
 
   subgraph OBRA[Obra]
-    APPROVE["Página /approve en el celular<br/>⬜ U2 (hoy: curl)"]:::falta
+    APPROVE["Página /approve en el celular<br/>✅ U2 (local)"]:::listo
     JEFE[Jefe de obra]
     PROVMAIL[Proveedor recibe nueva ventana]
     CAPMAIL[Capataz recibe cambio de tarea]
@@ -72,7 +72,7 @@ flowchart TD
 | 2 | Posición del camión | 🟡 | Replay `late-rebar` por `POST /api/positions`, igual que una flota real | Ruta real (F4) para reemplazar la sintética; API de flota real (B11) y enlace del chofer (B12) son P3 |
 | 3 | ETA y conflicto (código) | ✅ | ETA, choque con ventana, grúa y partida con HH en riesgo; 31 tests | — |
 | 4 | Agente propone y envía el correo | ✅ | Probado en producción: propuso la ventana de 12:00 y llegó el correo | — |
-| 5 | Jefe de obra decide | 🟡 | Backend probado: aprobar mueve ventana y cuadrillas; rechazar sube el margen; doble clic da 409 | **Página `/approve/[token]`** para el celular (U2) |
+| 5 | Jefe de obra decide | ✅ | Página `/approve/[token]` + backend probados en local: aprobar mueve ventana y cuadrillas; rechazar sube el margen; doble clic da 409 | Deploy y abrir el enlace del correo real en el celular |
 | 6 | Avisos al proveedor y al capataz | 🟡 | Agente `decision` + bloqueo B7; probado en dry run local | Probar en producción con Gmail real |
 | 7 | Llegada en el portón | 🟡 | Backend probado en local (37 min tarde, restricción liberada, repetida no suma); el RC522 lee UID | Envío por 4G (F3), `GATE_TOKEN` en el firmware, UID reales en el seed |
 | 8 | Puntaje del proveedor | 🟡 | Se actualiza en cada llegada (`on_time` / `late`); el dashboard lo entrega | Mostrarlo en el panel (U7) |
@@ -101,7 +101,7 @@ flowchart TD
 
 ## 4. Lo que falta, en orden
 
-1. **Página `/approve/[token]`** (U2): cierra C1 desde el celular, que es lo que ve el jurado.
+1. ~~Página `/approve/[token]` (U2)~~ ✅ en local: falta deploy.
 2. **Probar aprobar → avisos en producción** (U4).
 3. **Portón por 4G** (F3) + UID reales en el seed; y **llegada simulada** de respaldo (C16).
 4. **Propuestas y puntaje en el panel** (U5, U7).
