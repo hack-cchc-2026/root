@@ -45,8 +45,12 @@ export async function getDashboard(db: D1Database, now: number) {
     db.prepare('SELECT id, ts, actor, type, detail_json FROM events ORDER BY id DESC LIMIT 20'),
     // Never the token: it is the approval credential and this endpoint is public.
     db.prepare(
-      `SELECT p.id, p.order_id, p.kind, p.status, p.created_at, p.decided_at, json_extract(p.plan_json, '$.summary') AS summary,
-              nw.start_at AS new_start, nw.end_at AS new_end
+      `SELECT p.id, p.order_id, p.kind, p.status, p.created_at, p.decided_at, p.comment, json_extract(p.plan_json, '$.summary') AS summary,
+              nw.start_at AS new_start, nw.end_at AS new_end,
+              (SELECT group_concat(c.name || ' → ' || a.name, '; ')
+               FROM json_each(p.plan_json, '$.crew_changes') j
+               JOIN crews c ON c.id = json_extract(j.value, '$.crew_id')
+               JOIN activities a ON a.id = json_extract(j.value, '$.activity_id')) AS crew_text
        FROM proposals p LEFT JOIN windows nw ON nw.id = json_extract(p.plan_json, '$.new_window_id') ORDER BY p.id DESC LIMIT 10`,
     ),
   ]);
@@ -98,7 +102,8 @@ export async function getDashboard(db: D1Database, now: number) {
     material: string; activity: string | null; activity_start: number | null };
   type SupplierRow = { id: string; name: string; on_time: number; late: number };
   type ProposalRow = { id: number; order_id: string; kind: string; status: 'pending' | 'approved' | 'rejected'; created_at: number;
-    decided_at: number | null; summary: string | null; new_start: number | null; new_end: number | null };
+    decided_at: number | null; comment: string | null; summary: string | null; new_start: number | null; new_end: number | null;
+    crew_text: string | null };
 
   return {
     now,

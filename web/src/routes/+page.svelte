@@ -86,6 +86,12 @@
     released: { label: 'Liberada', variant: 'default' },
   };
 
+  const PROPOSAL: Record<string, { label: string; variant: BadgeVariant }> = {
+    pending: { label: 'Esperando aprobación', variant: 'secondary' },
+    approved: { label: 'Aprobada', variant: 'default' },
+    rejected: { label: 'Rechazada', variant: 'destructive' },
+  };
+
   const RESOURCES = [
     { key: 'crane', label: 'Grúa' },
     { key: 'gate', label: 'Portón' },
@@ -226,6 +232,43 @@
             <Card.Content class="text-muted-foreground">Ningún camión en ruta. Pulsa «Iniciar demo».</Card.Content>
           </Card.Root>
         {/each}
+
+        <Card.Root>
+          <Card.Header><Card.Title>Propuestas del agente</Card.Title></Card.Header>
+          <Card.Content>
+            <ul class="flex flex-col gap-4">
+              {#each data.proposals as p (p.id)}
+                {@const s = PROPOSAL[p.status]}
+                <li class={['flex flex-col gap-1 rounded-md p-2', p.status === 'pending' && 'ring-2 ring-amber-500']}>
+                  <div class="flex items-center gap-3">
+                    <Badge variant={s.variant}>{s.label}</Badge>
+                    <span class="font-medium">{p.order_id}</span>
+                    <span class="text-muted-foreground ml-auto font-mono text-sm tabular-nums">
+                      {hhmm(p.created_at)}{p.decided_at ? ` → ${hhmm(p.decided_at)}` : ''}
+                    </span>
+                  </div>
+                  <ul class="list-disc pl-5 text-base">
+                    {#if p.new_start != null}
+                      <li>Mover la descarga a <strong class="tabular-nums">{hhmm(p.new_start)}–{hhmm(p.new_end)}</strong></li>
+                    {/if}
+                    {#each p.crew_text?.split('; ') ?? [] as change (change)}
+                      <li>{change}</li>
+                    {/each}
+                  </ul>
+                  {#if p.summary}<p class="text-muted-foreground text-sm">{p.summary}</p>{/if}
+                  {#if p.status === 'approved'}
+                    <p class="text-sm">El agente avisa al proveedor y al capataz.</p>
+                  {:else if p.status === 'rejected'}
+                    <p class="text-sm">No se avisa a nadie; sube el margen de alerta del proveedor.</p>
+                  {/if}
+                  {#if p.comment}<p class="text-muted-foreground text-sm">«{p.comment}»</p>{/if}
+                </li>
+              {:else}
+                <li class="text-muted-foreground">Sin propuestas. El agente propone cuando una OC queda en riesgo.</li>
+              {/each}
+            </ul>
+          </Card.Content>
+        </Card.Root>
       </div>
 
       <Card.Root>

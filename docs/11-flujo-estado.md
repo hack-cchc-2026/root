@@ -31,7 +31,7 @@ flowchart TD
     DEC["POST /api/proposals/:token<br/>aplica el plan · ✅ backend"]:::listo
     AVISOS["Agente: avisos proveedor y capataz<br/>🟡 U4 (dry run local, falta prod)"]:::parcial
     ARR["POST /api/arrivals: libera restricción<br/>y puntaje · ✅ B8 (local)"]:::listo
-    PANEL["Panel en proyector<br/>🟡 U5 (sin propuestas ni puntaje)"]:::parcial
+    PANEL["Panel en proyector<br/>🟡 U5 (con propuestas; sin puntaje)"]:::parcial
   end
 
   subgraph OBRA[Obra]
@@ -77,7 +77,7 @@ flowchart TD
 | 6 | Avisos al proveedor y al capataz | 🟡 | Agente `decision` + bloqueo B7; probado en dry run local | Probar en producción con Gmail real |
 | 7 | Llegada en la obra | 🟡 | QR (U8): el chofer muestra el QR, el bodeguero lo escanea y confirma; probado en local (restricción liberada, puntaje, repetido no suma). Portón RFID como opcional | Migración 0004 + seed remotos, deploy y probarlo con dos celulares |
 | 8 | Puntaje del proveedor | 🟡 | Se actualiza en cada llegada (`on_time` / `late`); el dashboard lo entrega | Mostrarlo en el panel (U7) |
-| — | Panel en el proyector | 🟡 | Agenda, camión, restricciones, bitácora, iniciar/reiniciar | Propuestas y puntaje en pantalla; mapa (U6, P2) |
+| — | Panel en el proyector | 🟡 | Agenda, camión, restricciones, propuestas del agente, bitácora, iniciar/reiniciar | Puntaje en pantalla (U7); mapa (U6, P2) |
 
 ## 3. Casos
 

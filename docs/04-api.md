@@ -95,7 +95,7 @@ Los enlaces **no deciden con un GET**: Gmail y los antivirus abren los enlaces s
 - `trucks.status`: `pending` sin posición; `at_gate` dentro de la geocerca esperando la tarjeta RFID; `arrived` con llegada registrada o restricción liberada. `position` = última posición (`null` si no hay) con distancia por camino estimada a la obra.
 - `windows`: solo las del día local de `now`; `order_id`/`material`/`restriction` son `null` en ventanas libres.
 - `events`: los 20 más recientes, del más nuevo al más viejo.
-- `proposals`: las 10 últimas `{ id, order_id, kind, status, created_at, decided_at, summary, new_start, new_end }`, sin token.
+- `proposals`: las 10 últimas `{ id, order_id, kind, status, created_at, decided_at, comment, summary, new_start, new_end, crew_text }`, sin token. `crew_text`: cambios de cuadrilla como `"Enfierradores A → Losa piso 7 (moldaje)"` separados por `; ` (null si no hay).
 
 Replay "perezoso": los Workers no mantienen un loop vivo minutos, así que no hay nada corriendo en segundo plano; cada tick avanza lo que corresponde. Un `UPDATE` con guarda evita que dos paneles ingieran los mismos puntos. Cada tick ingiere su lote en dos viajes a D1 (`ingestPositions`): por punto, la latencia de la D1 remota hacía que el replay se atrasara y avanzara a saltos. Las posiciones del replay entran por `ingestPosition`, igual que una flota real.
 
