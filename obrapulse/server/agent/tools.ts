@@ -233,6 +233,10 @@ export const GATEKEEPER_TOOL_DECLARATIONS: GeminiFunctionDeclaration[] = [
           type: 'STRING',
           description: 'ID o nombre del proveedor (ej. "prov-aceros-pacifico" o "Aceros Pacífico S.A.").',
         },
+        oc_id: {
+          type: 'STRING',
+          description: 'Orden de Compra asociada a la evaluación (ej. "OC-4410").',
+        },
         a_tiempo: { type: 'BOOLEAN' },
         completo: { type: 'BOOLEAN' },
         incidencia_resumen: { type: 'STRING' },
@@ -733,6 +737,11 @@ function handleActualizarScorecardOtif(args: Record<string, unknown>): Record<st
     return { ok: false, error: `No se encontró el proveedor "${providerRef}".` };
   }
 
+  const matchedDelivery =
+    (args.oc_id ? findDeliveryById(db, String(args.oc_id)) : undefined) ??
+    db.deliveries.find((d) => d.proveedor === provider.name);
+  const resolvedOcId = String(args.oc_id ?? matchedDelivery?.oc_number ?? 'OC-DESCONOCIDA');
+
   const prevTotal = provider.total_deliveries;
   const onTimeCount = Math.round((provider.on_time / 100) * prevTotal);
   const inFullCount = Math.round((provider.in_full / 100) * prevTotal);
@@ -754,7 +763,7 @@ function handleActualizarScorecardOtif(args: Record<string, unknown>): Record<st
   if (incidenciaResumen && (!aTiempo || !completo)) {
     provider.incidencias.push({
       fecha: new Date().toISOString(),
-      oc_id: 'OC-4410',
+      oc_id: resolvedOcId,
       resumen: incidenciaResumen,
     });
   }
@@ -793,8 +802,24 @@ function handleActualizarScorecardOtif(args: Record<string, unknown>): Record<st
 export async function executeAgentTool(
   name: string,
   args: Record<string, unknown>,
-  source: string
+  source: string,
+  allowedTools?: ReadonlySet<string>
 ): Promise<Record<string, unknown>> {
+  if (allowedTools && !allowedTools.has(name)) {
+    const blocked = {
+      ok: false,
+      error: `Herramienta "${name}" no permitida para el agente "${source}".`,
+    };
+    appendAgentLog({
+      level: 'ERROR',
+      source,
+      action: `tool_blocked:${name}`,
+      message: blocked.error,
+      metadata: { args, allowed: Array.from(allowedTools) },
+    });
+    return blocked;
+  }
+
   let result: Record<string, unknown>;
 
   switch (name) {

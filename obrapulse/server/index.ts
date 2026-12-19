@@ -12,7 +12,11 @@ import {
   saveDatabase,
 } from './db.ts';
 import { renderApprovalHtmlPage, resolveApprovalDecision } from './approvals.ts';
-import { runGatekeeperDteAgent, runJitControlAgent } from './agent/orchestrator.ts';
+import {
+  AGENTS_CATALOG,
+  runGatekeeperDteAgent,
+  runJitControlAgent,
+} from './agent/orchestrator.ts';
 import { generateSampleDte52Png } from './utils/sample-dte.ts';
 import { DEFAULT_GEMINI_MODEL, type GeminiInlineMimeType } from './clients/gemini.ts';
 
@@ -37,6 +41,14 @@ app.get('/api/health', (c) => {
       agent_logs: db.agent_logs.length,
       dte_inspections: db.dte_inspections.length,
     },
+  });
+});
+
+app.get('/api/agents', (c) => {
+  return c.json({
+    ok: true,
+    count: AGENTS_CATALOG.length,
+    agents: AGENTS_CATALOG,
   });
 });
 

@@ -12,6 +12,7 @@
     "test:clients": "tsx scripts/test-clients.ts",
     "test:agent": "tsx scripts/test-agent-flow.ts",
     "test:e2e": "tsx scripts/test-obrapulse.ts",
+    "test:agents": "tsx scripts/test-two-agents.ts",
     "simulate:esp32": "tsx scripts/simulate-esp32.ts"
   },
   "dependencies": {

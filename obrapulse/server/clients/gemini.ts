@@ -21,8 +21,8 @@ function isModelInCooldown(model: string): boolean {
   return true;
 }
 
-function tripCircuitBreaker(model: string): void {
-  modelCooldownUntil.set(model, Date.now() + CIRCUIT_BREAKER_COOLDOWN_MS);
+function tripCircuitBreaker(model: string, cooldownMs = CIRCUIT_BREAKER_COOLDOWN_MS): void {
+  modelCooldownUntil.set(model, Date.now() + cooldownMs);
 }
 
 export type GeminiInlineMimeType =
@@ -272,7 +272,8 @@ export async function generateGeminiContent(
         if (RETRYABLE_HTTP_STATUS.has(res.status)) {
           lastError = err;
           if (res.status === 429) {
-            tripCircuitBreaker(activeModel);
+            const isPerMinute = /per minute/i.test(errorText);
+            tripCircuitBreaker(activeModel, isPerMinute ? 35_000 : CIRCUIT_BREAKER_COOLDOWN_MS);
             break;
           }
           if (attempt + 1 < attemptsForModel) {
