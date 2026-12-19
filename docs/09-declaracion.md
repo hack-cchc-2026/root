@@ -28,7 +28,8 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 |---|---|
 | TinyGSM | Módem SIM7670G y GNSS |
 | MFRC522 (Arduino) | Lector RFID |
-| SvelteKit + adapter-cloudflare | App web (API, panel, aprobación) |
+| Hono | API en Cloudflare Workers |
+| SvelteKit + adapter-static | Panel, aprobación y página del camionero |
 | TODO | — |
 
 ## Agentes de IA para programar

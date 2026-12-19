@@ -30,7 +30,7 @@ El camión es del proveedor: **no instalamos nada en él**. La posición viene d
 
 ## Stack
 - Firmware del portón: PlatformIO, TinyGSM (módem 4G; GNSS para grabar la ruta) y MFRC522 → `firmware/`. Confirmar pines libres en el pinout oficial antes de cablear.
-- App: SvelteKit (TypeScript) en Cloudflare Workers + D1, sin Hono → `backend/` (API, panel, página de aprobación). Contratos en `docs/04-api.md`.
+- App: monorepo con un solo Worker de Cloudflare. `api/` = Hono (API, agente, D1, cron) y `web/` = SvelteKit estático (panel, aprobación, página del camionero) servido por el mismo Worker. Contratos en `docs/04-api.md`; estructura en `docs/10-estructura.md`.
 - Agente: API de Claude con tool use, dentro de la app. Clientes Claude y Gmail ya hechos en rama `feat/agente` (`agent/claude.ts`, `agent/gmail.ts`): reutilizar.
 - Correo: Gmail API (OAuth) con enlaces Aprobar/Rechazar; respaldo SMTP con contraseña de aplicación.
 - Datos sintéticos → `data/`. Replay y utilidades → `scripts/`.

@@ -18,7 +18,7 @@ Roles: **HW** hardware/firmware · **BE** backend/agente · **UI** panel/correo 
 ## Plan por bloques hasta el sábado 12:00
 | Bloque | HW | BE | UI | PD |
 |---|---|---|---|---|
-| **Sáb 00:30–03:00** | F1 pinout + RC522 leyendo UID, F2 GNSS por serial | B1 SvelteKit + D1 desplegado, B2 esquema, B3 `/api/positions` | U1 traer clientes de `feat/agente` a `backend/`, probar envío | D1 datos sintéticos + seed, D2 rutas sintéticas |
+| **Sáb 00:30–03:00** | F1 pinout + RC522 leyendo UID, F2 GNSS por serial | B1 esqueleto `api/` (Hono + D1) + `web/` desplegado, B2 esquema, B3 `/api/positions` | U1 traer clientes de `feat/agente` a `api/`, probar envío | D1 datos sintéticos + seed, D2 rutas sintéticas |
 | **Sáb 03:00–05:00** (dormir por turnos) | F3 `POST /api/arrivals` por 4G | B4 ETA + `detectar_conflicto` + test | U2 página `/approve/:token` + POST | D3 guion de demo |
 | **Sáb 07:00–09:00** | F4 grabar ruta real afuera → `data/routes/real.json` | B5 `runAgent` con herramientas y prompt | U3 correo de propuesta con enlace | D4 ruta `late-rebar` desde la real |
 | **Sáb 09:00–11:00** | F5 portón completo (LED/buzzer, cola sin señal) | B6 replay `/api/replay/start` + disparador `eta_changed` | U4 avisos proveedor/capataz tras aprobar, U5 panel mínimo | D5 preguntas al mentor |
@@ -39,7 +39,7 @@ Roles: **HW** hardware/firmware · **BE** backend/agente · **UI** panel/correo 
 ## Backend / agente (BE)
 | # | P | Tarea | Hecho cuando |
 |---|---|---|---|
-| B1 | P1 | SvelteKit + adapter-cloudflare + D1 desplegado | URL pública responde |
+| B1 | P1 | Esqueleto: workspaces, `api/` (Hono + D1) y `web/` (SvelteKit estático) en un Worker, desplegado | `/` y `/api/health` responden en la URL pública |
 | B2 | P1 | Migración con el esquema de `04-api.md` | Tablas en D1 remoto |
 | B3 | P1 | `ingestPosition` + `POST /api/positions` (entrada única para flota, replay y chofer) | `curl` actualiza `trucks.eta_ts` |
 | B4 | P1 | `calcular_eta`, `detectar_conflicto`, `buscar_ventana_libre` + test | Ruta `late-rebar` da ~40 min de atraso y choque con la grúa |
@@ -55,8 +55,8 @@ Roles: **HW** hardware/firmware · **BE** backend/agente · **UI** panel/correo 
 ## Panel / correo (UI)
 | # | P | Tarea | Hecho cuando |
 |---|---|---|---|
-| U1 | P1 | Integrar `agent/claude.ts` y `agent/gmail.ts` de `feat/agente` en `backend/src/lib/server/` | Correo de prueba sale desde el Worker |
-| U2 | P1 | Página `/approve/:token` + `POST /api/proposals/:token` | Aprobar desde el celular cambia el estado |
+| U1 | P1 | Integrar `agent/claude.ts` y `agent/gmail.ts` de `feat/agente` en `api/src/` | Correo de prueba sale desde el Worker |
+| U2 | P1 | Vista `web/` `approve/[token]` + `GET/POST /api/proposals/:token` | Aprobar desde el celular cambia el estado |
 | U3 | P1 | Plantilla del correo de propuesta | Se entiende en 5 s en un celular |
 | U4 | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos |
 | U5 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector |

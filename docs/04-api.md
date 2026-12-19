@@ -2,7 +2,7 @@
 
 Propósito: contratos entre firmware, backend, agente y panel para avanzar en paralelo. Cambiar algo aquí = avisar al equipo.
 
-App única SvelteKit en Cloudflare Workers (`@sveltejs/adapter-cloudflare`) con D1 (`platform.env.DB`). Tiempos en segundos Unix (UTC). Respuestas JSON.
+Un solo Worker de Cloudflare: Hono (`api/`) atiende `/api/*` con D1 (`c.env.DB`) y sirve el build estático de SvelteKit (`web/`) para el resto de las rutas. Tiempos en segundos Unix (UTC). Respuestas JSON.
 
 ---
 
@@ -42,7 +42,8 @@ Los enlaces **no deciden con un GET**: Gmail y los antivirus abren los enlaces s
 
 | Método | Ruta | Uso |
 |---|---|---|
-| GET | `/approve/:token` | Página con el plan y botones Aprobar / Rechazar (+ comentario) |
+| GET | `/approve/:token` | Vista de `web/` con el plan y botones Aprobar / Rechazar (+ comentario) |
+| GET | `/api/proposals/:token` | Datos de la propuesta para esa vista (no cambia nada) |
 | POST | `/api/proposals/:token` | `{ "decision": "approve" \| "reject", "comment"?: string }` |
 
 - Aprobar → aplica el plan (mueve ventana/cuadrilla) y dispara `notificar_proveedor` y `notificar_capataz`.
@@ -61,7 +62,7 @@ Los enlaces **no deciden con un GET**: Gmail y los antivirus abren los enlaces s
 
 ## 4. Backend ↔ agente
 
-El agente vive en la app (`src/lib/server/agent/`) y llama funciones, no HTTP.
+El agente vive en el Worker (`api/src/agent/`) y llama funciones, no HTTP. El cron (`scheduled`) dispara `window_check`.
 
 ```ts
 type AgentEvent =
@@ -100,18 +101,19 @@ Reglas de cálculo:
 
 ```sql
 CREATE TABLE sites (id TEXT PRIMARY KEY, name TEXT, address TEXT,
-  lat REAL, lon REAL, geofence_m INTEGER DEFAULT 150);
+  lat REAL, lon REAL, geofence_m INTEGER DEFAULT 150, unload_cutoff INTEGER /* corte municipal de descargas */);
 CREATE TABLE suppliers (id TEXT PRIMARY KEY, name TEXT, email TEXT,
   on_time INTEGER DEFAULT 0, late INTEGER DEFAULT 0, alert_margin_min INTEGER DEFAULT 10);
 CREATE TABLE crews (id TEXT PRIMARY KEY, name TEXT, foreman TEXT, email TEXT);
 CREATE TABLE activities (id TEXT PRIMARY KEY, site_id TEXT REFERENCES sites(id), name TEXT,
-  start_at INTEGER, crew_id TEXT REFERENCES crews(id));
+  start_at INTEGER, crew_id TEXT REFERENCES crews(id), hh_at_risk_per_hour REAL);
 CREATE TABLE windows (id INTEGER PRIMARY KEY, site_id TEXT REFERENCES sites(id),
   resource TEXT CHECK (resource IN ('crane','gate')), start_at INTEGER, end_at INTEGER,
   status TEXT CHECK (status IN ('free','booked')) DEFAULT 'free');
 CREATE TABLE orders (id TEXT PRIMARY KEY, supplier_id TEXT REFERENCES suppliers(id),
   material TEXT, quantity REAL, unit TEXT,
-  window_id INTEGER REFERENCES windows(id), activity_id TEXT REFERENCES activities(id));
+  window_id INTEGER REFERENCES windows(id), activity_id TEXT REFERENCES activities(id),
+  critical INTEGER DEFAULT 0, needs_crane INTEGER DEFAULT 0);
 CREATE TABLE restrictions (id INTEGER PRIMARY KEY, order_id TEXT REFERENCES orders(id),
   activity_id TEXT REFERENCES activities(id),
   status TEXT CHECK (status IN ('open','at_risk','released')) DEFAULT 'open', updated_at INTEGER);

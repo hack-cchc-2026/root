@@ -9,8 +9,9 @@ Agente que sigue los despachos críticos como restricciones del programa: lee la
 | Carpeta | Contenido |
 |---|---|
 | `firmware/` | Portón conectado: LILYGO T-SIM7670G-S3 (4G) + RC522 |
-| `backend/` | App SvelteKit en Cloudflare Workers + D1 (API, agente, panel, aprobación) |
-| `agent/` | Clientes Claude y Gmail (en rama `feat/agente`, por integrar a `backend/`) |
+| `api/` | Hono en Cloudflare Workers + D1: API, agente, cron (único Worker) |
+| `web/` | SvelteKit estático servido por el mismo Worker: panel, aprobación, página del camionero |
+| `agent/` | Clientes Claude y Gmail (en rama `feat/agente`, por integrar a `api/`) |
 | `data/` | Datos sintéticos (obra, ventanas, OC, proveedores, cuadrillas, rutas GPS) |
 | `scripts/` | Replay de rutas grabadas y utilidades |
 | `docs/` | Documentación del proyecto |
@@ -18,7 +19,8 @@ Agente que sigue los despachos críticos como restricciones del programa: lee la
 ## Cómo correrlo
 
 ```bash
-cd backend && npm install && npm run dev
+npm install            # workspaces api/ y web/
+npm run dev            # TODO: definir scripts al crear el esqueleto
 cd firmware && pio run -t upload
 ```
 
@@ -28,4 +30,4 @@ TODO: variables de entorno, migración D1, despliegue y modo replay.
 
 - [Resumen](docs/00-resumen.md) · [Cómo funciona](docs/01-arquitectura.md) · [Hardware](docs/02-hardware.md) · [Agente](docs/03-agente.md) · [API y esquema D1](docs/04-api.md)
 - [Datos sintéticos](docs/05-datos-sinteticos.md) · [Demo](docs/06-demo.md) · [Pitch](docs/07-pitch.md) · [Mentorías](docs/08-mentorias.md) · [Declaración](docs/09-declaracion.md)
-- [Decisiones](docs/decisiones.md) · [TODO](docs/TODO.md)
+- [Estructura y migración](docs/10-estructura.md) · [Decisiones](docs/decisiones.md) · [TODO](docs/TODO.md)
