@@ -1,0 +1,19 @@
+name = "obrapulse"
+main = "src/index.ts"
+compatibility_date = "2026-12-19"
+
+# web/ (SvelteKit estático) servido por este mismo Worker; solo /api/* pasa por Hono.
+[assets]
+directory = "../web/build"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "obrapulse"
+database_id = "TODO" # completar con el id de `wrangler d1 create obrapulse` antes de desplegar
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["*/5 * * * *"] # revisión antes de cada ventana
