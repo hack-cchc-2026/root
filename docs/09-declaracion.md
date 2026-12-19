@@ -26,7 +26,7 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 ## Librerías open source
 | Librería | Uso |
 |---|---|
-| TinyGSM | Módem SIM7670G y GNSS |
+| TinyGSM (fork de LILYGO, `lewisxhe/TinyGSM-fork`) | Módem SIM7670G, GNSS y TLS por 4G |
 | MFRC522 (Arduino) | Lector RFID |
 | Hono | API en Cloudflare Workers |
 | SvelteKit + adapter-static | Panel, aprobación y página del camionero |

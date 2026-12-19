@@ -24,7 +24,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 
 **Necesita al equipo**
 - Secretos: Anthropic y Gmail (`wrangler secret put`); correos de prueba ficticios; nombres por rol; avisar a gabmarinh.
-- HW: F1 pinout y RC522; F4 grabar la ruta real a primera hora (luego regenerar `late-rebar` desde ella y actualizar coords de la obra).
+- HW: asignar tarjetas a `truck-1..4` en el seed (UID en `02-hardware.md`); F4 grabar la ruta real a primera hora (luego regenerar `late-rebar` desde ella y actualizar coords de la obra).
 
 ## Hitos
 - ✅ **Sáb 03:00**: app desplegada con esquema, seed y `POST /api/positions` respondiendo (logrado 02:00).
@@ -49,8 +49,8 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 ## Hardware / firmware (HW)
 | # | Estado | P | Tarea | Hecho cuando |
 |---|---|---|---|---|
-| F1 | ⬜ | P1 | Confirmar board/PSRAM en `platformio.ini`, quitar HX711, agregar TinyGSM; pinout libre para RC522; leer UID | Compila un ejemplo de LILYGO; UID por serial; tabla en `02-hardware.md` |
-| F2 | ⬜ | P1 | Leer GNSS por serial | Lat/lon válidos con cielo abierto |
+| F1 | ✅ | P1 | Confirmar board/PSRAM en `platformio.ini`, quitar HX711, agregar TinyGSM; pinout libre para RC522; leer UID | Compila un ejemplo de LILYGO; UID por serial; tabla en `02-hardware.md` — probado en la placa: RC522 `0x92`, 11 UID leídos (lista en `02-hardware.md`) |
+| F2 | 🟡 | P1 | Leer GNSS por serial | Lat/lon válidos con cielo abierto — programa `gnss` probado bajo techo (módem y GNSS encendidos, sin fix); falta probarlo afuera |
 | F3 | ⬜ | P1 | Portón: `POST /api/arrivals` por 4G con `GATE_TOKEN` | Pasar la tarjeta da `200` del backend desplegado |
 | F4 | ⬜ | P1 | Grabar ruta real afuera (punto cercano → obra) | `data/routes/real.json` con ≥ 50 puntos |
 | F5 | ⬜ | P2 | Feedback LED/buzzer + cola de llegadas sin señal | Corte de 1 min sin perder la llegada |
