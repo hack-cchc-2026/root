@@ -1,5 +1,15 @@
 node_modules/
+dist/
 .wrangler/
 .pio/
 .env
+.env.*
+!.env.example
 .dev.vars
+client_secret_*.json
+*.pem
+*.key
+credentials.json
+token.json
+.DS_Store
+obrapulse/data/db.json
