@@ -20,7 +20,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 **Siguiente en el camino crítico**
 1. U1 clientes Claude y Gmail en `api/` → ⛔ necesita secretos (API key de Anthropic, OAuth de Gmail).
 2. B5 + B7 agente (se dispara con `became_at_risk`) → U2–U4 aprobación y avisos → propuestas en el panel (U5).
-3. Sin secretos, en paralelo: B7 con test, U2 con datos de prueba. (B8 listo en local: falta `GATE_TOKEN` en producción y cargar los UID reales en el seed.)
+3. Sin secretos, en paralelo: U2 con datos de prueba (B7 listo). (B8 listo en local: falta `GATE_TOKEN` en producción y cargar los UID reales en el seed.)
 
 **Necesita al equipo**
 - Secretos: Anthropic y Gmail (`wrangler secret put`); correos de prueba ficticios; nombres por rol; avisar a gabmarinh.
@@ -65,7 +65,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | B4 | ✅ | P1 | `calcular_eta`, `detectar_conflicto`, `buscar_ventana_libre` + test | Ruta `late-rebar` da ~40 min de atraso y choque con la grúa — `api/src/lib/eta.ts` + 7 tests; escenario del guion inline (el archivo `late-rebar.json` es D2) |
 | B5 | ⬜ | P1 | `runAgent` con tool use (cliente de `feat/agente`) + prompt (rol, autonomía, formato) | Con el choque, crea una propuesta coherente |
 | B6 | ✅ | P1 | `/api/replay/start` + `/api/reset` | Demo repetible sin hardware — replay perezoso + reset con `ADMIN_TOKEN`, desplegado (migración 0002 remota) |
-| B7 | ⬜ | P1 | Bloqueo en código de avisos sin propuesta aprobada | Test: `notificar_proveedor` falla con propuesta `pending` |
+| B7 | ✅ | P1 | Bloqueo en código de avisos sin propuesta aprobada | Test: `notificar_proveedor` falla con propuesta `pending` — `api/src/agent/notify.ts` + 5 tests; envío inyectado, falta conectar Gmail (U1) |
 | B8 | ✅ | P1 | `/api/arrivals`: llegada, liberar restricción, puntaje | Tarjeta → restricción `released` — `api/src/lib/arrivals.ts` + 3 tests; probado en local (37 min tarde, `late` +1, repetida no suma). Falta `wrangler secret put GATE_TOKEN` y deploy |
 | B9 | ⬜ | P2 | Rechazo ajusta `alert_margin_min` | Rechazo cambia el margen |
 | B10 | ⬜ | P2 | Cron antes de cada ventana | Camión sin posición genera alerta |
