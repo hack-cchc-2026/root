@@ -1,0 +1,11 @@
+{
+  "name": "obrapulse",
+  "private": true,
+  "workspaces": ["api", "web"],
+  "scripts": {
+    "dev": "npm run dev -w api & npm run dev -w web; wait",
+    "build": "npm run build -w web",
+    "deploy": "npm run build && npm run deploy -w api",
+    "check": "npm run check -w api && npm run check -w web"
+  }
+}
