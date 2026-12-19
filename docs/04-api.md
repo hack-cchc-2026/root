@@ -90,7 +90,8 @@ Herramientas (entradas = `input_schema` de Claude):
 | `actualizar_puntaje_proveedor` | `{ supplier_id }` | `{ on_time_pct }` |
 
 Reglas de cálculo:
-- ETA = ahora + distancia restante (haversine a la geocerca) ÷ velocidad media de las últimas 5 posiciones (mínimo 15 km/h para no dividir por ~0).
+- ETA = ahora + distancia restante (línea recta × 1,3 como aproximación de ruta) ÷ velocidad media de las últimas 5 posiciones (mínimo 15 km/h para no dividir por ~0). Dentro de la geocerca = llegó. Implementado en `api/src/lib/eta.ts`.
+- Conflictos (`detectConflicts`): solo si está en riesgo; la descarga dura lo mismo que su ventana comprometida. Choque de grúa = traslape con otra ventana de grúa ocupada. Partida = la descarga termina después de su inicio; HH en riesgo = minutos × `hh_at_risk_per_hour`. El impacto en la cuadrilla va dentro del conflicto de partida.
 - En riesgo si `eta_ts > window.start_at + alert_margin_min·60`.
 - A tiempo si llega antes de `window.end_at`.
 - Puntaje = `on_time / (on_time + late)`.
