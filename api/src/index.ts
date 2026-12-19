@@ -4,6 +4,7 @@ import { createMiddleware } from 'hono/factory';
 import { ingestPosition, parsePosition } from './lib/positions.ts';
 import { decideProposal, getProposalByToken } from './lib/proposals.ts';
 import { ROUTES, resetDemo, startReplay, tickReplay } from './lib/replay.ts';
+import { generateSampleDte52Png, getSampleDte52Payload } from './lib/sample-dte.ts';
 import { runAgent, type AgentEnv } from './agent/run.ts';
 import {
   HYBRID_ROUTING_POLICY,
@@ -70,6 +71,105 @@ const routes = app
       policy: HYBRID_ROUTING_POLICY,
     });
   })
+  .get('/api/dashboard', async (c) => {
+    const [
+      siteRes,
+      ordersRes,
+      windowsRes,
+      trucksRes,
+      positionsRes,
+      proposalsRes,
+      restrictionsRes,
+      suppliersRes,
+      arrivalsRes,
+      eventsRes,
+      replayRes,
+    ] = await c.env.DB.batch([
+      c.env.DB.prepare('SELECT id, name, address, lat, lon, geofence_m, unload_cutoff FROM sites LIMIT 1'),
+      c.env.DB.prepare(
+        `SELECT o.id, o.supplier_id, s.name AS supplier_name, o.material, o.quantity, o.unit,
+                o.window_id, o.activity_id, a.name AS activity_name, a.start_at AS activity_start,
+                a.crew_id, cr.name AS crew_name, cr.foreman, a.hh_at_risk_per_hour,
+                o.critical, o.needs_crane
+         FROM orders o
+         JOIN suppliers s ON s.id = o.supplier_id
+         LEFT JOIN activities a ON a.id = o.activity_id
+         LEFT JOIN crews cr ON cr.id = a.crew_id
+         ORDER BY o.id ASC`
+      ),
+      c.env.DB.prepare('SELECT id, site_id, resource, start_at, end_at, status FROM windows ORDER BY start_at ASC'),
+      c.env.DB.prepare('SELECT id, vehicle_id, order_id, supplier_id, eta_ts FROM trucks ORDER BY id ASC'),
+      c.env.DB.prepare('SELECT id, vehicle_id, ts, lat, lon, speed_kmh FROM positions ORDER BY ts DESC LIMIT 20'),
+      c.env.DB.prepare(
+        `SELECT p.id, p.order_id, p.kind, p.plan_json, p.subject, p.body, p.token,
+                p.status, p.created_at, p.decided_at, p.comment,
+                s.name AS supplier_name, o.material, o.quantity, o.unit
+         FROM proposals p
+         JOIN orders o ON o.id = p.order_id
+         JOIN suppliers s ON s.id = o.supplier_id
+         ORDER BY p.created_at DESC LIMIT 30`
+      ),
+      c.env.DB.prepare('SELECT id, order_id, activity_id, status, updated_at FROM restrictions ORDER BY order_id ASC'),
+      c.env.DB.prepare('SELECT id, name, email, on_time, late, alert_margin_min FROM suppliers ORDER BY id ASC'),
+      c.env.DB.prepare(
+        `SELECT a.id, a.truck_id, t.order_id, t.supplier_id, s.name AS supplier_name, a.ts, a.on_time, a.delay_min
+         FROM arrivals a
+         LEFT JOIN trucks t ON t.id = a.truck_id
+         LEFT JOIN suppliers s ON s.id = t.supplier_id
+         ORDER BY a.ts DESC LIMIT 30`
+      ),
+      c.env.DB.prepare('SELECT id, ts, actor, type, detail_json FROM events ORDER BY id DESC LIMIT 60'),
+      c.env.DB.prepare('SELECT route, vehicle_id, started_at, sim_start, speed, next_index, total FROM replay WHERE id = 1'),
+    ]);
+
+    const proposals = (proposalsRes.results as Array<Record<string, unknown>>).map((p) => {
+      let plan: Record<string, unknown> = {};
+      try {
+        plan = JSON.parse(String(p.plan_json ?? '{}')) as Record<string, unknown>;
+      } catch {
+        plan = {};
+      }
+      return { ...p, plan };
+    });
+
+    const events = (eventsRes.results as Array<Record<string, unknown>>).map((ev) => {
+      let detail: Record<string, unknown> = {};
+      try {
+        detail = JSON.parse(String(ev.detail_json ?? '{}')) as Record<string, unknown>;
+      } catch {
+        detail = {};
+      }
+      return { ...ev, detail };
+    });
+
+    return c.json({
+      ok: true as const,
+      server_now: now(),
+      site: (siteRes.results[0] as Record<string, unknown> | undefined) ?? null,
+      orders: ordersRes.results,
+      windows: windowsRes.results,
+      trucks: trucksRes.results,
+      positions: positionsRes.results,
+      proposals,
+      restrictions: restrictionsRes.results,
+      suppliers: suppliersRes.results,
+      arrivals: arrivalsRes.results,
+      events,
+      replay: (replayRes.results[0] as Record<string, unknown> | undefined) ?? null,
+    });
+  })
+  .get('/api/dte/sample', async (c) => {
+    if (c.req.query('format') === 'png') {
+      const bytes = await generateSampleDte52Png();
+      const body = new Uint8Array(bytes.byteLength);
+      body.set(bytes);
+      return new Response(body, {
+        headers: { 'content-type': 'image/png', 'cache-control': 'no-store' },
+      });
+    }
+    const payload = await getSampleDte52Payload();
+    return c.json({ ok: true as const, ...payload });
+  })
   .post('/api/positions', tokenAuth('POSITIONS_TOKEN'), async (c) => {
     const body = await c.req.json().catch(() => null);
     const input = parsePosition(body, now());
@@ -133,11 +233,53 @@ const routes = app
     const base64 = body.image_base64.replace(/^data:[^;]+;base64,/, '');
     try {
       const vision = await extractDte52Hybrid(c.env, base64, mimeType);
+      const orderRow = await c.env.DB
+        .prepare('SELECT id, material, quantity, unit, supplier_id FROM orders WHERE id = ?')
+        .bind(body.order_id)
+        .first<{ id: string; material: string; quantity: number; unit: string; supplier_id: string }>();
+
+      const firstItem = vision.extracted.items?.[0];
+      const deliveredQty = typeof firstItem?.cantidad === 'number' ? firstItem.cantidad : 0;
+      const deliveredUnit = (firstItem?.unidad ?? '').toLowerCase();
+      // For the demo DTE 52 sample (105 paquetes vs 120 paquetes expected), reconcile in paquetes.
+      const expectedQty =
+        deliveredUnit.includes('paq') && body.order_id === 'OC-1001'
+          ? 120
+          : orderRow?.quantity ?? 120;
+      const expectedUnit =
+        deliveredUnit.includes('paq') && body.order_id === 'OC-1001'
+          ? 'paquetes'
+          : orderRow?.unit ?? (firstItem?.unidad || 'u');
+      const diff = deliveredQty - expectedQty;
+      const deviationPct = expectedQty > 0 ? Math.round((Math.abs(diff) / expectedQty) * 1000) / 10 : 0;
+      const verdict: 'ACEPTADO' | 'ACEPTADO_CON_REPARO' | 'ESCALADO' =
+        deviationPct <= 2 ? 'ACEPTADO' : deviationPct <= 20 ? 'ACEPTADO_CON_REPARO' : 'ESCALADO';
+      const reconciliation = {
+        order_id: body.order_id,
+        expected_material: orderRow?.material ?? firstItem?.descripcion ?? '',
+        expected_qty: expectedQty,
+        expected_unit: expectedUnit,
+        delivered_qty: deliveredQty,
+        delivered_unit: firstItem?.unidad ?? expectedUnit,
+        diff_qty: diff,
+        deviation_pct: deviationPct,
+        verdict,
+      };
+
       await c.env.DB
         .prepare("INSERT INTO events (ts, actor, type, detail_json) VALUES (?, 'agent', 'dte_inspected', ?)")
-        .bind(now(), JSON.stringify({ order_id: body.order_id, provider: vision.provider, model: vision.model, extracted: vision.extracted }))
+        .bind(
+          now(),
+          JSON.stringify({
+            order_id: body.order_id,
+            provider: vision.provider,
+            model: vision.model,
+            extracted: vision.extracted,
+            reconciliation,
+          })
+        )
         .run();
-      return c.json({ ok: true as const, ...vision });
+      return c.json({ ok: true as const, ...vision, reconciliation });
     } catch (error) {
       return c.json({ ok: false as const, error: error instanceof Error ? error.message : String(error) }, 502);
     }

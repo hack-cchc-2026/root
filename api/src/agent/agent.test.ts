@@ -7,6 +7,7 @@ import {
 } from './router.ts';
 import { executeD1Tool, TRIGGER_ALLOWED_TOOLS } from './tools.ts';
 import { decideProposal } from '../lib/proposals.ts';
+import { generateSampleDte52Png, getSampleDte52Data } from '../lib/sample-dte.ts';
 
 type FakeState = {
   windows: Array<{ id: number; site_id: string; resource: 'crane' | 'gate'; start_at: number; end_at: number; status: 'free' | 'booked' }>;
@@ -312,4 +313,20 @@ test('B9 rejecting a proposal keeps windows intact and bumps alert_margin_min by
   assert.equal(res.kind, 'decided');
   assert.equal(state.orders[0].window_id, 1);
   assert.equal(state.suppliers[0].alert_margin_min, 15);
+});
+
+test('sample DTE 52 pure-TS PNG generator produces valid PNG bytes and SII 144 sample data', async () => {
+  const data = getSampleDte52Data();
+  assert.equal(data.folio_dte, '52008941');
+  assert.equal(data.patente, 'KJTR-48');
+  assert.equal(data.items[0].cantidad, 105);
+  assert.equal(data.expected_qty, 120);
+
+  const bytes = await generateSampleDte52Png();
+  assert.ok(bytes.byteLength > 1000, `expected PNG > 1000 bytes, got ${bytes.byteLength}`);
+  assert.deepEqual(
+    Array.from(bytes.subarray(0, 8)),
+    [137, 80, 78, 71, 13, 10, 26, 10],
+    'must start with PNG signature'
+  );
 });

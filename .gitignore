@@ -6,3 +6,4 @@ node_modules/
 web/build/
 web/.svelte-kit/
 api/worker-configuration.d.ts
+*.mp4
