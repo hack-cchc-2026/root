@@ -1,0 +1,2295 @@
+{
+ "project": {
+  "inicio": "2027-03-01",
+  "corte": "2027-12-15",
+  "termino": "2028-09-26"
+ },
+ "holidays": [
+  "2027-01-01",
+  "2027-03-26",
+  "2027-03-27",
+  "2027-05-01",
+  "2027-05-21",
+  "2027-06-21",
+  "2027-06-28",
+  "2027-07-16",
+  "2027-08-15",
+  "2027-09-17",
+  "2027-09-18",
+  "2027-09-19",
+  "2027-10-11",
+  "2027-10-31",
+  "2027-11-01",
+  "2027-12-08",
+  "2027-12-25",
+  "2028-01-01",
+  "2028-04-14",
+  "2028-04-15",
+  "2028-05-01",
+  "2028-05-21",
+  "2028-06-20",
+  "2028-06-26",
+  "2028-07-16",
+  "2028-08-15",
+  "2028-09-18",
+  "2028-09-19",
+  "2028-10-09",
+  "2028-10-27",
+  "2028-11-01",
+  "2028-12-08",
+  "2028-12-25",
+  "2029-01-01",
+  "2029-03-30",
+  "2029-03-31",
+  "2029-05-01",
+  "2029-05-21"
+ ],
+ "activities": [
+  {
+   "id": 1,
+   "edt": "0",
+   "nombre": "Hito: Inicio de obra (entrega de terreno)",
+   "dur": 0,
+   "preds": [],
+   "inicio": "2027-03-01",
+   "fin": "2027-03-01",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 1.0,
+   "costo_uf": null
+  },
+  {
+   "id": 2,
+   "edt": "1.1",
+   "nombre": "Instalación de faenas y cierros provisorios",
+   "dur": 15,
+   "preds": [
+    [
+     1,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-03-01",
+   "fin": "2027-03-19",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 1.0,
+   "costo_uf": 3899.2
+  },
+  {
+   "id": 3,
+   "edt": "1.2",
+   "nombre": "Empalmes provisorios (agua, alcantarillado, electricidad)",
+   "dur": 20,
+   "preds": [
+    [
+     1,
+     "FC",
+     5
+    ]
+   ],
+   "inicio": "2027-03-08",
+   "fin": "2027-04-05",
+   "holgura": 371,
+   "critica": false,
+   "pct_real": 1.0,
+   "costo_uf": 5198.9
+  },
+  {
+   "id": 4,
+   "edt": "2.1",
+   "nombre": "Trazado y niveles",
+   "dur": 3,
+   "preds": [
+    [
+     2,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2027-03-15",
+   "fin": "2027-03-17",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.98,
+   "costo_uf": 21.7
+  },
+  {
+   "id": 5,
+   "edt": "2.2",
+   "nombre": "Excavación y hormigonado pilas de socalzado",
+   "dur": 35,
+   "preds": [
+    [
+     4,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-03-18",
+   "fin": "2027-05-06",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.99,
+   "costo_uf": 3799.4
+  },
+  {
+   "id": 6,
+   "edt": "2.3",
+   "nombre": "Excavación masiva por etapas",
+   "dur": 40,
+   "preds": [
+    [
+     5,
+     "FC",
+     -20
+    ]
+   ],
+   "inicio": "2027-04-09",
+   "fin": "2027-06-04",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.97,
+   "costo_uf": 4342.1
+  },
+  {
+   "id": 7,
+   "edt": "2.4",
+   "nombre": "Excavación de fundaciones y sello (recepción mecánica de suelos)",
+   "dur": 8,
+   "preds": [
+    [
+     6,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-06-07",
+   "fin": "2027-06-16",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.94,
+   "costo_uf": 144.7
+  },
+  {
+   "id": 8,
+   "edt": "3.1",
+   "nombre": "Montaje grúa torre",
+   "dur": 5,
+   "preds": [
+    [
+     6,
+     "FC",
+     -10
+    ]
+   ],
+   "inicio": "2027-05-24",
+   "fin": "2027-05-28",
+   "holgura": 333,
+   "critica": false,
+   "pct_real": 1.0,
+   "costo_uf": 649.9
+  },
+  {
+   "id": 9,
+   "edt": "3.2",
+   "nombre": "Emplantillado y fundaciones",
+   "dur": 25,
+   "preds": [
+    [
+     7,
+     "FC",
+     -3
+    ]
+   ],
+   "inicio": "2027-06-14",
+   "fin": "2027-07-21",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.9,
+   "costo_uf": 4144
+  },
+  {
+   "id": 10,
+   "edt": "3.3",
+   "nombre": "Muros nivel -2",
+   "dur": 20,
+   "preds": [
+    [
+     9,
+     "FC",
+     -8
+    ]
+   ],
+   "inicio": "2027-07-09",
+   "fin": "2027-08-06",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.92,
+   "costo_uf": 3315.2
+  },
+  {
+   "id": 11,
+   "edt": "3.4",
+   "nombre": "Losa cielo nivel -2",
+   "dur": 12,
+   "preds": [
+    [
+     10,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2027-08-03",
+   "fin": "2027-08-18",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.9,
+   "costo_uf": 1989.1
+  },
+  {
+   "id": 12,
+   "edt": "3.5",
+   "nombre": "Muros nivel -1",
+   "dur": 18,
+   "preds": [
+    [
+     11,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-08-19",
+   "fin": "2027-09-13",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 1.0,
+   "costo_uf": 2983.6
+  },
+  {
+   "id": 13,
+   "edt": "3.6",
+   "nombre": "Losa cielo nivel -1 (losa piso 1)",
+   "dur": 12,
+   "preds": [
+    [
+     12,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2027-09-08",
+   "fin": "2027-09-24",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.93,
+   "costo_uf": 1989.1
+  },
+  {
+   "id": 14,
+   "edt": "2.5",
+   "nombre": "Relleno compactado de trasdós y retiro de pilas en voladizo",
+   "dur": 10,
+   "preds": [
+    [
+     13,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-09-27",
+   "fin": "2027-10-08",
+   "holgura": 242,
+   "critica": false,
+   "pct_real": 0.98,
+   "costo_uf": 180.9
+  },
+  {
+   "id": 15,
+   "edt": "3.11",
+   "nombre": "Obra gruesa piso 1 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     13,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-09-27",
+   "fin": "2027-10-07",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.95,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 16,
+   "edt": "3.12",
+   "nombre": "Obra gruesa piso 2 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     15,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-10-08",
+   "fin": "2027-10-21",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.9,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 17,
+   "edt": "3.13",
+   "nombre": "Obra gruesa piso 3 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     16,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-10-22",
+   "fin": "2027-11-04",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 1.0,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 18,
+   "edt": "3.14",
+   "nombre": "Obra gruesa piso 4 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     17,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-11-05",
+   "fin": "2027-11-17",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.91,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 19,
+   "edt": "3.15",
+   "nombre": "Obra gruesa piso 5 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     18,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-11-18",
+   "fin": "2027-11-30",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 1.0,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 20,
+   "edt": "3.16",
+   "nombre": "Obra gruesa piso 6 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     19,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-12-01",
+   "fin": "2027-12-14",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.91,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 21,
+   "edt": "3.17",
+   "nombre": "Obra gruesa piso 7 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     20,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-12-15",
+   "fin": "2027-12-27",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.08,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 22,
+   "edt": "3.18",
+   "nombre": "Obra gruesa piso 8 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     21,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-12-28",
+   "fin": "2028-01-07",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 23,
+   "edt": "3.19",
+   "nombre": "Obra gruesa piso 9 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     22,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-01-10",
+   "fin": "2028-01-20",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 24,
+   "edt": "3.20",
+   "nombre": "Obra gruesa piso 10 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     23,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-01-21",
+   "fin": "2028-02-02",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 25,
+   "edt": "3.21",
+   "nombre": "Obra gruesa piso 11 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     24,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-02-03",
+   "fin": "2028-02-15",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 26,
+   "edt": "3.22",
+   "nombre": "Obra gruesa piso 12 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     25,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-02-16",
+   "fin": "2028-02-28",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 27,
+   "edt": "3.23",
+   "nombre": "Obra gruesa piso 13 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     26,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-02-29",
+   "fin": "2028-03-10",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 28,
+   "edt": "3.24",
+   "nombre": "Obra gruesa piso 14 (muros + losa)",
+   "dur": 9,
+   "preds": [
+    [
+     27,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-03-13",
+   "fin": "2028-03-23",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 2237.7
+  },
+  {
+   "id": 29,
+   "edt": "3.30",
+   "nombre": "Losa cubierta, sala de máquinas y antepechos",
+   "dur": 10,
+   "preds": [
+    [
+     28,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-03-24",
+   "fin": "2028-04-06",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 1657.6
+  },
+  {
+   "id": 30,
+   "edt": "3.31",
+   "nombre": "Desmontaje grúa torre",
+   "dur": 5,
+   "preds": [
+    [
+     29,
+     "FC",
+     5
+    ]
+   ],
+   "inicio": "2028-04-17",
+   "fin": "2028-04-21",
+   "holgura": 106,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 649.9
+  },
+  {
+   "id": 31,
+   "edt": "4.1.1",
+   "nombre": "Tabiquería y shafts piso 1",
+   "dur": 10,
+   "preds": [
+    [
+     18,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-11-18",
+   "fin": "2027-12-01",
+   "holgura": 67,
+   "critica": false,
+   "pct_real": 0.8,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 32,
+   "edt": "4.1.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 1",
+   "dur": 8,
+   "preds": [
+    [
+     31,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2027-11-26",
+   "fin": "2027-12-07",
+   "holgura": 178,
+   "critica": false,
+   "pct_real": 0.81,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 33,
+   "edt": "4.1.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 1",
+   "dur": 10,
+   "preds": [
+    [
+     32,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-12-09",
+   "fin": "2027-12-22",
+   "holgura": 178,
+   "critica": false,
+   "pct_real": 0.32,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 34,
+   "edt": "4.1.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 1",
+   "dur": 8,
+   "preds": [
+    [
+     33,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2027-12-21",
+   "fin": "2027-12-30",
+   "holgura": 178,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 35,
+   "edt": "4.1.5",
+   "nombre": "Pisos, quincallería y aseo piso 1",
+   "dur": 8,
+   "preds": [
+    [
+     34,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-12-31",
+   "fin": "2028-01-11",
+   "holgura": 178,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 36,
+   "edt": "4.2.1",
+   "nombre": "Tabiquería y shafts piso 2",
+   "dur": 10,
+   "preds": [
+    [
+     19,
+     "FC",
+     0
+    ],
+    [
+     31,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2027-12-01",
+   "fin": "2027-12-15",
+   "holgura": 63,
+   "critica": false,
+   "pct_real": 0.78,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 37,
+   "edt": "4.2.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 2",
+   "dur": 8,
+   "preds": [
+    [
+     36,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2027-12-10",
+   "fin": "2027-12-21",
+   "holgura": 169,
+   "critica": false,
+   "pct_real": 0.35,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 38,
+   "edt": "4.2.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 2",
+   "dur": 10,
+   "preds": [
+    [
+     37,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-12-22",
+   "fin": "2028-01-04",
+   "holgura": 169,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 39,
+   "edt": "4.2.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 2",
+   "dur": 8,
+   "preds": [
+    [
+     38,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-01-03",
+   "fin": "2028-01-12",
+   "holgura": 169,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 40,
+   "edt": "4.2.5",
+   "nombre": "Pisos, quincallería y aseo piso 2",
+   "dur": 8,
+   "preds": [
+    [
+     39,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-01-13",
+   "fin": "2028-01-24",
+   "holgura": 169,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 41,
+   "edt": "4.3.1",
+   "nombre": "Tabiquería y shafts piso 3",
+   "dur": 10,
+   "preds": [
+    [
+     20,
+     "FC",
+     0
+    ],
+    [
+     36,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2027-12-15",
+   "fin": "2027-12-28",
+   "holgura": 59,
+   "critica": false,
+   "pct_real": 0.04,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 42,
+   "edt": "4.3.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 3",
+   "dur": 8,
+   "preds": [
+    [
+     41,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2027-12-23",
+   "fin": "2028-01-03",
+   "holgura": 160,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 43,
+   "edt": "4.3.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 3",
+   "dur": 10,
+   "preds": [
+    [
+     42,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-01-04",
+   "fin": "2028-01-17",
+   "holgura": 160,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 44,
+   "edt": "4.3.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 3",
+   "dur": 8,
+   "preds": [
+    [
+     43,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-01-14",
+   "fin": "2028-01-25",
+   "holgura": 160,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 45,
+   "edt": "4.3.5",
+   "nombre": "Pisos, quincallería y aseo piso 3",
+   "dur": 8,
+   "preds": [
+    [
+     44,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-01-26",
+   "fin": "2028-02-04",
+   "holgura": 160,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 46,
+   "edt": "4.4.1",
+   "nombre": "Tabiquería y shafts piso 4",
+   "dur": 10,
+   "preds": [
+    [
+     21,
+     "FC",
+     0
+    ],
+    [
+     41,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2027-12-28",
+   "fin": "2028-01-10",
+   "holgura": 55,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 47,
+   "edt": "4.4.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 4",
+   "dur": 8,
+   "preds": [
+    [
+     46,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2028-01-05",
+   "fin": "2028-01-14",
+   "holgura": 151,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 48,
+   "edt": "4.4.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 4",
+   "dur": 10,
+   "preds": [
+    [
+     47,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-01-17",
+   "fin": "2028-01-28",
+   "holgura": 151,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 49,
+   "edt": "4.4.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 4",
+   "dur": 8,
+   "preds": [
+    [
+     48,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-01-27",
+   "fin": "2028-02-07",
+   "holgura": 151,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 50,
+   "edt": "4.4.5",
+   "nombre": "Pisos, quincallería y aseo piso 4",
+   "dur": 8,
+   "preds": [
+    [
+     49,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-02-08",
+   "fin": "2028-02-17",
+   "holgura": 151,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 51,
+   "edt": "4.5.1",
+   "nombre": "Tabiquería y shafts piso 5",
+   "dur": 10,
+   "preds": [
+    [
+     22,
+     "FC",
+     0
+    ],
+    [
+     46,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2028-01-10",
+   "fin": "2028-01-21",
+   "holgura": 51,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 52,
+   "edt": "4.5.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 5",
+   "dur": 8,
+   "preds": [
+    [
+     51,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2028-01-18",
+   "fin": "2028-01-27",
+   "holgura": 142,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 53,
+   "edt": "4.5.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 5",
+   "dur": 10,
+   "preds": [
+    [
+     52,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-01-28",
+   "fin": "2028-02-10",
+   "holgura": 142,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 54,
+   "edt": "4.5.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 5",
+   "dur": 8,
+   "preds": [
+    [
+     53,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-02-09",
+   "fin": "2028-02-18",
+   "holgura": 142,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 55,
+   "edt": "4.5.5",
+   "nombre": "Pisos, quincallería y aseo piso 5",
+   "dur": 8,
+   "preds": [
+    [
+     54,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-02-21",
+   "fin": "2028-03-01",
+   "holgura": 142,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 56,
+   "edt": "4.6.1",
+   "nombre": "Tabiquería y shafts piso 6",
+   "dur": 10,
+   "preds": [
+    [
+     23,
+     "FC",
+     0
+    ],
+    [
+     51,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2028-01-21",
+   "fin": "2028-02-03",
+   "holgura": 47,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 57,
+   "edt": "4.6.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 6",
+   "dur": 8,
+   "preds": [
+    [
+     56,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2028-01-31",
+   "fin": "2028-02-09",
+   "holgura": 133,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 58,
+   "edt": "4.6.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 6",
+   "dur": 10,
+   "preds": [
+    [
+     57,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-02-10",
+   "fin": "2028-02-23",
+   "holgura": 133,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 59,
+   "edt": "4.6.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 6",
+   "dur": 8,
+   "preds": [
+    [
+     58,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-02-22",
+   "fin": "2028-03-02",
+   "holgura": 133,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 60,
+   "edt": "4.6.5",
+   "nombre": "Pisos, quincallería y aseo piso 6",
+   "dur": 8,
+   "preds": [
+    [
+     59,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-03-03",
+   "fin": "2028-03-14",
+   "holgura": 133,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 61,
+   "edt": "4.7.1",
+   "nombre": "Tabiquería y shafts piso 7",
+   "dur": 10,
+   "preds": [
+    [
+     24,
+     "FC",
+     0
+    ],
+    [
+     56,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2028-02-03",
+   "fin": "2028-02-16",
+   "holgura": 43,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 62,
+   "edt": "4.7.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 7",
+   "dur": 8,
+   "preds": [
+    [
+     61,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2028-02-11",
+   "fin": "2028-02-22",
+   "holgura": 124,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 63,
+   "edt": "4.7.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 7",
+   "dur": 10,
+   "preds": [
+    [
+     62,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-02-23",
+   "fin": "2028-03-07",
+   "holgura": 124,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 64,
+   "edt": "4.7.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 7",
+   "dur": 8,
+   "preds": [
+    [
+     63,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-03-06",
+   "fin": "2028-03-15",
+   "holgura": 124,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 65,
+   "edt": "4.7.5",
+   "nombre": "Pisos, quincallería y aseo piso 7",
+   "dur": 8,
+   "preds": [
+    [
+     64,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-03-16",
+   "fin": "2028-03-27",
+   "holgura": 124,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 66,
+   "edt": "4.8.1",
+   "nombre": "Tabiquería y shafts piso 8",
+   "dur": 10,
+   "preds": [
+    [
+     25,
+     "FC",
+     0
+    ],
+    [
+     61,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2028-02-16",
+   "fin": "2028-02-29",
+   "holgura": 39,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 67,
+   "edt": "4.8.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 8",
+   "dur": 8,
+   "preds": [
+    [
+     66,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2028-02-24",
+   "fin": "2028-03-06",
+   "holgura": 115,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 68,
+   "edt": "4.8.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 8",
+   "dur": 10,
+   "preds": [
+    [
+     67,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-03-07",
+   "fin": "2028-03-20",
+   "holgura": 115,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 69,
+   "edt": "4.8.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 8",
+   "dur": 8,
+   "preds": [
+    [
+     68,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-03-17",
+   "fin": "2028-03-28",
+   "holgura": 115,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 70,
+   "edt": "4.8.5",
+   "nombre": "Pisos, quincallería y aseo piso 8",
+   "dur": 8,
+   "preds": [
+    [
+     69,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-03-29",
+   "fin": "2028-04-07",
+   "holgura": 115,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 71,
+   "edt": "4.9.1",
+   "nombre": "Tabiquería y shafts piso 9",
+   "dur": 10,
+   "preds": [
+    [
+     26,
+     "FC",
+     0
+    ],
+    [
+     66,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2028-02-29",
+   "fin": "2028-03-13",
+   "holgura": 35,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 72,
+   "edt": "4.9.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 9",
+   "dur": 8,
+   "preds": [
+    [
+     71,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2028-03-08",
+   "fin": "2028-03-17",
+   "holgura": 106,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 73,
+   "edt": "4.9.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 9",
+   "dur": 10,
+   "preds": [
+    [
+     72,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-03-20",
+   "fin": "2028-03-31",
+   "holgura": 106,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 74,
+   "edt": "4.9.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 9",
+   "dur": 8,
+   "preds": [
+    [
+     73,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-03-30",
+   "fin": "2028-04-10",
+   "holgura": 106,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 75,
+   "edt": "4.9.5",
+   "nombre": "Pisos, quincallería y aseo piso 9",
+   "dur": 8,
+   "preds": [
+    [
+     74,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-04-11",
+   "fin": "2028-04-21",
+   "holgura": 106,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 76,
+   "edt": "4.10.1",
+   "nombre": "Tabiquería y shafts piso 10",
+   "dur": 10,
+   "preds": [
+    [
+     27,
+     "FC",
+     0
+    ],
+    [
+     71,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2028-03-13",
+   "fin": "2028-03-24",
+   "holgura": 31,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 77,
+   "edt": "4.10.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 10",
+   "dur": 8,
+   "preds": [
+    [
+     76,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2028-03-21",
+   "fin": "2028-03-30",
+   "holgura": 97,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 78,
+   "edt": "4.10.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 10",
+   "dur": 10,
+   "preds": [
+    [
+     77,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-03-31",
+   "fin": "2028-04-13",
+   "holgura": 97,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 79,
+   "edt": "4.10.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 10",
+   "dur": 8,
+   "preds": [
+    [
+     78,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-04-12",
+   "fin": "2028-04-24",
+   "holgura": 97,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 80,
+   "edt": "4.10.5",
+   "nombre": "Pisos, quincallería y aseo piso 10",
+   "dur": 8,
+   "preds": [
+    [
+     79,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-04-25",
+   "fin": "2028-05-05",
+   "holgura": 97,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 81,
+   "edt": "4.11.1",
+   "nombre": "Tabiquería y shafts piso 11",
+   "dur": 10,
+   "preds": [
+    [
+     28,
+     "FC",
+     0
+    ],
+    [
+     76,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2028-03-24",
+   "fin": "2028-04-06",
+   "holgura": 27,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 82,
+   "edt": "4.11.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 11",
+   "dur": 8,
+   "preds": [
+    [
+     81,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2028-04-03",
+   "fin": "2028-04-12",
+   "holgura": 88,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 83,
+   "edt": "4.11.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 11",
+   "dur": 10,
+   "preds": [
+    [
+     82,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-04-13",
+   "fin": "2028-04-27",
+   "holgura": 88,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 84,
+   "edt": "4.11.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 11",
+   "dur": 8,
+   "preds": [
+    [
+     83,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-04-26",
+   "fin": "2028-05-08",
+   "holgura": 88,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 85,
+   "edt": "4.11.5",
+   "nombre": "Pisos, quincallería y aseo piso 11",
+   "dur": 8,
+   "preds": [
+    [
+     84,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-05-09",
+   "fin": "2028-05-18",
+   "holgura": 88,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 86,
+   "edt": "4.12.1",
+   "nombre": "Tabiquería y shafts piso 12",
+   "dur": 10,
+   "preds": [
+    [
+     29,
+     "FC",
+     0
+    ],
+    [
+     81,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2028-04-07",
+   "fin": "2028-04-21",
+   "holgura": 22,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 87,
+   "edt": "4.12.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 12",
+   "dur": 8,
+   "preds": [
+    [
+     86,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2028-04-18",
+   "fin": "2028-04-27",
+   "holgura": 78,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 88,
+   "edt": "4.12.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 12",
+   "dur": 10,
+   "preds": [
+    [
+     87,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-04-28",
+   "fin": "2028-05-12",
+   "holgura": 78,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 89,
+   "edt": "4.12.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 12",
+   "dur": 8,
+   "preds": [
+    [
+     88,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-05-11",
+   "fin": "2028-05-22",
+   "holgura": 78,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 90,
+   "edt": "4.12.5",
+   "nombre": "Pisos, quincallería y aseo piso 12",
+   "dur": 8,
+   "preds": [
+    [
+     89,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-05-23",
+   "fin": "2028-06-01",
+   "holgura": 78,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 91,
+   "edt": "4.13.1",
+   "nombre": "Tabiquería y shafts piso 13",
+   "dur": 10,
+   "preds": [
+    [
+     29,
+     "FC",
+     0
+    ],
+    [
+     86,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2028-04-17",
+   "fin": "2028-04-28",
+   "holgura": 22,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 92,
+   "edt": "4.13.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 13",
+   "dur": 8,
+   "preds": [
+    [
+     91,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2028-04-25",
+   "fin": "2028-05-05",
+   "holgura": 27,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 93,
+   "edt": "4.13.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 13",
+   "dur": 10,
+   "preds": [
+    [
+     92,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-05-08",
+   "fin": "2028-05-19",
+   "holgura": 27,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 94,
+   "edt": "4.13.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 13",
+   "dur": 8,
+   "preds": [
+    [
+     93,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-05-18",
+   "fin": "2028-05-29",
+   "holgura": 27,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 95,
+   "edt": "4.13.5",
+   "nombre": "Pisos, quincallería y aseo piso 13",
+   "dur": 8,
+   "preds": [
+    [
+     94,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-05-30",
+   "fin": "2028-06-08",
+   "holgura": 27,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 96,
+   "edt": "4.14.1",
+   "nombre": "Tabiquería y shafts piso 14",
+   "dur": 10,
+   "preds": [
+    [
+     29,
+     "FC",
+     0
+    ],
+    [
+     91,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2028-04-24",
+   "fin": "2028-05-08",
+   "holgura": 22,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 97,
+   "edt": "4.14.2",
+   "nombre": "Instalaciones embutidas (sanitarias, eléctricas, gas) piso 14",
+   "dur": 8,
+   "preds": [
+    [
+     96,
+     "FC",
+     -4
+    ]
+   ],
+   "inicio": "2028-05-03",
+   "fin": "2028-05-12",
+   "holgura": 22,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1079.9
+  },
+  {
+   "id": 98,
+   "edt": "4.14.3",
+   "nombre": "Cielos, revestimientos y pinturas piso 14",
+   "dur": 10,
+   "preds": [
+    [
+     97,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-05-15",
+   "fin": "2028-05-26",
+   "holgura": 22,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1118.5
+  },
+  {
+   "id": 99,
+   "edt": "4.14.4",
+   "nombre": "Ventanas, puertas, muebles y artefactos piso 14",
+   "dur": 8,
+   "preds": [
+    [
+     98,
+     "FC",
+     -2
+    ]
+   ],
+   "inicio": "2028-05-25",
+   "fin": "2028-06-05",
+   "holgura": 22,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 894.8
+  },
+  {
+   "id": 100,
+   "edt": "4.14.5",
+   "nombre": "Pisos, quincallería y aseo piso 14",
+   "dur": 8,
+   "preds": [
+    [
+     99,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-06-06",
+   "fin": "2028-06-15",
+   "holgura": 22,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 596.5
+  },
+  {
+   "id": 101,
+   "edt": "4.90",
+   "nombre": "Terminaciones subterráneos (afinado, demarcación, bodegas)",
+   "dur": 25,
+   "preds": [
+    [
+     17,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-11-05",
+   "fin": "2027-12-10",
+   "holgura": 154,
+   "critica": false,
+   "pct_real": 0.85,
+   "costo_uf": 1864.2
+  },
+  {
+   "id": 102,
+   "edt": "4.91",
+   "nombre": "Fachada: pasta, pintura elastomérica y sellos (andamio colgante)",
+   "dur": 45,
+   "preds": [
+    [
+     29,
+     "FC",
+     10
+    ]
+   ],
+   "inicio": "2028-04-24",
+   "fin": "2028-06-28",
+   "holgura": 15,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 6711.2
+  },
+  {
+   "id": 103,
+   "edt": "7.1",
+   "nombre": "Montaje de ascensores",
+   "dur": 60,
+   "preds": [
+    [
+     29,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-04-07",
+   "fin": "2028-07-05",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 11384.6
+  },
+  {
+   "id": 104,
+   "edt": "7.2",
+   "nombre": "Pruebas y certificación ascensores",
+   "dur": 10,
+   "preds": [
+    [
+     103,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-07-06",
+   "fin": "2028-07-19",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 284.6
+  },
+  {
+   "id": 105,
+   "edt": "7.3",
+   "nombre": "Espacios comunes piso 1 y equipamiento de cubierta",
+   "dur": 50,
+   "preds": [
+    [
+     28,
+     "FC",
+     20
+    ]
+   ],
+   "inicio": "2028-04-24",
+   "fin": "2028-07-05",
+   "holgura": 10,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 14230.8
+  },
+  {
+   "id": 106,
+   "edt": "5.90",
+   "nombre": "Sala de bombas, red húmeda/seca y planta elevadora",
+   "dur": 30,
+   "preds": [
+    [
+     18,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2027-11-18",
+   "fin": "2027-12-30",
+   "holgura": 140,
+   "critica": false,
+   "pct_real": 0.47,
+   "costo_uf": 6074.7
+  },
+  {
+   "id": 107,
+   "edt": "6.90",
+   "nombre": "Tableros generales, grupo electrógeno y servicios comunes",
+   "dur": 35,
+   "preds": [
+    [
+     29,
+     "FC",
+     15
+    ]
+   ],
+   "inicio": "2028-05-02",
+   "fin": "2028-06-19",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 9675.9
+  },
+  {
+   "id": 108,
+   "edt": "6.91",
+   "nombre": "Empalme eléctrico definitivo (tramitación + conexión distribuidora)",
+   "dur": 40,
+   "preds": [
+    [
+     107,
+     "FC",
+     -20
+    ]
+   ],
+   "inicio": "2028-05-23",
+   "fin": "2028-07-19",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 7372.1
+  },
+  {
+   "id": 109,
+   "edt": "8.1",
+   "nombre": "Obras exteriores, pavimentos y paisajismo",
+   "dur": 35,
+   "preds": [
+    [
+     29,
+     "FC",
+     30
+    ]
+   ],
+   "inicio": "2028-05-23",
+   "fin": "2028-07-12",
+   "holgura": 5,
+   "critica": false,
+   "pct_real": 0.0,
+   "costo_uf": 1742.7
+  },
+  {
+   "id": 110,
+   "edt": "9.1",
+   "nombre": "Recepción interna y levantamiento de observaciones (postventa)",
+   "dur": 15,
+   "preds": [
+    [
+     95,
+     "FC",
+     0
+    ],
+    [
+     100,
+     "FC",
+     0
+    ],
+    [
+     102,
+     "FC",
+     0
+    ],
+    [
+     108,
+     "FC",
+     0
+    ],
+    [
+     109,
+     "FC",
+     0
+    ],
+    [
+     104,
+     "FC",
+     0
+    ],
+    [
+     105,
+     "FC",
+     0
+    ],
+    [
+     101,
+     "FC",
+     0
+    ],
+    [
+     106,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-07-20",
+   "fin": "2028-08-09",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": 1949.6
+  },
+  {
+   "id": 111,
+   "edt": "9.2",
+   "nombre": "Certificados: TE1 SEC, sanitarios, gas TC6, ascensores",
+   "dur": 15,
+   "preds": [
+    [
+     110,
+     "FC",
+     -5
+    ]
+   ],
+   "inicio": "2028-08-03",
+   "fin": "2028-08-24",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": null
+  },
+  {
+   "id": 112,
+   "edt": "9.3",
+   "nombre": "Solicitud y obtención de Recepción Final DOM",
+   "dur": 20,
+   "preds": [
+    [
+     111,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-08-25",
+   "fin": "2028-09-25",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": null
+  },
+  {
+   "id": 113,
+   "edt": "9.4",
+   "nombre": "Hito: Recepción municipal / término de obra",
+   "dur": 0,
+   "preds": [
+    [
+     112,
+     "FC",
+     0
+    ]
+   ],
+   "inicio": "2028-09-26",
+   "fin": "2028-09-26",
+   "holgura": 0,
+   "critica": true,
+   "pct_real": 0.0,
+   "costo_uf": null
+  }
+ ]
+}

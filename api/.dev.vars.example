@@ -1,16 +1,22 @@
 # Copiar a .dev.vars (ignorado por git) y completar. En producción: wrangler secret put NOMBRE
-# Token que deben enviar las fuentes de posición (flota real, firmware, chofer; el replay corre dentro del Worker y no lo usa) en Authorization: Bearer
-POSITIONS_TOKEN=
-# Operador de la demo: iniciar replay y reiniciar (POST /api/replay/start, /api/reset)
+# Operador de la demo y jefe de obra: reset, correr agentes, config (POST /api/reset, /api/admin/*)
 ADMIN_TOKEN=
-# Quien confirma llegadas: el celular del bodeguero (QR, /arrive/<token>) o el portón RFID opcional. POST /api/arrivals
-GATE_TOKEN=
+# Login del dashboard (POST /api/login). La cookie de sesión se firma con ADMIN_TOKEN: cambiarlo cierra todas las sesiones.
+ADMIN_USER=
+ADMIN_PASSWORD=
+# Sensores de ruido (página /sensor/<id> o ESP32) en Authorization: Bearer. POST /api/noise
+NOISE_TOKEN=
 # Agente (Claude). Sin esta clave el agente no corre y queda 'agent_skipped' en la bitácora.
 ANTHROPIC_API_KEY=
-# Gmail OAuth (cliente de feat/agente). Sin ellas, los correos quedan como 'mail_dry_run' en la bitácora.
+# Gmail OAuth. Sin ellas, los correos quedan como 'mail_dry_run' en la bitácora.
 GMAIL_CLIENT_ID=
 GMAIL_CLIENT_SECRET=
 GMAIL_REFRESH_TOKEN=
 GMAIL_FROM=
-# Correo de prueba que recibe TODO (el seed solo tiene direcciones @example.com ficticias). Recomendado en la demo.
+# Correo de prueba que recibe TODO. Recomendado en la demo.
 MAIL_TO_OVERRIDE=
+# Correos por rol de la demo (nunca en el código ni en el seed)
+DEMO_EMAIL_JEFE_OBRA=
+DEMO_EMAIL_CAPATAZ=
+DEMO_EMAIL_VECINOS=
+DEMO_EMAIL_MUNICIPIO=

@@ -1,8 +1,10 @@
 // One SendMail for the whole app. Without Gmail secrets it records a dry run in `events` so the demo keeps going;
 // MAIL_TO_OVERRIDE sends everything to one test inbox (seed addresses are fictitious @example.com).
-import type { SendMail } from '../agent/notify.ts';
 import { sendGmailMessage } from './gmail.ts';
-import { renderMail } from './template.ts';
+import { renderMail, type MailContent } from './template.ts';
+
+/** textBody always goes; `html` is the structured HTML version (without it the mailer wraps textBody). */
+export type SendMail = (input: { to: string; subject: string; textBody: string; html?: MailContent }) => Promise<{ messageId: string }>;
 
 export type MailEnv = {
   DB: D1Database;

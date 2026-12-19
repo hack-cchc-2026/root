@@ -6,3 +6,5 @@ node_modules/
 web/build/
 web/.svelte-kit/
 api/worker-configuration.d.ts
+data/obra-tipo/
+__pycache__/

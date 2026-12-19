@@ -2,44 +2,54 @@
 
 Propósito: qué hace el agente, con qué herramientas y hasta dónde llega solo.
 
+Regla de oro: **todos los números (dB, Leq, fechas, días hábiles, duraciones) salen de código**. Claude decide qué proponer y redacta. Mensajes en español de obra, máximo 5 líneas.
+
 ## Disparadores
-- **Posición de la flota**: cada posición (API de flota, enlace del chofer o replay) recalcula la ETA (en código); si cambia más que el margen del proveedor, se llama al agente.
-- **Revisión antes de la ventana**: cron a una hora fija antes de cada ventana (camión sin posición o lejos = riesgo).
-- **Llegada a la obra**: el bodeguero escanea el QR del chofer → el código libera la restricción y registra el cumplimiento (sin llamar al agente).
-- **Decisión humana**: aprobación → avisos; rechazo → ajuste de margen.
+| Trigger | Cuándo | Qué hace |
+|---|---|---|
+| `weekly_lookahead` | Una vez por semana (y a pedido del operador) | Revisa las faenas ruidosas de los próximos 15 días hábiles y propone los avisos a vecinos que vencen |
+| `daily_plan` | 07:30 | Plan del día de faenas ruidosas por capataz, con medidas concretas |
+| `noise_exceedance` | Cuando el código detecta una excedencia (umbral o fuera de horario) | Avisa al capataz de la faena; escala al jefe si sigue después de 15 min |
+| `complaint` | Cuando un vecino reporta ruido | Arma el expediente y propone la respuesta |
+| `trend_review` | A pedido (Acciones de demo → Analizar tendencias) | Busca franjas horarias que se repiten sobre el límite en los últimos días y publica insights con el cambio de programa recomendado |
+| `decision` | Cuando el jefe de obra aprueba | Envía lo aprobado (aviso a vecinos, respuesta, informe al municipio) |
+
+La detección de excedencias es código, no agente (`noise_rules.ts`): Leq de 1 min sobre el umbral (60 dB(A) indicativo + offset de calibración) durante ≥ 3 min seguidos, o cualquier Leq > 55 dB(A) fuera del horario de faenas.
 
 ## Herramientas
-| Herramienta | Qué hace | Calcula |
-|---|---|---|
-| `calcular_eta(truck_id)` | ETA según distancia restante y velocidad reciente | Código |
-| `detectar_conflicto(order_id)` | Choque de la ETA con ventana, grúa, partida y cuadrilla; si la cuadrilla queda esperando, tareas alternativas sin material pendiente | Código |
-| `buscar_ventana_libre(order_id)` | Ventanas libres del mismo recurso después de la ETA | Código |
-| `proponer_plan(order_id, new_window_id, crew_changes, summary)` | Guarda el plan (mover ventana, reasignar cuadrilla); el código valida que la ventana esté libre | Claude redacta el resumen |
-| `enviar_correo_aprobacion(proposal_id)` | Correo al jefe de obra con enlace Aprobar/Rechazar (plantilla en código con datos de D1) | — |
-| `notificar_proveedor(proposal_id, mensaje)` | Aviso de la nueva ventana del plan aprobado (falla si no está aprobada) | Claude redacta |
-| `notificar_capataz(proposal_id, crew_id, mensaje)` | Aviso de cambio de tarea a una cuadrilla del plan aprobado (ídem) | Claude redacta |
+| Herramienta | Trigger | Qué hace | Calcula |
+|---|---|---|---|
+| `listar_faenas_ruidosas(dias_habiles=15)` | weekly_lookahead | Faenas ruidosas por venir con nivel, dB esperado y fecha límite de aviso (inicio − 10 dh) | Código |
+| `proponer_aviso_vecinos(activity_id, texto)` | weekly_lookahead | Guarda el aviso (qué, cuándo, horario, medidas, contacto) como propuesta | Claude redacta |
+| `enviar_correo_aprobacion(proposal_id)` | weekly_lookahead, complaint | Correo al jefe de obra con enlace para aprobar o rechazar | — |
+| `faenas_ruidosas_hoy()` | daily_plan | Faenas ruidosas en curso hoy, con capataz y medidas sugeridas | Código |
+| `notificar_capataz(capataz, mensaje)` | daily_plan, noise_exceedance, trend_review | Aviso interno al capataz (permitido sin aprobación) | Claude redacta |
+| `contexto_alerta(alert_id)` | noise_exceedance | Serie de dB, faena activa, capataz y minutos sobre el umbral | Código |
+| `escalar_jefe_obra(alert_id, mensaje)` | noise_exceedance | Aviso al jefe de obra (falla si la excedencia dura menos de 15 min) | Claude redacta |
+| `armar_expediente(complaint_id)` | complaint | Serie de dB ±30 min de la hora reportada, faena activa, aviso enviado y su fecha, alertas y medidas | Código |
+| `proponer_respuesta_vecino(complaint_id, texto)` | complaint | Guarda la respuesta como propuesta | Claude redacta |
+| `proponer_reclasificacion(activity_id, nivel, motivo)` | weekly_lookahead | Sugiere cambiar el nivel de ruido de una faena dudosa; el jefe confirma | Claude propone |
+| `tendencias_ruido()` | trend_review | Por hora y día: minutos sobre el límite y Leq; patrones (misma hora con ≥ 15 min sobre el límite en ≥ 2 días, horas contiguas juntas) y faena en curso con holgura, ruta crítica y capataz (`trends.ts`) | Código |
+| `registrar_insight(titulo, hallazgo, recomendacion)` | trend_review | Publica el hallazgo en la tarjeta Insights del Resumen (interno) | Claude redacta |
+| `notificar_vecinos(proposal_id, mensaje)` | decision | Envía el aviso o la respuesta aprobada | Bloqueado sin aprobación |
+| `notificar_municipio(proposal_id, mensaje)` | decision | Envía al municipio lo aprobado | Bloqueado sin aprobación |
 
-Liberar la restricción, registrar el cumplimiento y actualizar el puntaje no son herramientas del agente: los hace `POST /api/arrivals` en código (B8), sin LLM.
+Cada trigger solo ve sus herramientas. Además, `notificar_vecinos` y `notificar_municipio` fallan en código si la propuesta no está `approved`, y leen destinatario y datos de la propuesta aprobada, no del modelo.
 
 ## Reglas de autonomía
-- Puede: seguir, calcular, alertar, redactar y enviar el correo de aprobación al jefe de obra.
-- **No puede** sin propuesta aprobada: cambiar ventanas, avisar al proveedor o al capataz, reasignar cuadrillas. Se valida en código (las herramientas de aviso fallan si la propuesta no está `approved`), no solo en el prompt.
-- Una propuesta pendiente por OC a la vez (no saturar el correo).
+- **Puede solo**: clasificar faenas, medir, detectar excedencias, avisar al capataz, escalar al jefe de obra, redactar avisos, respuestas y expedientes.
+- **No puede sin aprobación del jefe de obra**: escribir a vecinos ni al municipio, ni cambiar la Gantt (la reprogramación de P1 también es una propuesta).
+- Una propuesta pendiente por faena o reclamo a la vez.
 - Todo queda en `events`.
 
-## Corrección y aprendizaje
-- Cada aprobación/rechazo queda registrado con comentario opcional.
-- Rechazo → sube `alert_margin_min` del proveedor (alerta menos sensible). TODO: regla exacta (p. ej. +5 min por rechazo, tope 30).
-- Llegadas atrasadas → bajan el puntaje del proveedor, visible en la próxima OC.
-
-## Caminos alternativos
-- Sin choque: solo actualiza el panel.
-- Rechazo: no se envía nada a terceros.
-- Proveedor sin API de flota: la ETA se alimenta con el aviso del chofer o del proveedor (P3).
+## Corrección
+- El jefe edita la tabla faena → nivel de ruido (`noise_profiles` y `activity_noise`, con origen regla/agente/manual).
+- Marca falsas alarmas y ajusta el umbral y el offset de calibración.
+- Cada aprobación, rechazo y edición queda en `events`.
 
 ## Las 5 preguntas del jurado
-1. **Dueño**: jefe de obra / oficina técnica (el bodeguero opera el portón).
-2. **Cuándo actúa**: con cada posición de la flota, antes de cada ventana y con cada llegada.
-3. **Hasta dónde llega solo**: sigue, calcula, alerta y redacta; nunca mueve ventanas ni avisa a terceros sin aprobación.
-4. **Cómo se corrige**: aprobaciones y rechazos registrados; los rechazos ajustan los márgenes por proveedor.
-5. **Qué necesita en una empresa real**: OC (iConstruye/ERP), programa o lookahead, API de flota GPS del proveedor (o enlace de seguimiento), portón conectado, correo corporativo y política de aprobaciones.
+1. **Dueño**: el jefe de obra, que aprueba todo lo que sale a terceros. El capataz recibe las alertas de su faena.
+2. **Cuándo actúa**: (a) lookahead semanal de faenas ruidosas, con avisos que cumplan los 10 días hábiles; (b) 07:30, plan del día por capataz; (c) en tiempo real, cuando el Leq supera el umbral o hay ruido fuera de horario; (d) cuando llega un reclamo.
+3. **Hasta dónde llega solo**: clasifica, mide, alerta al capataz y escala al jefe si el exceso dura más de 15 min; redacta avisos, respuestas y expedientes. Nada sale a vecinos ni al municipio, ni cambia la Gantt, sin aprobación.
+4. **Cómo se corrige**: el jefe edita la tabla faena → ruido, marca falsas alarmas y ajusta umbral y calibración; todo queda registrado.
+5. **Qué necesita en una empresa real**: la Gantt (Excel o MS Project), 1-3 sensores (o un celular), un sonómetro de referencia para calibrar, la lista de receptores (vecinos, colegio, junta de vecinos) y un correo corporativo.

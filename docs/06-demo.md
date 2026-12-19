@@ -1,51 +1,60 @@
 # Demo
 
-Propósito: guion de 3 min, roles, checklist y plan B. Todo corre en producción: https://obrapulse.mmoraga-m3.workers.dev
+Propósito: guion de ~3-4 min, roles, preparación, checklist y plan B. Corre en producción: https://root-ruido.mmoraga-m3.workers.dev. Flujo completo con diagramas en [10-flujo.md](10-flujo.md).
+
+## Fecha simulada: jueves 25-mar-2027
+Calculada desde la Gantt de la obra A con días hábiles y feriados (`data/demo_config.json`):
+- **En curso**: excavación y hormigonado de pilas de socalzado (18-mar → 6-may), capataz Luis Morales. Es la faena a la que se atribuye el ruido medido.
+- **Por empezar**: excavación masiva por etapas, parte el vie 9-abr. Diez días hábiles antes es el 25-mar, porque el vie 26-mar es Viernes Santo. **El aviso vence ese mismo día.**
+
+El día de la semana sale del reloj simulado (jueves) y la hora es la real. Entre 08:00 y 17:00 la obra está **en horario**: límite 60 dB(A). Fuera de ese rango, el límite es 55.
 
 ## Roles
-- **Presentador:** habla y maneja el panel en el proyector.
-- **Jefe de obra:** celular con la bandeja de prueba abierta (aprueba). Puede ser un jurado.
-- **Chofer:** celular con `/d/qr-oc1001-k7m2x9` abierto (muestra el QR).
-- **Bodeguero:** celular con el `GATE_TOKEN` ya guardado (escanea y confirma).
+- **Presentador**: habla y maneja el panel en el proyector (logueado como admin).
+- **Jefe de obra**: celular con la bandeja de prueba (`MAIL_TO_OVERRIDE`); aprueba desde el correo. Puede ser un jurado.
+- **Sensor**: el ESP32 con micrófono en el escenario, enviando a `/api/noise` cada 10 s.
+- **Vecino**: celular con su enlace `/vecino/<token>` abierto (se saca de `GET /api/admin/links`).
 
-## Tiempos de la flota simulada
-El replay corre a 30x: un minuto de obra son 2 s. Contados desde **Iniciar demo**:
+## Preparación (10 min antes)
+1. Entrar al panel con el usuario admin.
+2. **Acciones de demo → Reiniciar demo**: deja la obra en el 25-mar, con el aviso de la excavación en rojo ("HOY").
+3. **Bitácora y config → Modo demo (1 min)**: la alerta se abre al primer minuto sobre el límite, no a los 3. Para mostrar el escalamiento en vivo, bajar también "Minutos para escalar" a 2.
+4. Calibrar: comparar el panel con un sonómetro o app de referencia y ajustar "Calibración (dB)".
+5. Abrir en el celular del vecino su enlace y en el del jefe de obra la bandeja de prueba.
+6. Confirmar que el ESP32 aparece en "Ruido ahora" con hora actual (no "Sin datos").
 
-| Real | Obra | Qué pasa |
-|---|---|---|
-| 0:00 | 08:25 | Sale el camión del fierro (OC-1001) desde Colina por la Ruta 5 |
-| ~0:30 | 08:40 | Cae en un taco; la OC pasa a **En riesgo** |
-| ~0:30–1:15 | — | El agente revisa, propone y envía el correo (unos 30–45 s) |
-| ~2:25 | 09:37 | El camión entra a la geocerca de la obra (37 min tarde contra su ventana de 09:00) |
-
-## Guion (3 min)
+## Guion
 | Tiempo | Acción | Qué ve el jurado |
 |---|---|---|
-| 0:00–0:30 | Problema: "La OC ya es digital, pero el despacho muere en WhatsApp: el 84% de los mandantes ha tenido problemas por no saber dónde venía su pedido (Gemines/CChC 2026). El atraso se descubre con la grúa y la cuadrilla esperando." Pulsar **Iniciar demo** | Panel: agenda de grúa y portón, 4 restricciones abiertas, puntualidad de proveedores |
-| 0:30–1:00 | "La posición viene de la API de flota del proveedor; acá, una flota simulada sobre calles reales." El camión cae en el taco | Mapa con el camión; la OC-1001 se pone roja en la agenda; la línea punteada de la ETA pasa las 09:47 y choca con la siguiente ventana de grúa |
-| 1:00–1:30 | "Los números los calcula el código; Claude decide y redacta." Abrir la bitácora | El agente llama a sus herramientas; aparece la propuesta en ámbar: mover la descarga a 12:00 y pasar a Enfierradores A al prearmado de fierro del piso 9 |
-| 1:30–2:00 | "Nada sale sin el jefe de obra." El jefe de obra abre el correo y pulsa **Aprobar** | La propuesta pasa a Aprobada; la ventana se mueve a 12:00 en la agenda |
-| 2:00–2:30 | "Recién ahora avisa: al proveedor la nueva ventana y al capataz el cambio de tarea." | Bitácora con los dos avisos (mostrar los correos en el celular si hay tiempo) |
-| 2:30–3:00 | El chofer muestra su QR; el bodeguero lo escanea y pulsa **Confirmar llegada** | La OC-1001 queda **Liberada**; la puntualidad de Aceros del Sur baja (60% → 55%) |
+| 0:00–0:30 | "Esta es la Gantt real de la obra tipo de la CChC, en Ñuñoa. El 70% de las denuncias contra obras ante la SMA son por ruido." | Resumen: tarjetas, faena ruidosa de hoy y la tabla de avisos con la excavación en rojo |
+| 0:30–1:15 | "La excavación masiva parte en 10 días hábiles; hoy vence el aviso." **Acciones de demo → Revisión semanal.** El jefe de obra abre el correo y aprueba | En ~30 s llega el correo con el aviso redactado; al aprobar, la bitácora muestra el envío a 3 receptores y al municipio, y el aviso pasa a "Enviado" |
+| 1:15–2:15 | Hacemos ruido junto al sensor | El medidor se pone rojo y cruza la línea del límite; se abre la alerta con "pilas de socalzado, Luis Morales" y le llega el correo con una medida concreta |
+| 2:15–3:15 | El vecino toca "Reportar ruido" con un comentario | El agente arma el expediente (dB, faena, aviso previo a tiempo, medidas) y propone la respuesta; el jefe la aprueba y el vecino la ve en su página |
+| 3:15–3:45 | "Y aprende de los días anteriores." **Acciones de demo → Analizar tendencias** | Tarjeta Insights arriba del Resumen: "3 días seguidos 8–10 h sobre el límite en pilas", con la recomendación (ruta crítica sin holgura → mover lo más ruidoso a después de las 10) y el aviso a Luis |
+| 3:45–4:00 | Cierre | "No agregamos procesos: usan su Gantt y un sensor; el agente hace la pega que hoy nadie hace hasta que llega el fiscalizador." Siguiente paso: informe mensual (roadmap, no construido) |
 
-Cierre: "Hoy el atraso se descubre con la cuadrilla esperando; con ObraPulse se resuelve antes de que llegue el camión."
+La historia de los 3 días anteriores (08:30–10:00 sobre el límite) es sintética: la siembra el reinicio en los 3 días reales previos y el agente los lee como lun 22 a mié 24-mar.
 
-Si el jurado pregunta por el rechazo: "Si el jefe de obra rechaza, no se avisa a nadie y el agente sube 5 min el margen de alerta de ese proveedor: aprende de cada corrección."
+Tiempos medidos en la prueba en producción (19-dic): el agente responde en 20-60 s por evento.
 
-## Checklist (antes de subir)
-- [ ] **Reiniciar** en el panel (deja la agenda limpia; no pulsar Iniciar hasta el guion)
-- [ ] Ensayo completo cronometrado en producción
-- [ ] Panel abierto en el proyector, zoom para que se lea desde atrás
-- [ ] Celular del jefe de obra con la bandeja de prueba abierta y sonido apagado
-- [ ] Celular del chofer con `/d/qr-oc1001-k7m2x9` abierto y brillo al máximo
-- [ ] Celular del bodeguero con el `GATE_TOKEN` guardado en el mismo navegador que abre la cámara
-- [ ] Internet en el proyector (los mapas se cargan de OpenStreetMap) y hotspot de respaldo
-- [ ] Video de respaldo descargado localmente
+## Checklist
+- [ ] Reiniciar demo: reloj en jue 25-mar y aviso de la excavación "HOY"
+- [ ] Modo demo activo (alerta en 1 min; escalamiento en 2 si se va a mostrar)
+- [ ] ESP32 encendido, con red y enviando (hora actual en "Ruido ahora")
+- [ ] Sensor calibrado contra una referencia en la sala
+- [ ] Celular del jefe de obra con la bandeja de prueba
+- [ ] Celular del vecino con su enlace abierto
+- [ ] Ensayo cronometrado y video de respaldo
+- [ ] Después de la demo: **Restaurar tiempos** (3 min y 15 min)
 
 ## Plan B
-- **No llega el correo:** el operador abre el enlace de aprobación desde `GET /api/admin/proposals` (con `ADMIN_TOKEN`) en el notebook o el celular.
-- **El agente tarda o falla:** seguir hablando con la agenda en rojo; si en 90 s no hay propuesta, revisar la bitácora y, si dice error, pasar al video.
-- **El celular no lee el QR:** escribir `…/arrive/qr-oc1001-k7m2x9` en el navegador del bodeguero.
-- **Sin internet en la sala:** hotspot del celular; si tampoco, video.
-- **Falla todo:** video de la demo.
-- **Repetir:** **Reiniciar** y **Iniciar demo** dejan todo como al principio.
+- **El ESP32 no envía** (sin red o sin batería): serie sintética desde el notebook con el mismo contrato. Con `NOISE_TOKEN` en la variable de entorno:
+  ```bash
+  for i in $(seq 1 12); do curl -s -X POST -H "Authorization: Bearer $NOISE_TOKEN" -H 'content-type: application/json' \
+    -d '{"sensor_id":"cierro-norte","leq_10s":72}' https://root-ruido.mmoraga-m3.workers.dev/api/noise; sleep 10; done
+  ```
+- **No llega el correo**: **Acciones de demo → Abrir aprobación pendiente** abre el enlace de aprobación en el notebook.
+- **El agente tarda o falla**: la alerta y el expediente igual aparecen en el panel (son código); seguir con el guion y mostrar el texto en la bitácora o en el video.
+- **Sin internet en la sala** (el piso -1 no tiene señal LTE): hotspot del celular; si no, video.
+
+La medición es **indicativa y preventiva**, no oficial: decirlo si preguntan por la norma (la fiscalización es de la SMA/ETFA bajo DS 38).

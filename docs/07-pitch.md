@@ -3,26 +3,26 @@
 Propósito: estructura del pitch y respuestas preparadas.
 
 ## Estructura
-1. Problema y cifras (Gemines/CChC 2026: 79% plazos, 5% trazabilidad, 84% problemas por no saber dónde venía el pedido, 15% de la jornada).
-2. Solución en una frase: "La OC ya es digital, pero el despacho muere en WhatsApp. ObraPulse avisa antes y propone qué hacer."
-3. Demo en vivo.
-4. Cómo funciona (arquitectura en una lámina).
-5. Decisiones técnicas y por qué.
-6. Qué necesita para un piloto real (Glasstech, enero).
-TODO: tiempos por sección según formato del evento.
+1. **Problema en una frase**: "Hoy la obra se entera del problema de ruido cuando llega el fiscalizador."
+2. **Tres cifras con su fuente** ([fuentes.md](fuentes.md)):
+   - 70% de las denuncias ante la SMA vinculadas a la construcción son por ruido (superintendenta SMA, El Mercurio, feb-2025).
+   - 1.381 denuncias de ruido en el 1T-2026, +24%; Ñuñoa es la 5ª comuna (SMA, abr-2026).
+   - Multa de 150 UTA a una constructora por ruido, confirmada por la Corte Suprema (sep-2026).
+3. **Solución en una frase**: "Con nuestro agente, el vecino ya fue avisado, el capataz corrigió en el minuto y la defensa está lista."
+4. Demo en vivo ([06-demo.md](06-demo.md)).
+5. Cómo funciona: Gantt → faenas ruidosas → avisos / sensor → alerta al capataz / reclamo → expediente. El jefe de obra aprueba todo lo externo.
+6. Decisiones técnicas ([decisiones.md](decisiones.md)).
+7. Qué necesita un piloto.
 
 ## Respuestas a las 5 preguntas
-1. **Dueño**: jefe de obra / oficina técnica.
-2. **Cuándo actúa**: con cada posición GPS, antes de cada ventana y con cada llegada.
-3. **Hasta dónde llega solo**: sigue, calcula, alerta y redacta; no mueve ventanas ni avisa a terceros sin aprobación.
-4. **Cómo se corrige**: aprobaciones y rechazos registrados; los rechazos ajustan los márgenes por proveedor.
-5. **Qué necesita en empresa real**: OC (iConstruye/ERP), programa o lookahead, GPS de flota o enlace de seguimiento, correo corporativo, política de aprobaciones.
+Ver [03-agente.md](03-agente.md#las-5-preguntas-del-jurado).
 
 ## Preguntas difíciles esperadas
-- **¿Quién le pone el GPS al camión del proveedor?** Nadie: no instalamos nada en el camión. El despacho lo hace el proveedor o su transportista; muchos ya tienen GPS de flota y nos conectamos a su API. En la demo simulamos esa flota con una ruta sintética ajustada a calles reales (Colina → Las Condes), que entra por la misma API que usaría una flota real. Si no hay, se usa el aviso del chofer o del proveedor. Le conviene: el estudio le recomienda dar aviso de despacho y hora estimada.
-- **¿Y el hardware / IoT?** El dato que importa en obra es la hora real de llegada, y para eso basta el celular del bodeguero: escanea el QR del chofer. No hay nada que instalar ni tarjetas que repartir. Si la obra quiere un portón conectado, tenemos uno (LILYGO 4G + lector RFID) que usa la misma entrada; es opcional. La posición del camión viene de la API de flota del proveedor, no de hardware nuestro.
-- **¿Por qué QR y no RFID?** Cualquier bodeguero tiene celular; el RFID exige repartir y recuperar tarjetas por camión. Solo un celular con el token de la obra puede confirmar: el chofer no puede marcar "llegué" desde la ruta.
-- **¿Cuánto ahorra?** En el escenario de la demo, la losa del piso 8 tiene 6 HH en riesgo (cuadrilla de 8 esperando ~47 min) en un solo despacho; con el plan, esa cuadrilla avanza en el prearmado. La cifra por obra tipo la validamos con el mentor (ver `00-resumen.md`).
-- **¿Esto no es iConstruye?** iConstruye digitaliza la OC y la recepción; el despacho en tránsito y su cruce con ventanas, grúa y cuadrillas no lo cubre.
-- **¿Por qué un agente y no un if/else?** El atraso dispara un problema combinado (ventana, grúa, partida crítica, cuadrilla disponible); el agente arma un plan, redacta los mensajes a cada parte y aprende de las correcciones. Los números los calcula el código.
-- **¿Y la ley?** La Res. Ex. SII N° 144 obliga desde mayo de 2027 a incluir chofer, transportista y patente en la guía: el dato del transporte ya viene estandarizado.
+- **¿Su medición vale ante la SMA?** No, y no lo pretende. La medición legal la hace la SMA o una ETFA con instrumental certificado bajo el DS 38. Nuestro sensor es **indicativo y preventivo**: calibrado contra un sonómetro de referencia, sirve para que la obra corrija antes de que llegue la denuncia y para dejar registro de lo que hizo. El valor está en el cruce con la Gantt y en la gestión de vecinos.
+- **¿Por qué no comprar un sonómetro IoT?** SmartFox, Ecometric, eRuido y Sensorbee miden dB, pero no saben qué faena está generando el ruido, quién es el capataz ni a qué vecino había que avisar. Si la obra ya tiene uno, nos conectamos a su medición con el mismo contrato que nuestro sensor.
+- **¿Y el hardware?** El sensor base es un celular con una página web: nada que instalar. Si la obra quiere un sensor fijo, un ESP32 con 4G y micrófono I2S manda lo mismo (P1). No grabamos audio: solo niveles.
+- **¿Qué pasa si el agente se equivoca de faena?** Avisa al capataz equivocado, que es un aviso interno. Lo que sale a vecinos y municipio siempre pasa por el jefe de obra. La clasificación se corrige en una tabla.
+- **¿Por qué un agente y no reglas?** La medición y las fechas son reglas (código). Lo que no es regla es redactar un aviso entendible para vecinos, una respuesta a un reclamo o un expediente coherente con la evidencia. Eso hace Claude, y siempre con aprobación.
+- **¿Y la norma nueva?** El DS 14/2024 se publicó el 27-feb-2026 y reemplazará al DS 38. Umbrales y horarios son configuración, no código.
+
+No decir: que grabamos una ruta real con la LILYGO (no ocurrió), ni que la medición es legal o certificada.

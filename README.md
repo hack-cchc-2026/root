@@ -1,47 +1,40 @@
-# ObraPulse — equipo Root
+# Agente de ruido y vecinos — equipo Root
 
 Repositorio del equipo **Root** en el Hack 2026 CChC (18 al 20 de diciembre de 2026). **Track:** Agentes para la obra.
 
-Agente que trata cada material crítico de la semana como una **restricción** del programa (Last Planner). Sigue el camión del proveedor por GPS, calcula la hora de llegada, detecta choques con la ventana, la grúa y la cuadrilla, y propone un plan: mover la descarga y reasignar a la cuadrilla que quedaría esperando. El jefe de obra aprueba desde el celular, y solo entonces el agente avisa al proveedor y al capataz. Al llegar, el bodeguero escanea el QR del chofer: la restricción se libera y se actualiza la puntualidad del proveedor.
+El agente lee la carta Gantt de la obra, marca las faenas ruidosas y:
+1. **Avisa a tiempo**: redacta el aviso a los vecinos antes de que venza el plazo de aviso (10 días hábiles, configurable).
+2. **Corrige en el minuto**: un sensor (un celular o un ESP32) mide el ruido. Si se pasa del umbral, el agente identifica la faena y el capataz, le manda una medida y, si sigue a los 15 min, escala al jefe de obra.
+3. **Arma la defensa**: cuando un vecino reclama, junta la medición, la faena, el aviso previo y las medidas tomadas, y propone la respuesta.
 
-**Demo en vivo:** https://obrapulse.mmoraga-m3.workers.dev
+Todo lo que sale a vecinos o al municipio lo aprueba el jefe de obra: el código lo bloquea aunque el modelo lo intente. El sensor es **indicativo y preventivo**, no es una medición legal.
 
-## Flujo
-1. OC y ventanas del día cargadas; cada material crítico es una restricción ligada a una partida.
-2. Posición del camión desde la API de flota del proveedor (en la demo, flota simulada sobre calles reales).
-3. ETA y choques calculados en código; si hay riesgo, el agente (Claude con herramientas) arma un plan.
-4. Correo al jefe de obra con Aprobar / Rechazar.
-5. Si aprueba: correo al proveedor (nueva ventana) y al capataz (cambio de tarea). Si rechaza: no se avisa a nadie y sube el margen de alerta de ese proveedor.
-6. Llegada: el chofer muestra el QR de su enlace, el bodeguero lo escanea y confirma. La restricción se libera.
-7. Puntualidad del proveedor, medida contra la ventana que comprometió.
-
-El agente **nunca** avisa a terceros ni cambia ventanas o cuadrillas sin aprobación: el código lo bloquea aunque el modelo lo intente. Detalle y estado en [docs/11-flujo-estado.md](docs/11-flujo-estado.md).
+**Demo:** https://root-ruido.mmoraga-m3.workers.dev
 
 ## Páginas
 | Ruta | Quién | Para qué |
 |---|---|---|
-| `/` | Oficina técnica (proyector) | Agenda de grúa y portón, mapa, camión, propuestas, restricciones, puntualidad, bitácora |
-| `/approve/<token>` | Jefe de obra (celular, desde el correo) | Aprobar o rechazar el plan |
-| `/d/<token>` | Chofer (enlace del proveedor) | Muestra el QR del despacho |
-| `/arrive/<token>` | Bodeguero (cámara del celular) | Confirmar la llegada; requiere `GATE_TOKEN` |
+| `/` | Oficina técnica (proyector) | Medidor en vivo, faena activa, avisos con plazo, alertas, reclamos, mapa, bitácora |
+| `/sensor/<id>` | Celular en el cierro | Mide con el micrófono y envía el Leq cada 10 s (pide `NOISE_TOKEN`) |
+| `/vecino/<token>` | Vecino, colegio, junta | Calendario de faenas ruidosas y botón "Reportar ruido" |
+| `/approve/<token>` | Jefe de obra (desde el correo) | Aprobar o rechazar avisos y respuestas |
 
 ## Estructura
 | Carpeta | Contenido |
 |---|---|
-| `api/` | Hono en Cloudflare Workers + D1: API, agente (Claude con tool use), correo (Gmail), cron |
+| `api/` | Hono en Cloudflare Workers + D1: API, agente (Claude con tool use), correo (Gmail) |
 | `web/` | SvelteKit estático (shadcn-svelte, Leaflet) servido por el mismo Worker |
-| `data/` | Seed sintético (obra, ventanas, OC, proveedores, cuadrillas) y ruta de demo |
-| `scripts/` | `snap_route.py`: ajusta la ruta de demo a calles reales sin cambiar sus tiempos |
-| `firmware/` | Portón RFID opcional: LILYGO T-SIM7670G-S3 + RC522 (la demo usa QR) |
+| `data/` | Gantt de la obra A importada (`gantt_a.json`), seed (`seed_ruido.sql`) y configuración de la demo |
+| `scripts/` | `import_gantt.py`: Carta Gantt (Excel del paquete CChC) → seed |
 | `docs/` | Documentación del proyecto |
 
 ## Cómo correrlo
 ```bash
-npm install                          # workspaces api/ y web/
+npm install                              # workspaces api/ y web/
 cp api/.dev.vars.example api/.dev.vars   # completar; nunca subirlo a git
 npm run db:migrate:local -w api
-npm run db:seed:local -w api
-npm run dev                          # API en :8787 y panel en Vite
+npm run dev                              # API en :8787 y panel en Vite
+curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" localhost:8787/api/reset   # carga la Gantt y clasifica
 ```
 Sin `ANTHROPIC_API_KEY` el agente no corre (queda `agent_skipped` en la bitácora). Sin credenciales de Gmail, los correos quedan como `mail_dry_run`. Con `MAIL_TO_OVERRIDE`, todos los correos van a una sola bandeja de prueba.
 
@@ -51,9 +44,13 @@ npx wrangler secret put NOMBRE        # desde api/, uno por cada variable de .de
 npm run db:migrate:remote -w api
 npm run deploy
 ```
-En el panel, **Reiniciar** recarga el seed y **Iniciar demo** arranca la flota simulada (30x). Los dos piden `ADMIN_TOKEN`.
+
+Para regenerar el seed desde el Excel (el paquete CChC va en `data/obra-tipo/`, ignorado por git):
+```bash
+uv run --with openpyxl python scripts/import_gantt.py
+```
 
 ## Documentación
-- [Resumen](docs/00-resumen.md) · [Cómo funciona](docs/01-arquitectura.md) · [Flujo y estado](docs/11-flujo-estado.md) · [Agente](docs/03-agente.md) · [API y esquema D1](docs/04-api.md)
-- [Datos sintéticos](docs/05-datos-sinteticos.md) · [Demo](docs/06-demo.md) · [Pitch](docs/07-pitch.md) · [Mentorías](docs/08-mentorias.md) · [Declaración](docs/09-declaracion.md)
-- [Hardware (portón RFID opcional)](docs/02-hardware.md) · [Decisiones](docs/decisiones.md) · [TODO](docs/TODO.md)
+- [Resumen](docs/00-resumen.md) · [Flujo completo](docs/10-flujo.md) · [Arquitectura](docs/01-arquitectura.md) · [Agente](docs/03-agente.md) · [API y esquema D1](docs/04-api.md)
+- [Datos](docs/05-datos-sinteticos.md) · [Demo](docs/06-demo.md) · [Pitch](docs/07-pitch.md) · [Mentorías](docs/08-mentorias.md) · [Declaración](docs/09-declaracion.md)
+- [Hardware (sensor ESP32, P1)](docs/02-hardware.md) · [Fuentes](docs/fuentes.md) · [Decisiones](docs/decisiones.md) · [TODO](docs/TODO.md)

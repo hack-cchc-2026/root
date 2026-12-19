@@ -3,30 +3,34 @@
 Propósito: explicar en una página qué problema resolvemos, cómo y para quién.
 
 ## Problema
-En obra nadie sabe dónde viene el material ni si va a llegar a tiempo. La orden de compra ya es digital, pero el despacho se sigue por correo y WhatsApp: cada pedido es un caso y no un dato, y el atraso se descubre cuando la cuadrilla y la grúa ya están esperando.
+El ruido es el conflicto número uno entre una obra y sus vecinos, y la obra se entera tarde: cuando llega el reclamo o el fiscalizador. Avisar antes ("mañana a las 12, 10 minutos de ruido") baja el conflicto, pero nadie lo hace de forma sistemática: la Gantt dice qué faena ruidosa viene, pero nadie la cruza con los vecinos ni con lo que se está midiendo.
 
-Respaldo (estudio Gemines/CChC 2026, 43 mandantes socias de la CChC, mayoría grandes constructoras de vivienda):
-- **79%** pone el cumplimiento de plazos entre sus dos principales problemas con proveedores (relevancia 4,9 de 5 al elegir proveedor).
-- **67%** tiene dificultades para coordinar despachos con el avance real de obra; **65%** para cumplir ventanas horarias.
-- Solo **5%** tiene trazabilidad del pedido en tiempo real; **84%** ha tenido problemas en obra por no saber dónde estaba su pedido.
-- Seguimiento por correo (93%) y WhatsApp (88%); solo 14% usa sistemas de seguimiento.
-- **15%** de la jornada semanal se va en problemas con proveedores (17,5% en las empresas con más obras).
-- 8–11% de las OC tiene problemas y en la mayoría eso detiene la obra.
-- Solo 28% tiene política formal para resolver problemas; el informe pide que lo aprendido vuelva a la evaluación del proveedor.
-- Recomendación del informe: "aviso de despacho, hora estimada de llegada y alerta temprana de atraso"; "avisar antes del atraso, no después".
+Cifras (detalle y links en [fuentes.md](fuentes.md)):
+- **70%** de las denuncias ante la SMA vinculadas a la construcción son por ruido (~1.500 de ~2.100; superintendenta Marie Claude Plumer, carta en El Mercurio, feb-2025).
+- **1.381** denuncias de ruido en el primer trimestre de 2026, **+24%** (SMA, abr-2026). Ñuñoa, donde está nuestra obra tipo, es la **5ª comuna** del ranking del trimestre (58 denuncias).
+- La Corte Suprema confirmó una multa de **150 UTA** a una constructora por ruido de obra (Constructora Paz, San Miguel, sentencia 11-sep-2026).
 
-Regulación que viene: la Res. Ex. SII N° 144 (23-10-2026) exige en la guía de despacho nombre y cédula del chofer, RUT del transportista y patente; rige desde el 1 de mayo de 2027. Se presenta como "ya viene por ley", no como vigente.
+Norma (configurable en la app, ver [fuentes.md](fuentes.md)):
+- Ñuñoa, Ordenanza N°45: obras de más de 4 semanas deben tener un Programa de Información a la Comunidad. Horario de faenas ruidosas L-V 08:00–17:00 y sábado 09:00–14:00 (art. 146). El plazo de aviso que usamos, **10 días hábiles antes** de la faena ruidosa, viene del handoff y **falta verificarlo** contra el PDF oficial.
+- DS 38/2011, Zona II: 60 dB(A) diurno (07–21 h) y 45 dB(A) nocturno. El DS 14/2024 (Diario Oficial 27-feb-2026) lo reemplaza cuando entre en vigencia.
 
 ## Solución
-ObraPulse trata cada material crítico de la semana como una restricción del programa (Last Planner). Sigue el camión con la API de flota GPS del proveedor, calcula la hora estimada de llegada, la cruza con la ventana, la grúa y la cuadrilla y, si hay riesgo, propone un plan (mover ventana, reasignar cuadrilla). El jefe de obra aprueba con un clic por correo y solo entonces se avisa al proveedor y al capataz. Al llegar, el bodeguero escanea el QR del chofer con su celular: se libera la restricción y se registra la puntualidad del proveedor contra la ventana que comprometió.
+Un agente que lee la carta Gantt de la obra, marca qué faenas son ruidosas y hace tres cosas:
+1. **Avisa a tiempo**: cada semana revisa las faenas ruidosas que vienen y redacta el aviso a los vecinos antes de que venza el plazo. El jefe de obra lo aprueba en el celular y recién ahí sale.
+2. **Corrige en el minuto**: un sensor (un celular o un ESP32 con micrófono) mide el ruido. Si se pasa del umbral, el agente identifica qué faena y qué capataz lo están generando, y le manda una medida concreta. Si el ruido sigue después de 15 min, escala al jefe de obra.
+3. **Arma la defensa**: cuando un vecino reclama, junta la medición de esa hora, la faena activa, el aviso que se envió y las medidas tomadas, y propone la respuesta. El jefe de obra la aprueba.
+
+Una frase: "Hoy la obra se entera del problema de ruido cuando llega el fiscalizador; con nuestro agente, el vecino ya fue avisado, el capataz corrigió en el minuto y la defensa está lista."
 
 ## Usuarios
-- **Jefe de obra / oficina técnica**: dueño; aprueba o rechaza los planes.
-- **Bodeguero**: confirma la llegada escaneando el QR que muestra el chofer.
-- **Capataz**: recibe el cambio de tarea aprobado.
-- **Proveedor**: recibe la nueva ventana; mejora su puntaje si cumple.
+- **Jefe de obra**: dueño; aprueba todo lo que sale a terceros (vecinos, municipio).
+- **Capataz**: recibe en su celular las alertas y medidas de su faena.
+- **Vecinos, colegio, junta de vecinos**: reciben los avisos y pueden reportar ruido desde un enlace.
+- **Municipio**: destinatario del aviso o del informe, solo con aprobación.
 
-## Propuesta de valor
-Pasar de descubrir el atraso con la cuadrilla esperando a resolverlo antes de que llegue el camión.
+## Qué no es
+- No es una medición legal: la medición oficial la hace la SMA o una ETFA con instrumental certificado bajo el DS 38. Nuestro sensor es **indicativo y preventivo**, calibrado contra un sonómetro de referencia.
+- No compite con los sonómetros IoT (SmartFox, Ecometric, eRuido, Sensorbee): esos miden dB. Lo nuestro es cruzar la medición con la Gantt y gestionar a los vecinos.
 
-**HH protegidas (escenario de la demo, datos sintéticos):** el fierro llega 37 min tarde; con la descarga de 1 h, la losa del piso 8 parte ~47 min tarde y su cuadrilla de 8 personas queda esperando: **~6 HH en riesgo en un solo despacho**. El plan las protege reasignando a la cuadrilla al prearmado. Pendiente: validar con el mentor cuántos despachos críticos atrasados tiene una obra tipo por semana para extrapolar (no usar cifras sin respaldo).
+## Datos
+Obra A del paquete de documentación tipo de la CChC (ficticia): Edificio Mirador Los Aromos, Ñuñoa, 14 pisos + 2 subterráneos, 113 actividades. Personas, vecinos y correos inventados.

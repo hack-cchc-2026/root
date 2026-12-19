@@ -3,48 +3,48 @@
 Propósito: declarar trabajo previo, servicios externos y materiales, según las reglas del evento.
 
 ## Trabajo previo
-- Hardware comprado antes del evento, sin integrar. Durante el evento quedó como **opcional**: la demo confirma llegadas por QR.
-- Idea y stack definidos antes del evento (la idea cambió durante el evento; ver [decisiones.md](decisiones.md)).
-- **Todo el software se construye desde cero durante el evento.**
+- Hardware comprado antes del evento (LILYGO y lector RFID), sin integrar.
+- Stack definido antes del evento. La idea cambió durante el evento: despachos (ObraPulse), planner desde la Gantt y finalmente agente de ruido y vecinos (ver [decisiones.md](decisiones.md)).
+- **Todo el software se construye desde cero durante el evento**, incluido todo el código de la idea de ruido.
 
 ## Hardware
 | Componente | Uso |
 |---|---|
-| LILYGO T-SIM7670G-S3 (ESP32-S3 + 4G + GNSS) + 18650 + SIM con datos + antena GPS | Portón RFID opcional (`firmware/`); el GNSS se probó, pero no se pudo grabar la ruta afuera |
-| RC522 ×2 + 10 tarjetas Mifare S50 | Lector del portón opcional |
-| Celulares | Correo y aprobación del jefe de obra; QR del chofer; escaneo y confirmación del bodeguero |
+| LILYGO T-SIM7670G-S3 (ESP32-S3 + 4G + GNSS) + 18650 + SIM con datos + antena GPS | Sensor de ruido fijo (P1). Se usó en la idea anterior (despachos); ese firmware se eliminó |
+| Celulares | Sensor de ruido plan B (micrófono del celular vía navegador), aprobación del jefe de obra y página del vecino |
+| Micrófono I2S INMP441 (o MAX4466) | Sensor de ruido fijo con la LILYGO (P1). TODO: indicar si se compró durante la hackathon |
 
 ## APIs y servicios externos
 | Servicio | Uso |
 |---|---|
 | Anthropic Claude API | Agente con herramientas |
-| Gmail API (OAuth; respaldo SMTP) | Propuestas con Aprobar/Rechazar y avisos a proveedor y capataz |
+| Gmail API (OAuth; respaldo SMTP) | Propuestas con Aprobar/Rechazar; avisos al capataz, vecinos y municipio |
+| Web Audio API y getUserMedia (API del navegador, no servicio externo) | Medición de nivel sonoro en el celular (sensor plan B); no se graba audio |
 | Cloudflare Workers + D1 | App y base de datos |
-| Red móvil 4G (SIM Claro) | Conectividad del portón opcional en obra (env `gate-4g`) |
-| WiFi (hotspot de celular) | Conectividad del portón opcional en la sala: el piso -1 no tiene señal LTE |
-| API de flota GPS de proveedores | No se usa una real en el evento: se simula con replay de una ruta sintética sobre calles reales (diseño del adaptador en [04-api.md](04-api.md)) |
-| Mosaicos de OpenStreetMap (tile.openstreetmap.org) | Mapa de seguimiento del panel (U6), con atribución |
-| OSRM, servidor de demostración (router.project-osrm.org) | Solo al generar la ruta de demo (`scripts/snap_route.py`), con coordenadas ficticias; la app no lo llama |
+| Red móvil 4G (SIM Claro) | Conectividad del sensor fijo en obra (P1) |
+| WiFi (hotspot de celular) | Conectividad en la sala: el piso -1 no tiene señal LTE |
+| Mosaicos de OpenStreetMap (tile.openstreetmap.org) | Mapa del panel, con atribución |
+| OSRM, servidor de demostración (router.project-osrm.org) | Solo en la idea anterior (despachos), para generar una ruta ficticia; ya no está en el repo |
 
 ## Librerías open source
 | Librería | Uso |
 |---|---|
-| TinyGSM (fork de LILYGO, `lewisxhe/TinyGSM-fork`) | Módem SIM7670G, GNSS y TLS por 4G |
-| MFRC522 (Arduino) | Lector RFID |
+| TinyGSM (fork de LILYGO, `lewisxhe/TinyGSM-fork`) | Módem SIM7670G por 4G (firmware P1, por escribir) |
 | Hono | API en Cloudflare Workers |
 | @anthropic-ai/sdk | Cliente oficial de la API de Claude para el agente |
-| SvelteKit + adapter-static | Panel, aprobación y página del camionero |
+| SvelteKit + adapter-static | Panel, sensor del celular, página del vecino y aprobación |
 | shadcn-svelte, bits-ui, Tailwind CSS v4, tailwind-variants, tw-animate-css, Lucide (íconos), Barlow y Barlow Condensed (fuentes, SIL OFL, vía @fontsource) | Componentes y estilos del panel, páginas móviles y correos |
-| qrcode (npm) | Dibuja en el navegador el QR del despacho que el chofer muestra en el portón (U8) |
-| Leaflet | Mapa de seguimiento del camión en el panel (U6) |
+| Leaflet | Mapa de la obra, el sensor y los receptores en el panel |
 | Svelte, Vite, TypeScript, Wrangler | Herramientas de desarrollo y despliegue |
+| openpyxl (Python) | Importador de la Carta Gantt (`scripts/import_gantt.py`) |
 
 ## Agentes de IA para programar
 Claude Code (Anthropic). Completar si el equipo usó otros.
 
 ## Material de respaldo
-- Estudio Gemines/CChC 2026 sobre proveedores (informe y presentación).
-- Res. Ex. SII N° 144 (23-10-2026).
+- Paquete de documentación tipo de la CChC para la Hack 2026 (ficticio): Carta Gantt y presupuesto de la obra A, Edificio Mirador Los Aromos.
+- Fuentes de cifras y normas de ruido en [fuentes.md](fuentes.md).
+- De las ideas anteriores: estudio Gemines/CChC 2026 sobre proveedores y Res. Ex. SII N° 144.
 
 ## Datos
 Todas las personas, empresas, obras y proveedores son ficticios.
