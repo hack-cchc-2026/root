@@ -64,7 +64,8 @@ root/
 │       │   └── templates.ts         Correo de propuesta, aviso proveedor, aviso capataz
 │       └── vision/dte.ts            (P3) Lectura de guía con visión de Claude
 ├── web/                             SvelteKit con adapter-static (SPA, sin servidor propio)
-│   ├── svelte.config.js             adapter-static, fallback index.html
+│   ├── vite.config.ts               SvelteKit 3: adapter-static (fallback index.html) y proxy /api en el plugin
+│   ├── package.json                 "imports": { "#lib/*": "./src/lib/*" } (SvelteKit 3 usa #lib, no $lib; importar con extensión: #lib/api.ts)
 │   └── src/
 │       ├── lib/api.ts               Cliente tipado hc<AppType> (RPC de Hono)
 │       ├── lib/components/          TopBar, Timeline, AgentLog, Porton, Suppliers, Map
