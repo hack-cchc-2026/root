@@ -51,6 +51,6 @@ uv run --with openpyxl python scripts/import_gantt.py
 ```
 
 ## Documentación
-- [Resumen](docs/00-resumen.md) · [Arquitectura](docs/01-arquitectura.md) · [Agente](docs/03-agente.md) · [API y esquema D1](docs/04-api.md)
+- [Resumen](docs/00-resumen.md) · [Flujo completo](docs/10-flujo.md) · [Arquitectura](docs/01-arquitectura.md) · [Agente](docs/03-agente.md) · [API y esquema D1](docs/04-api.md)
 - [Datos](docs/05-datos-sinteticos.md) · [Demo](docs/06-demo.md) · [Pitch](docs/07-pitch.md) · [Mentorías](docs/08-mentorias.md) · [Declaración](docs/09-declaracion.md)
 - [Hardware (sensor ESP32, P1)](docs/02-hardware.md) · [Fuentes](docs/fuentes.md) · [Decisiones](docs/decisiones.md) · [TODO](docs/TODO.md)
