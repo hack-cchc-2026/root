@@ -7,3 +7,8 @@ web/build/
 web/.svelte-kit/
 api/worker-configuration.d.ts
 *.mp4
+vision-yolo/.venv/
+vision-yolo/__pycache__/
+vision-yolo/outputs/
+*.pt
+*.onnx

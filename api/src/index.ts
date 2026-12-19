@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
+import { listPlateCaptures, recordPlateCapture, type CameraSource } from './lib/gate-yolo.ts';
 import { ingestPosition, parsePosition } from './lib/positions.ts';
 import { decideProposal, getProposalByToken } from './lib/proposals.ts';
 import { ROUTES, resetDemo, startReplay, tickReplay } from './lib/replay.ts';
@@ -10,6 +11,7 @@ import {
   HYBRID_ROUTING_POLICY,
   analyzeDriverAudioHybrid,
   extractDte52Hybrid,
+  extractPlateHybrid,
 } from './agent/router.ts';
 
 export type Bindings = AgentEnv & {
@@ -30,6 +32,18 @@ const tokenAuth = (secret: 'POSITIONS_TOKEN' | 'ADMIN_TOKEN') =>
     if (!token) return c.json({ ok: false, error: `${secret} not configured` }, 503);
     return bearerAuth<{ Bindings: Bindings }>({ token })(c, next);
   });
+
+/** Gate camera accepts either POSITIONS_TOKEN (edge YOLO service) or ADMIN_TOKEN (UI browser capture). */
+const gateAuth = createMiddleware<{ Bindings: Bindings }>(async (c, next) => {
+  const allowed = [c.env.POSITIONS_TOKEN, c.env.ADMIN_TOKEN].filter((t): t is string => Boolean(t?.trim()));
+  if (allowed.length === 0) return c.json({ ok: false, error: 'POSITIONS_TOKEN or ADMIN_TOKEN not configured' }, 503);
+  const auth = c.req.header('authorization') ?? '';
+  const match = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!match || !allowed.includes(match)) {
+    return c.json({ ok: false, error: 'Unauthorized' }, 401);
+  }
+  await next();
+});
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -306,6 +320,81 @@ const routes = app
     } catch (error) {
       return c.json({ ok: false as const, error: error instanceof Error ? error.message : String(error) }, 502);
     }
+  })
+  .post('/api/gate/yolo', gateAuth, async (c) => {
+    const body = (await c.req.json().catch(() => null)) as {
+      site_id?: unknown;
+      plate?: unknown;
+      vehicle_class?: unknown;
+      confidence?: unknown;
+      bbox?: unknown;
+      camera_source?: unknown;
+      photo_data_url?: unknown;
+      annotated_photo_data_url?: unknown;
+      detected_at?: unknown;
+    } | null;
+
+    if (!body || typeof body.photo_data_url !== 'string' || !body.photo_data_url.startsWith('data:image/')) {
+      return c.json({ ok: false as const, error: 'photo_data_url (data:image/...) is required' }, 400);
+    }
+
+    const siteId = typeof body.site_id === 'string' && body.site_id.trim() ? body.site_id.trim() : 'site-1';
+    const rawSource = String(body.camera_source ?? 'notebook_webcam');
+    const cameraSource: CameraSource =
+      rawSource === 'mobile_camera' || rawSource === 'upload' || rawSource === 'sim'
+        ? rawSource
+        : 'notebook_webcam';
+
+    let plate = typeof body.plate === 'string' && body.plate.trim() ? body.plate.trim() : '';
+    let vehicleClass = typeof body.vehicle_class === 'string' && body.vehicle_class.trim() ? body.vehicle_class.trim() : 'plate_card';
+    let confidence = typeof body.confidence === 'number' && Number.isFinite(body.confidence) ? body.confidence : 0;
+    let ocrFallbackUsed = false;
+
+    // Fallback: if Python YOLO edge service was offline and no plate arrived, read it via Gemini Vision in Worker.
+    if (!plate) {
+      try {
+        const mimeMatch = body.photo_data_url.match(/^data:(image\/(?:jpeg|png|webp));base64,/);
+        const mimeType = (mimeMatch?.[1] ?? 'image/jpeg') as 'image/jpeg' | 'image/png' | 'image/webp';
+        const base64 = body.photo_data_url.replace(/^data:[^;]+;base64,/, '');
+        const ocr = await extractPlateHybrid(c.env, base64, mimeType);
+        plate = ocr.plate ?? 'DESCONOCIDA';
+        vehicleClass = ocr.vehicleClass || vehicleClass;
+        confidence = ocr.confidence;
+        ocrFallbackUsed = true;
+      } catch {
+        plate = 'DESCONOCIDA';
+        confidence = 0;
+      }
+    }
+
+    const saved = await recordPlateCapture(c.env.DB, {
+      site_id: siteId,
+      plate,
+      vehicle_class: vehicleClass,
+      confidence,
+      bbox: Array.isArray(body.bbox) ? body.bbox.map((v) => Number(v)) : null,
+      camera_source: cameraSource,
+      photo_data_url: body.photo_data_url,
+      annotated_photo_data_url:
+        typeof body.annotated_photo_data_url === 'string' ? body.annotated_photo_data_url : null,
+      detected_at: typeof body.detected_at === 'string' ? body.detected_at : undefined,
+    });
+
+    if (saved.matched) {
+      triggerAgentAsync(c, { trigger: 'arrival', truck_id: saved.matched.truck_id });
+    }
+
+    return c.json({
+      ok: true as const,
+      ...saved,
+      ocr_fallback_used: ocrFallbackUsed,
+      agent_triggered: Boolean(saved.matched),
+    });
+  })
+  .get('/api/gate/captures', async (c) => {
+    const limitParam = Number(c.req.query('limit') ?? '40');
+    const captures = await listPlateCaptures(c.env.DB, Number.isFinite(limitParam) ? limitParam : 40);
+    return c.json({ ok: true as const, captures });
   });
 
 export type AppType = typeof routes;

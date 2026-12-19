@@ -419,3 +419,61 @@ export async function analyzeDriverAudioHybrid(
     reason: parsed.reason ?? '',
   };
 }
+
+/**
+ * Fallback Chilean license plate OCR using Gemini Vision when the edge Python YOLO service
+ * is offline (supports notebook webcam frames and mobile camera snapshots directly via the Worker).
+ */
+export async function extractPlateHybrid(
+  env: HybridEnv,
+  imageBase64: string,
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp'
+): Promise<{
+  provider: 'gemini';
+  model: string;
+  plate: string | null;
+  vehicleClass: string;
+  confidence: number;
+}> {
+  if (!env.GEMINI_API_KEY?.trim()) {
+    throw new Error('GEMINI_API_KEY is required for fallback plate OCR');
+  }
+
+  const { model, response } = await generateGeminiContent(
+    { apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL },
+    {
+      systemInstruction: {
+        parts: [{ text: 'Eres un lector de patentes chilenas en porton de obra. Responde solo JSON valido.' }],
+      },
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: 'Identifica la patente chilena (formatos ABCD-12, ABCD12 o AB-1234) y el tipo de objeto visible (truck, car, bus, cell phone o plate_card). Devuelve JSON exacto: {"plate":"ABCD-12"|null,"vehicle_class":"string","confidence":0.0}',
+            },
+            { inlineData: { mimeType, data: imageBase64 } },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0,
+        maxOutputTokens: 256,
+        responseMimeType: 'application/json',
+      },
+    }
+  );
+
+  const parsed = JSON.parse(stripJsonFence(extractGeminiText(response))) as {
+    plate?: string | null;
+    vehicle_class?: string;
+    confidence?: number;
+  };
+  return {
+    provider: 'gemini',
+    model,
+    plate: typeof parsed.plate === 'string' && parsed.plate.trim() ? parsed.plate.trim() : null,
+    vehicleClass: parsed.vehicle_class ?? 'plate_card',
+    confidence: typeof parsed.confidence === 'number' ? Math.max(0, Math.min(1, parsed.confidence)) : 0.8,
+  };
+}

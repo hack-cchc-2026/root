@@ -7,6 +7,7 @@ import {
 } from './router.ts';
 import { executeD1Tool, TRIGGER_ALLOWED_TOOLS } from './tools.ts';
 import { decideProposal } from '../lib/proposals.ts';
+import { listPlateCaptures, normalizePlate, recordPlateCapture } from '../lib/gate-yolo.ts';
 import { generateSampleDte52Png, getSampleDte52Data } from '../lib/sample-dte.ts';
 
 type FakeState = {
@@ -16,6 +17,7 @@ type FakeState = {
   crews: Array<{ id: string; name: string; foreman: string; email: string }>;
   activities: Array<{ id: string; crew_id: string; name: string; start_at: number; hh_at_risk_per_hour: number }>;
   proposals: Array<{ id: number; order_id: string; kind: string; plan_json: string; subject: string; body: string; token: string; status: 'pending' | 'approved' | 'rejected'; created_at: number; decided_at: number | null; comment: string | null }>;
+  plate_captures: Array<{ id: string; site_id: string; order_id: string | null; plate: string; vehicle_class: string | null; confidence: number; bbox_json: string | null; camera_source: string; photo_data_url: string; annotated_photo_data_url: string | null; captured_at: string }>;
   events: Array<{ type: string; detail: string }>;
   nextProposalId: number;
 };
@@ -42,6 +44,7 @@ function createFakeState(): FakeState {
       { id: 'act-losa-8', crew_id: 'crew-a', name: 'Losa piso 8', start_at: base + 10 * 3600, hh_at_risk_per_hour: 8 },
     ],
     proposals: [],
+    plate_captures: [],
     events: [],
     nextProposalId: 1,
   };
@@ -54,7 +57,10 @@ function makeFakeD1(state: FakeState): D1Database {
     const s = sql.replace(/\s+/g, ' ').trim();
     const run = async () => {
       if (s.startsWith('INSERT INTO events')) {
-        state.events.push({ type: String(params[2] ?? params[1]), detail: String(params.at(-1)) });
+        const type = s.includes("'gate:yolo_detected'")
+          ? 'gate:yolo_detected'
+          : String(params[2] ?? params[1]);
+        state.events.push({ type, detail: String(params.at(-1)) });
         return { success: true, meta: { changes: 1, last_row_id: state.events.length } };
       }
       if (s.startsWith('INSERT INTO proposals')) {
@@ -102,6 +108,22 @@ function makeFakeD1(state: FakeState): D1Database {
         if (sup) sup.alert_margin_min = Math.min(30, sup.alert_margin_min + 5);
         return { success: true, meta: { changes: sup ? 1 : 0 } };
       }
+      if (s.startsWith('INSERT INTO plate_captures')) {
+        state.plate_captures.push({
+          id: String(params[0]),
+          site_id: String(params[1]),
+          order_id: (params[2] as string | null) ?? null,
+          plate: String(params[3]),
+          vehicle_class: (params[4] as string | null) ?? null,
+          confidence: Number(params[5]),
+          bbox_json: (params[6] as string | null) ?? null,
+          camera_source: String(params[7]),
+          photo_data_url: String(params[8]),
+          annotated_photo_data_url: (params[9] as string | null) ?? null,
+          captured_at: String(params[10]),
+        });
+        return { success: true, meta: { changes: 1, last_row_id: state.plate_captures.length } };
+      }
       return { success: true, meta: { changes: 0 } };
     };
 
@@ -148,10 +170,22 @@ function makeFakeD1(state: FakeState): D1Database {
         const o = state.orders.find((x) => x.id === params[0]);
         return o ? { supplier_id: o.supplier_id } : null;
       }
+      if (s.startsWith('SELECT id AS truck_id, order_id, vehicle_id, supplier_id FROM trucks WHERE id = ?')) {
+        if (params[0] === 'truck-1') {
+          return { truck_id: 'truck-1', order_id: 'OC-1001', vehicle_id: 'PROV-ACE-07', supplier_id: 'sup-ace' };
+        }
+        return null;
+      }
       return null;
     };
 
-    const all = async () => ({ results: [] });
+    const all = async () => {
+      if (s.includes('FROM plate_captures')) {
+        const ordered = [...state.plate_captures].sort((a, b) => b.captured_at.localeCompare(a.captured_at));
+        return { results: ordered.slice(0, Number(params[0] ?? 40)) };
+      }
+      return { results: [] };
+    };
     return { run, first, all, bind: (...next: unknown[]) => execStmt(sql, next) };
   };
 
@@ -329,4 +363,44 @@ test('sample DTE 52 pure-TS PNG generator produces valid PNG bytes and SII 144 s
     [137, 80, 78, 71, 13, 10, 26, 10],
     'must start with PNG signature'
   );
+});
+
+test('YOLO gate plate capture matches OC-1001, stores photograph in D1, and logs unscheduled visitors', async () => {
+  const state = createFakeState();
+  const db = makeFakeD1(state);
+
+  assert.equal(normalizePlate('kjtr48'), 'KJTR-48');
+
+  const matched = await recordPlateCapture(db, {
+    site_id: 'site-1',
+    plate: 'kjtr48',
+    vehicle_class: 'truck',
+    confidence: 0.94,
+    bbox: [10, 20, 300, 240],
+    camera_source: 'notebook_webcam',
+    photo_data_url: 'data:image/jpeg;base64,AAAA',
+    annotated_photo_data_url: 'data:image/jpeg;base64,BBBB',
+    detected_at: '2026-12-19T12:00:00.000Z',
+  });
+  assert.equal(matched.capture.plate, 'KJTR-48');
+  assert.equal(matched.capture.order_id, 'OC-1001');
+  assert.equal(matched.matched?.truck_id, 'truck-1');
+
+  const visitor = await recordPlateCapture(db, {
+    site_id: 'site-1',
+    plate: 'ZZXX-99',
+    vehicle_class: 'car',
+    confidence: 0.81,
+    camera_source: 'mobile_camera',
+    photo_data_url: 'data:image/jpeg;base64,CCCC',
+    detected_at: '2026-12-19T12:01:00.000Z',
+  });
+  assert.equal(visitor.capture.order_id, null);
+  assert.equal(visitor.label, 'Vehículo no programado / visita');
+
+  const list = await listPlateCaptures(db, 10);
+  assert.equal(list.length, 2);
+  assert.equal(list[0].plate, 'ZZXX-99');
+  assert.equal(list[1].plate, 'KJTR-48');
+  assert.equal(state.events.filter((e) => e.type === 'gate:yolo_detected').length, 2);
 });

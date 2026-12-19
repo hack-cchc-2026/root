@@ -78,5 +78,10 @@ export async function resetDemo(db: D1Database): Promise<number> {
     .map((s) => s.trim().replace(/;$/, ''))
     .filter(Boolean);
   await db.batch([...statements.map((s) => db.prepare(s)), db.prepare('DELETE FROM replay')]);
+  try {
+    await db.prepare('DELETE FROM plate_captures').run();
+  } catch {
+    // Ignore if 0003_plate_captures migration hasn't been applied in older environments.
+  }
   return statements.length;
 }

@@ -5,9 +5,10 @@
   import PortonView from '#lib/components/PortonView.svelte';
   import ProveedoresView from '#lib/components/ProveedoresView.svelte';
   import TopBar from '#lib/components/TopBar.svelte';
+  import YoloCameraView from '#lib/components/YoloCameraView.svelte';
   import type { DashboardData, RoutingStatus } from '#lib/types.ts';
 
-  type TabId = 'porton' | 'dte' | 'proveedores';
+  type TabId = 'porton' | 'dte' | 'proveedores' | 'camara';
 
   const TOKEN_KEY = 'obrapulse_admin_token';
 
@@ -256,6 +257,14 @@
         <span class="badge badge-rose">{alertSuppliersCount} alerta{alertSuppliersCount > 1 ? 's' : ''}</span>
       {/if}
     </button>
+
+    <button
+      type="button"
+      class="tab-btn {activeTab === 'camara' ? 'active' : ''}"
+      onclick={() => (activeTab = 'camara')}
+    >
+      Cámara Portón (YOLO)
+    </button>
   </nav>
 
   {#if loading && !dashboard}
@@ -279,6 +288,13 @@
       />
     {:else if activeTab === 'dte'}
       <DteView {dashboard} onToast={showToast} onRefresh={fetchDashboard} />
+    {:else if activeTab === 'camara'}
+      <YoloCameraView
+        {adminToken}
+        onToast={showToast}
+        onRequestToken={() => promptAdminToken(null)}
+        onRefresh={fetchDashboard}
+      />
     {:else}
       <ProveedoresView {dashboard} />
     {/if}
