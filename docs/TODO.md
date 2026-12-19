@@ -20,7 +20,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 **Siguiente en el camino crítico**
 1. U1 clientes Claude y Gmail en `api/` → ⛔ necesita secretos (API key de Anthropic, OAuth de Gmail).
 2. B5 + B7 agente (se dispara con `became_at_risk`) → U2–U4 aprobación y avisos → propuestas en el panel (U5).
-3. Sin secretos, en paralelo: B8 `POST /api/arrivals` (RFID libera la restricción; el panel pasa de "En portón" a "Llegó"), B7 con test, U2 con datos de prueba.
+3. Sin secretos, en paralelo: B7 con test, U2 con datos de prueba. (B8 listo en local: falta `GATE_TOKEN` en producción y cargar los UID reales en el seed.)
 
 **Necesita al equipo**
 - Secretos: Anthropic y Gmail (`wrangler secret put`); correos de prueba ficticios; nombres por rol; avisar a gabmarinh.
@@ -66,7 +66,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | B5 | ⬜ | P1 | `runAgent` con tool use (cliente de `feat/agente`) + prompt (rol, autonomía, formato) | Con el choque, crea una propuesta coherente |
 | B6 | ✅ | P1 | `/api/replay/start` + `/api/reset` | Demo repetible sin hardware — replay perezoso + reset con `ADMIN_TOKEN`, desplegado (migración 0002 remota) |
 | B7 | ⬜ | P1 | Bloqueo en código de avisos sin propuesta aprobada | Test: `notificar_proveedor` falla con propuesta `pending` |
-| B8 | ⬜ | P1 | `/api/arrivals`: llegada, liberar restricción, puntaje | Tarjeta → restricción `released` |
+| B8 | ✅ | P1 | `/api/arrivals`: llegada, liberar restricción, puntaje | Tarjeta → restricción `released` — `api/src/lib/arrivals.ts` + 3 tests; probado en local (37 min tarde, `late` +1, repetida no suma). Falta `wrangler secret put GATE_TOKEN` y deploy |
 | B9 | ⬜ | P2 | Rechazo ajusta `alert_margin_min` | Rechazo cambia el margen |
 | B10 | ⬜ | P2 | Cron antes de cada ventana | Camión sin posición genera alerta |
 | B11 | ⬜ | P3 | Adaptador de una API de flota real (cron cada 1 min) | Posición real entra por `ingestPosition` |
