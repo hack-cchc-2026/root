@@ -46,34 +46,39 @@ type TruckContext = {
   restriction_status: IngestResult['restriction'] | null;
 };
 
-/** Stores the position, recomputes the ETA (relative to the position's ts, so replay can run on a simulated clock) and updates the restriction. null = unknown vehicle. */
-export async function ingestPosition(db: D1Database, p: PositionInput): Promise<IngestResult | null> {
-  const ctx = await db
-    .prepare(
-      `SELECT t.id AS truck_id, t.order_id, s.alert_margin_min, w.start_at AS window_start,
-              si.lat, si.lon, si.geofence_m, r.id AS restriction_id, r.status AS restriction_status
-       FROM trucks t
-       JOIN orders o ON o.id = t.order_id
-       JOIN suppliers s ON s.id = t.supplier_id
-       JOIN windows w ON w.id = o.window_id
-       JOIN sites si ON si.id = w.site_id
-       LEFT JOIN restrictions r ON r.order_id = o.id
-       WHERE t.vehicle_id = ?`,
-    )
-    .bind(p.vehicle_id)
-    .first<TruckContext>();
+const CONTEXT_SQL = `SELECT t.id AS truck_id, t.order_id, s.alert_margin_min, w.start_at AS window_start,
+        si.lat, si.lon, si.geofence_m, r.id AS restriction_id, r.status AS restriction_status
+ FROM trucks t
+ JOIN orders o ON o.id = t.order_id
+ JOIN suppliers s ON s.id = t.supplier_id
+ JOIN windows w ON w.id = o.window_id
+ JOIN sites si ON si.id = w.site_id
+ LEFT JOIN restrictions r ON r.order_id = o.id
+ WHERE t.vehicle_id = ?`;
+
+/** One position from a source (fleet webhook, driver link). null = unknown vehicle. */
+export function ingestPosition(db: D1Database, p: PositionInput): Promise<IngestResult | null> {
+  return ingestPositions(db, p.vehicle_id, [p]);
+}
+
+/**
+ * Stores a batch of positions of one vehicle (sorted by ts), recomputes the ETA once with the last one
+ * (relative to its ts, so replay can run on a simulated clock) and updates the restriction.
+ * Two round trips to D1 whatever the batch size: remote D1 latency made per-point ingestion fall behind the replay.
+ * null = unknown vehicle or empty batch.
+ */
+export async function ingestPositions(db: D1Database, vehicle_id: string, points: PositionInput[]): Promise<IngestResult | null> {
+  const last = points.at(-1);
+  if (!last) return null;
+  const [ctxRes, recentRes] = await db.batch([
+    db.prepare(CONTEXT_SQL).bind(vehicle_id),
+    db.prepare('SELECT ts, lat, lon, speed_kmh FROM positions WHERE vehicle_id = ? ORDER BY ts DESC LIMIT 5').bind(vehicle_id),
+  ]);
+  const ctx = ctxRes.results[0] as TruckContext | undefined;
   if (!ctx) return null;
 
-  await db
-    .prepare('INSERT INTO positions (vehicle_id, ts, lat, lon, speed_kmh) VALUES (?, ?, ?, ?, ?)')
-    .bind(p.vehicle_id, p.ts, p.lat, p.lon, p.speed_kmh)
-    .run();
-
-  const { results: recent } = await db
-    .prepare('SELECT ts, lat, lon, speed_kmh FROM positions WHERE vehicle_id = ? ORDER BY ts DESC LIMIT 5')
-    .bind(p.vehicle_id)
-    .all<Position>();
-  const eta = estimateEta(recent.reverse(), ctx, p.ts)!; // never null: we just inserted one
+  const recent = [...(recentRes.results as Position[]).reverse(), ...points].slice(-5);
+  const eta = estimateEta(recent, ctx, last.ts)!; // never null: the batch is not empty
 
   const atRisk = !eta.arrived && isAtRisk(eta.eta_ts, ctx.window_start, ctx.alert_margin_min);
   const old = ctx.restriction_status ?? 'open';
@@ -90,13 +95,17 @@ export async function ingestPosition(db: D1Database, p: PositionInput): Promise<
     became_at_risk,
   };
 
-  const writes = [db.prepare('UPDATE trucks SET eta_ts = ? WHERE id = ?').bind(eta.eta_ts, ctx.truck_id)];
+  const insert = db.prepare('INSERT INTO positions (vehicle_id, ts, lat, lon, speed_kmh) VALUES (?, ?, ?, ?, ?)');
+  const writes = [
+    ...points.map((p) => insert.bind(vehicle_id, p.ts, p.lat, p.lon, p.speed_kmh)),
+    db.prepare('UPDATE trucks SET eta_ts = ? WHERE id = ?').bind(eta.eta_ts, ctx.truck_id),
+  ];
   if (restriction !== old && ctx.restriction_id != null) {
     writes.push(
-      db.prepare('UPDATE restrictions SET status = ?, updated_at = ? WHERE id = ?').bind(restriction, p.ts, ctx.restriction_id),
+      db.prepare('UPDATE restrictions SET status = ?, updated_at = ? WHERE id = ?').bind(restriction, last.ts, ctx.restriction_id),
       db
         .prepare("INSERT INTO events (ts, actor, type, detail_json) VALUES (?, 'system', 'restriction_status', ?)")
-        .bind(p.ts, JSON.stringify({ order_id: ctx.order_id, from: old, to: restriction, eta_ts: eta.eta_ts, delay_min: result.delay_min })),
+        .bind(last.ts, JSON.stringify({ order_id: ctx.order_id, from: old, to: restriction, eta_ts: eta.eta_ts, delay_min: result.delay_min })),
     );
   }
   await db.batch(writes);

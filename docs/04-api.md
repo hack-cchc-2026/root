@@ -57,10 +57,10 @@ Los enlaces **no deciden con un GET**: Gmail y los antivirus abren los enlaces s
 |---|---|---|
 | GET | `/api/dashboard` | Camiones + ETA, ventanas del día, restricciones, propuestas, puntajes |
 | POST | `/api/replay/start` | **ADMIN_TOKEN.** `{ "route": "late-rebar", "speed": 30 }` (speed 1–600, por defecto 30× ≈ 2,4 min reales). Borra las posiciones previas del camión y arranca en la hora local de la ruta (`start_local`) |
-| POST | `/api/replay/tick` | Sin token. Ingiere los puntos que ya tocan según el reloj y devuelve `{ active, sim_now, progress, total, done, ingested[] }`. El panel lo llama en cada polling; si nadie llama, el replay se pausa |
+| POST | `/api/replay/tick` | Sin token. Ingiere los puntos que ya tocan según el reloj y devuelve `{ active, sim_now, progress, total, done, ingested: n, result }` (`result` = estado tras el lote, igual que `/api/positions`). El panel lo llama en cada polling; si nadie llama, el replay se pausa |
 | POST | `/api/reset` | **ADMIN_TOKEN.** Vuelve al estado de `data/seed.sql` en una transacción y detiene el replay |
 
-Replay "perezoso": los Workers no mantienen un loop vivo minutos, así que no hay nada corriendo en segundo plano; cada tick avanza lo que corresponde. Un `UPDATE` con guarda evita que dos paneles ingieran los mismos puntos. Las posiciones del replay entran por `ingestPosition`, igual que una flota real.
+Replay "perezoso": los Workers no mantienen un loop vivo minutos, así que no hay nada corriendo en segundo plano; cada tick avanza lo que corresponde. Un `UPDATE` con guarda evita que dos paneles ingieran los mismos puntos. Cada tick ingiere su lote en dos viajes a D1 (`ingestPositions`): por punto, la latencia de la D1 remota hacía que el replay se atrasara y avanzara a saltos. Las posiciones del replay entran por `ingestPosition`, igual que una flota real.
 
 ---
 

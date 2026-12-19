@@ -4,7 +4,7 @@
 // loop alive for minutes, and this way a closed panel simply pauses the replay.
 import lateRebar from '../../../data/routes/late-rebar.json';
 import seed from '../../../data/seed.sql';
-import { ingestPosition, type IngestResult } from './positions.ts';
+import { ingestPositions, type IngestResult } from './positions.ts';
 import { dueUntil, hhmmToSeconds, localMidnight, type RoutePoint } from './clock.ts';
 
 type Route = { vehicle_id: string; start_local: string; points: RoutePoint[] };
@@ -35,7 +35,7 @@ type ReplayRow = { route: string; vehicle_id: string; started_at: number; sim_st
 
 export type TickResult =
   | { active: false }
-  | { active: true; sim_now: number; done: boolean; progress: number; total: number; ingested: IngestResult[] };
+  | { active: true; sim_now: number; done: boolean; progress: number; total: number; ingested: number; result: IngestResult | null };
 
 export async function tickReplay(db: D1Database, now: number): Promise<TickResult> {
   const row = await db.prepare('SELECT * FROM replay WHERE id = 1').first<ReplayRow>();
@@ -45,7 +45,8 @@ export async function tickReplay(db: D1Database, now: number): Promise<TickResul
   const elapsedSim = (now - row.started_at) * row.speed;
   const sim_now = row.sim_start + Math.min(elapsedSim, route.points.at(-1)!.t);
   const to = dueUntil(route.points, row.next_index, elapsedSim);
-  const ingested: IngestResult[] = [];
+  let ingested = 0;
+  let result: IngestResult | null = null;
 
   if (to > row.next_index) {
     // Claim the batch atomically so two pollers never ingest the same points.
@@ -54,14 +55,17 @@ export async function tickReplay(db: D1Database, now: number): Promise<TickResul
       .bind(to, row.next_index)
       .run();
     if (claim.meta.changes === 1) {
-      for (const p of route.points.slice(row.next_index, to)) {
-        const r = await ingestPosition(db, { vehicle_id: row.vehicle_id, ts: row.sim_start + p.t, lat: p.lat, lon: p.lon, speed_kmh: p.speed_kmh });
-        if (r) ingested.push(r);
-      }
+      const due = route.points.slice(row.next_index, to);
+      result = await ingestPositions(
+        db,
+        row.vehicle_id,
+        due.map((p) => ({ vehicle_id: row.vehicle_id, ts: row.sim_start + p.t, lat: p.lat, lon: p.lon, speed_kmh: p.speed_kmh })),
+      );
+      ingested = due.length;
     }
   }
   const progress = Math.max(to, row.next_index);
-  return { active: true, sim_now, done: progress >= route.points.length, progress, total: route.points.length, ingested };
+  return { active: true, sim_now, done: progress >= route.points.length, progress, total: route.points.length, ingested, result };
 }
 
 /** Back to the seed state: data/seed.sql in one transaction, plus no replay running. */

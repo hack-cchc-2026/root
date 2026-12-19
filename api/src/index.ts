@@ -53,7 +53,7 @@ const routes = app
   // No token: it only advances an already started replay according to the clock (the panel calls it while polling).
   .post('/api/replay/tick', async (c) => {
     const result = await tickReplay(c.env.DB, now());
-    // TODO(B5): trigger the agent for each ingested result with became_at_risk
+    // TODO(B5): if result.result?.became_at_risk → runAgent({ trigger: 'eta_changed', truck_id })
     return c.json({ ok: true as const, ...result });
   })
   .post('/api/reset', tokenAuth('ADMIN_TOKEN'), async (c) => {
