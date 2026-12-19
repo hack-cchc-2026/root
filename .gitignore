@@ -3,3 +3,6 @@ node_modules/
 .pio/
 .env
 .dev.vars
+web/build/
+web/.svelte-kit/
+api/worker-configuration.d.ts
