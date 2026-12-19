@@ -11,17 +11,17 @@ Roles: **HW** hardware/firmware · **BE** backend/agente · **UI** panel/correo 
 - **Sáb 08:00**: ruta real grabada afuera (HW).
 - **Sáb 12:00**: end-to-end con replay: posición → ETA → choque → propuesta → correo → aprobación → avisos → panel mínimo.
 - **Control de avance (sáb)**: mostrar el end-to-end.
-- **Sáb 20:00**: RFID en vivo y congelar alcance.
+- **Sáb 20:00**: portón conectado en vivo y congelar alcance.
 - **Dom 02:00**: congelar código; solo demo, video y ficha.
 - **Dom 09:00**: ficha cerrada.
 
 ## Plan por bloques hasta el sábado 12:00
 | Bloque | HW | BE | UI | PD |
 |---|---|---|---|---|
-| **Sáb 00:30–03:00** | F1 pinout, F2 GNSS por serial (en ventana o afuera) | B1 SvelteKit + D1 desplegado, B2 esquema, B3 `/api/positions` | U1 traer clientes de `feat/agente` a `backend/`, probar envío | D1 datos sintéticos + seed, D2 rutas sintéticas |
-| **Sáb 03:00–05:00** (dormir por turnos) | F3 POST por 4G | B4 ETA + `detectar_conflicto` + test | U2 página `/approve/:token` + POST | D3 guion de demo |
+| **Sáb 00:30–03:00** | F1 pinout + RC522 leyendo UID, F2 GNSS por serial | B1 SvelteKit + D1 desplegado, B2 esquema, B3 `/api/positions` | U1 traer clientes de `feat/agente` a `backend/`, probar envío | D1 datos sintéticos + seed, D2 rutas sintéticas |
+| **Sáb 03:00–05:00** (dormir por turnos) | F3 `POST /api/arrivals` por 4G | B4 ETA + `detectar_conflicto` + test | U2 página `/approve/:token` + POST | D3 guion de demo |
 | **Sáb 07:00–09:00** | F4 grabar ruta real afuera → `data/routes/real.json` | B5 `runAgent` con herramientas y prompt | U3 correo de propuesta con enlace | D4 ruta `late-rebar` desde la real |
-| **Sáb 09:00–11:00** | F5 RC522 leyendo UID | B6 replay `/api/replay/start` + disparador `eta_changed` | U4 avisos proveedor/capataz tras aprobar, U5 panel mínimo | D5 preguntas al mentor |
+| **Sáb 09:00–11:00** | F5 portón completo (LED/buzzer, cola sin señal) | B6 replay `/api/replay/start` + disparador `eta_changed` | U4 avisos proveedor/capataz tras aprobar, U5 panel mínimo | D5 preguntas al mentor |
 | **Sáb 11:00–12:00** | Apoyo integración | **Integración end-to-end** | **Integración end-to-end** | Ensayo del guion |
 
 ---
@@ -29,28 +29,28 @@ Roles: **HW** hardware/firmware · **BE** backend/agente · **UI** panel/correo 
 ## Hardware / firmware (HW)
 | # | P | Tarea | Hecho cuando |
 |---|---|---|---|
-| F1 | P1 | Confirmar board/PSRAM en `platformio.ini`, quitar HX711, agregar TinyGSM; pinout libre para RC522 | Compila un ejemplo de LILYGO; tabla en `02-hardware.md` |
+| F1 | P1 | Confirmar board/PSRAM en `platformio.ini`, quitar HX711, agregar TinyGSM; pinout libre para RC522; leer UID | Compila un ejemplo de LILYGO; UID por serial; tabla en `02-hardware.md` |
 | F2 | P1 | Leer GNSS por serial | Lat/lon válidos con cielo abierto |
-| F3 | P1 | `POST /api/positions` por 4G con `DEVICE_TOKEN` | `200` del backend desplegado |
-| F4 | P1 | Grabar ruta real (punto cercano → obra) | `data/routes/real.json` con ≥ 50 puntos |
-| F5 | P2 | RC522 en portón + `POST /api/arrivals` | Pasar tarjeta libera la restricción en el panel |
-| F6 | P2 | Cola de posiciones sin señal | Corte de 1 min sin perder puntos |
-| F7 | P2 | Maqueta: camión de juguete con la LILYGO, portón rotulado | Lista para demo |
+| F3 | P1 | Portón: `POST /api/arrivals` por 4G con `GATE_TOKEN` | Pasar la tarjeta da `200` del backend desplegado |
+| F4 | P1 | Grabar ruta real afuera (punto cercano → obra) | `data/routes/real.json` con ≥ 50 puntos |
+| F5 | P2 | Feedback LED/buzzer + cola de llegadas sin señal | Corte de 1 min sin perder la llegada |
+| F6 | P2 | Maqueta: portón rotulado con el lector, camión de juguete con su tarjeta | Lista para demo |
 
 ## Backend / agente (BE)
 | # | P | Tarea | Hecho cuando |
 |---|---|---|---|
 | B1 | P1 | SvelteKit + adapter-cloudflare + D1 desplegado | URL pública responde |
 | B2 | P1 | Migración con el esquema de `04-api.md` | Tablas en D1 remoto |
-| B3 | P1 | `POST /api/positions` (guarda y recalcula ETA) | `curl` actualiza `trucks.eta_ts` |
+| B3 | P1 | `ingestPosition` + `POST /api/positions` (entrada única para flota, replay y chofer) | `curl` actualiza `trucks.eta_ts` |
 | B4 | P1 | `calcular_eta`, `detectar_conflicto`, `buscar_ventana_libre` + test | Ruta `late-rebar` da ~40 min de atraso y choque con la grúa |
 | B5 | P1 | `runAgent` con tool use (cliente de `feat/agente`) + prompt (rol, autonomía, formato) | Con el choque, crea una propuesta coherente |
 | B6 | P1 | `/api/replay/start` + `/api/reset` | Demo repetible sin hardware |
 | B7 | P1 | Bloqueo en código de avisos sin propuesta aprobada | Test: `notificar_proveedor` falla con propuesta `pending` |
-| B8 | P2 | `/api/arrivals`: llegada, liberar restricción, puntaje | Tarjeta → restricción `released` |
+| B8 | P1 | `/api/arrivals`: llegada, liberar restricción, puntaje | Tarjeta → restricción `released` |
 | B9 | P2 | Rechazo ajusta `alert_margin_min` | Rechazo cambia el margen |
 | B10 | P2 | Cron antes de cada ventana | Camión sin posición genera alerta |
-| B11 | P3 | ETA desde aviso del chofer por correo | Correo con hora actualiza la ETA |
+| B11 | P3 | Adaptador de una API de flota real (cron cada 1 min) | Posición real entra por `ingestPosition` |
+| B12 | P3 | Enlace del chofer `/track/:token` o aviso por correo | Posición/hora del chofer actualiza la ETA |
 
 ## Panel / correo (UI)
 | # | P | Tarea | Hecho cuando |

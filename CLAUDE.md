@@ -20,14 +20,16 @@ Respaldo (estudio Gemines/CChC 2026, 43 mandantes): 79% pone los plazos entre su
 - Testigo (hormigón): descartada; detección no validada, defecto poco frecuente, ya hay soluciones en Chile.
 - **Sin HX711 ni pesaje.** Ignorar cualquier handoff o rama de Testigo/StockSense.
 
+## Posición del camión
+El camión es del proveedor: **no instalamos nada en él**. La posición viene de la **API de flota GPS del proveedor** (adaptador por plataforma, consulta cada 1 min o webhook). Respaldo: enlace de seguimiento para el chofer o aviso manual. En la demo, "flota simulada" = replay de una ruta real grabada con nuestra LILYGO.
+
 ## Hardware (disponible)
-- LILYGO T-SIM7670G-S3 (ESP32-S3 + 4G + GNSS) + 18650 + SIM con datos + antena GPS → "camión del proveedor".
-- RC522 ×2 + 10 tarjetas Mifare S50 → portón de obra (una tarjeta por camión).
-- Celular para mostrar el correo de aprobación. Power bank, cables USB, camión de juguete.
-- Riesgo: el GPS no funciona en el piso -1 → grabar ruta real afuera el sábado temprano y usar **replay**.
+- **Portón conectado**: LILYGO T-SIM7670G-S3 (ESP32-S3 + 4G) + RC522 + tarjetas Mifare S50 (una por camión) → registra la hora real de llegada por 4G.
+- GNSS de la LILYGO: solo para grabar la ruta real de la demo (sáb temprano, afuera: no hay señal en el piso -1).
+- RC522 de repuesto, 18650, SIM con datos, antena GPS, celular para el correo, power bank, camión de juguete.
 
 ## Stack
-- Firmware: PlatformIO, TinyGSM (módem + GNSS) y MFRC522 → `firmware/`. Confirmar pines libres en el pinout oficial antes de cablear.
+- Firmware del portón: PlatformIO, TinyGSM (módem 4G; GNSS para grabar la ruta) y MFRC522 → `firmware/`. Confirmar pines libres en el pinout oficial antes de cablear.
 - App: SvelteKit (TypeScript) en Cloudflare Workers + D1, sin Hono → `backend/` (API, panel, página de aprobación). Contratos en `docs/04-api.md`.
 - Agente: API de Claude con tool use, dentro de la app. Clientes Claude y Gmail ya hechos en rama `feat/agente` (`agent/claude.ts`, `agent/gmail.ts`): reutilizar.
 - Correo: Gmail API (OAuth) con enlaces Aprobar/Rechazar; respaldo SMTP con contraseña de aplicación.
@@ -35,7 +37,7 @@ Respaldo (estudio Gemines/CChC 2026, 43 mandantes): 79% pone los plazos entre su
 
 ## Flujo (7 pasos)
 1. OC y ventanas del día cargadas; cada material crítico = restricción ligada a una partida.
-2. Camión en ruta: la LILYGO envía GPS por 4G (demo: replay de ruta grabada).
+2. Camión en ruta: posición desde la API de flota del proveedor (demo: flota simulada con replay).
 3. El agente calcula ETA y detecta choque con ventana, grúa o partida.
 4. Propone un plan y lo envía por correo con Aprobar/Rechazar.
 5. Si el jefe de obra aprueba: aviso al proveedor (nueva ventana) y al capataz (cambio de tarea).
@@ -48,10 +50,10 @@ Alternativos: sin choque → solo panel; rechazo → no se envía nada y se ajus
 
 ## Las 5 preguntas del jurado
 - Dueño: jefe de obra / oficina técnica (el bodeguero opera el portón).
-- Cuándo actúa: con cada posición GPS, a una hora fija antes de cada ventana y con cada llegada al portón.
+- Cuándo actúa: con cada posición de la flota, a una hora fija antes de cada ventana y con cada llegada al portón.
 - Hasta dónde llega solo: sigue, calcula, alerta y redacta. **Nunca** cambia ventanas, avisa a terceros ni reasigna cuadrillas sin aprobación.
 - Cómo se corrige: cada aprobación/rechazo queda registrado; los rechazos ajustan los márgenes de alerta por proveedor.
-- Qué necesita en empresa real: OC (iConstruye/ERP), programa o lookahead, GPS de flota del proveedor o enlace de seguimiento, correo corporativo y una política de qué requiere aprobación.
+- Qué necesita en empresa real: OC (iConstruye/ERP), programa o lookahead, API de flota GPS del proveedor o enlace de seguimiento, portón conectado, correo corporativo y una política de qué requiere aprobación.
 
 ## Reglas
 - Sin datos personales reales: trabajadores, empresas, obras y proveedores ficticios.

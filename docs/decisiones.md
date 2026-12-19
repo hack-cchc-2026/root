@@ -14,7 +14,9 @@ Propósito: trazabilidad de cada decisión técnica y su motivo (25% de la rúbr
 | 2026-12-19 | Descartar Testigo (hormigón) | Detección temprana no validada técnicamente, defecto poco frecuente (~2–3%), ya hay soluciones en Chile y el mentor no puede validarla |
 | 2026-12-19 | Sacar HX711 y todo pesaje del MVP | Reactiva la objeción del jurado y no sirve para pesar camiones |
 | 2026-12-19 | Eliminar la cifra "13% de HH perdidas por falta de materiales" | No tiene respaldo verificable; se reemplaza por cifras del estudio Gemines/CChC 2026 |
-| 2026-12-19 | Replay de ruta GPS grabada como modo de demo | El GNSS no tiene señal en el piso -1 de la CChC; la ruta real se graba afuera |
+| 2026-12-19 | Posición del camión desde la API de flota GPS del proveedor, no desde hardware propio | El camión es del proveedor; muchos ya tienen GPS de flota. No instalar nada en el camión responde la objeción "¿quién le pone el GPS?" y escala a cualquier proveedor con un adaptador |
+| 2026-12-19 | Nuestro hardware (LILYGO 4G + RC522) va en el portón de obra | La hora real de llegada libera la restricción y mide al proveedor; el portón no suele tener WiFi |
+| 2026-12-19 | Replay de ruta GPS grabada como modo de demo | El GNSS no tiene señal en el piso -1 de la CChC; la ruta real se graba afuera con la LILYGO y se entrega como "flota simulada" |
 | 2026-12-19 | ETA, choques y puntaje calculados en código; Claude decide, propone y redacta | Resultado auditable y repetible; el LLM no inventa números |
 | 2026-12-19 | Avisos a terceros bloqueados en código sin propuesta aprobada | La regla "nunca actúa solo" no depende del prompt |
 | 2026-12-19 | Margen de alerta por proveedor (no por proveedor×material) en el MVP | Menos datos y misma demo; se separa si hay tiempo |

@@ -42,10 +42,10 @@ Propósito: datos ficticios de la demo. Ninguna persona, empresa, obra o proveed
 | Terminaciones C | TODO | TODO |
 
 ## Camiones y tarjetas
-| Camión | device_id | UID tarjeta | OC |
+| Camión | vehicle_id (flota simulada) | UID tarjeta | OC |
 |---|---|---|---|
-| Camión fierro | truck-1 (LILYGO) | TODO (leer) | OC-1001 |
-| Camión hormigón | truck-2 (replay) | TODO | OC-1002 |
+| Camión fierro | PROV-ACE-07 | TODO (leer) | OC-1001 |
+| Camión hormigón | PROV-HOR-12 | TODO | OC-1002 |
 | … | | | |
 
 ## Rutas GPS

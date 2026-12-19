@@ -19,7 +19,7 @@ TODO: tiempos por sección según formato del evento.
 5. **Qué necesita en empresa real**: OC (iConstruye/ERP), programa o lookahead, GPS de flota o enlace de seguimiento, correo corporativo, política de aprobaciones.
 
 ## Preguntas difíciles esperadas
-- **¿Quién le pone el GPS al camión del proveedor?** El despacho lo hace el proveedor o su transportista; muchos ya tienen GPS de flota y nos conectamos a ese dato. Si no hay, se usa el aviso del chofer o del proveedor. Le conviene: el estudio le recomienda dar aviso de despacho y hora estimada.
+- **¿Quién le pone el GPS al camión del proveedor?** Nadie: no instalamos nada en el camión. El despacho lo hace el proveedor o su transportista; muchos ya tienen GPS de flota y nos conectamos a su API. En la demo simulamos esa flota con una ruta real grabada con nuestra LILYGO. Si no hay, se usa el aviso del chofer o del proveedor. Le conviene: el estudio le recomienda dar aviso de despacho y hora estimada.
 - **¿Esto no es iConstruye?** iConstruye digitaliza la OC y la recepción; el despacho en tránsito y su cruce con ventanas, grúa y cuadrillas no lo cubre.
 - **¿Por qué un agente y no un if/else?** El atraso dispara un problema combinado (ventana, grúa, partida crítica, cuadrilla disponible); el agente arma un plan, redacta los mensajes a cada parte y aprende de las correcciones. Los números los calcula el código.
 - **¿Y la ley?** La Res. Ex. SII N° 144 obliga desde mayo de 2027 a incluir chofer, transportista y patente en la guía: el dato del transporte ya viene estandarizado.

@@ -10,8 +10,8 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 ## Hardware
 | Componente | Uso |
 |---|---|
-| LILYGO T-SIM7670G-S3 (ESP32-S3 + 4G + GNSS) + 18650 + SIM con datos + antena GPS | "Camión del proveedor" |
-| RC522 ×2 + 10 tarjetas Mifare S50 | Portón de obra |
+| LILYGO T-SIM7670G-S3 (ESP32-S3 + 4G + GNSS) + 18650 + SIM con datos + antena GPS | Portón conectado; GNSS para grabar la ruta de la demo |
+| RC522 ×2 + 10 tarjetas Mifare S50 | Lector del portón |
 | Celular | Correo de aprobación |
 
 ## APIs y servicios externos
@@ -21,6 +21,7 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | Gmail API (OAuth; respaldo SMTP) | Propuestas con Aprobar/Rechazar y avisos a proveedor y capataz |
 | Cloudflare Workers + D1 | App y base de datos |
 | Red móvil 4G (SIM) | Conectividad de la LILYGO |
+| API de flota GPS de proveedores | No se usa una real en el evento: se simula con replay de una ruta grabada (diseño del adaptador en [04-api.md](04-api.md)) |
 
 ## Librerías open source
 | Librería | Uso |

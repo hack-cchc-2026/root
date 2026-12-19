@@ -2,13 +2,13 @@
 
 Repositorio del equipo **Root** en el Hack 2026 CChC (18 al 20 de diciembre de 2026). **Track:** Agentes para la obra.
 
-Agente que sigue los despachos críticos como restricciones del programa: lee el GPS del camión del proveedor, calcula la hora de llegada, detecta choques con la ventana, la grúa y la cuadrilla, propone un plan que el jefe de obra aprueba por correo y libera la restricción cuando el camión pasa por el portón (RFID).
+Agente que sigue los despachos críticos como restricciones del programa: lee la posición del camión desde la API de flota del proveedor, calcula la hora de llegada, detecta choques con la ventana, la grúa y la cuadrilla, propone un plan que el jefe de obra aprueba por correo y libera la restricción cuando el camión pasa por el portón (RFID).
 
 ## Estructura
 
 | Carpeta | Contenido |
 |---|---|
-| `firmware/` | PlatformIO para LILYGO T-SIM7670G-S3 (GNSS + 4G) y RC522 del portón |
+| `firmware/` | Portón conectado: LILYGO T-SIM7670G-S3 (4G) + RC522 |
 | `backend/` | App SvelteKit en Cloudflare Workers + D1 (API, agente, panel, aprobación) |
 | `agent/` | Clientes Claude y Gmail (en rama `feat/agente`, por integrar a `backend/`) |
 | `data/` | Datos sintéticos (obra, ventanas, OC, proveedores, cuadrillas, rutas GPS) |
@@ -26,6 +26,6 @@ TODO: variables de entorno, migración D1, despliegue y modo replay.
 
 ## Documentación
 
-- [Resumen](docs/00-resumen.md) · [Arquitectura](docs/01-arquitectura.md) · [Hardware](docs/02-hardware.md) · [Agente](docs/03-agente.md) · [API y esquema D1](docs/04-api.md)
+- [Resumen](docs/00-resumen.md) · [Cómo funciona](docs/01-arquitectura.md) · [Hardware](docs/02-hardware.md) · [Agente](docs/03-agente.md) · [API y esquema D1](docs/04-api.md)
 - [Datos sintéticos](docs/05-datos-sinteticos.md) · [Demo](docs/06-demo.md) · [Pitch](docs/07-pitch.md) · [Mentorías](docs/08-mentorias.md) · [Declaración](docs/09-declaracion.md)
 - [Decisiones](docs/decisiones.md) · [TODO](docs/TODO.md)

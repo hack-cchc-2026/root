@@ -6,18 +6,28 @@ App única SvelteKit en Cloudflare Workers (`@sveltejs/adapter-cloudflare`) con 
 
 ---
 
-## 1. Firmware → backend
+## 1. Entradas: posición y llegada
+
+### Posición del camión
+Todas las fuentes terminan en la misma función `ingestPosition` y en el mismo endpoint:
+
+| Fuente | Cómo entra |
+|---|---|
+| API de flota del proveedor (principal) | Adaptador por plataforma: cron de Workers cada 1 min consulta la API, o la flota llama a `POST /api/positions` (webhook) |
+| Enlace del chofer (P3) | Página `/track/:token` que envía la ubicación del navegador |
+| Replay / flota simulada (demo) | `POST /api/replay/start` inyecta la ruta grabada acelerada |
 
 ### `POST /api/positions`
-Headers: `Authorization: Bearer <DEVICE_TOKEN>`, `Content-Type: application/json`
+Headers: `Authorization: Bearer <SOURCE_TOKEN>` (uno por proveedor/fuente), `Content-Type: application/json`
 ```json
-{ "device_id": "truck-1", "ts": 1766150000, "lat": -33.4085, "lon": -70.5677, "speed_kmh": 32.5 }
+{ "vehicle_id": "PROV-ACE-07", "ts": 1766150000, "lat": -33.4085, "lon": -70.5677, "speed_kmh": 32.5 }
 ```
+- `vehicle_id` es el identificador del camión en la flota del proveedor; se asocia a una OC en `trucks`.
 - `ts` `null` → el backend usa la hora de llegada.
-- Envío cada 10 s en movimiento, cada 60 s detenido.
 - `200` `{ "ok": true, "eta_ts": 1766152400, "status": "on_time" | "at_risk" }` · `400` cuerpo inválido · `401` token incorrecto
 
-### `POST /api/arrivals`
+### `POST /api/arrivals` (portón conectado: LILYGO + RC522 por 4G)
+Headers: `Authorization: Bearer <GATE_TOKEN>`
 ```json
 { "gate": "gate-1", "uid": "04A1B2C3", "ts": 1766152700 }
 ```
@@ -105,12 +115,12 @@ CREATE TABLE orders (id TEXT PRIMARY KEY, supplier_id TEXT REFERENCES suppliers(
 CREATE TABLE restrictions (id INTEGER PRIMARY KEY, order_id TEXT REFERENCES orders(id),
   activity_id TEXT REFERENCES activities(id),
   status TEXT CHECK (status IN ('open','at_risk','released')) DEFAULT 'open', updated_at INTEGER);
-CREATE TABLE trucks (id TEXT PRIMARY KEY, device_id TEXT UNIQUE, rfid_uid TEXT UNIQUE,
+CREATE TABLE trucks (id TEXT PRIMARY KEY, vehicle_id TEXT UNIQUE, rfid_uid TEXT UNIQUE,
   order_id TEXT REFERENCES orders(id), supplier_id TEXT REFERENCES suppliers(id),
   eta_ts INTEGER);
-CREATE TABLE positions (id INTEGER PRIMARY KEY, device_id TEXT, ts INTEGER,
+CREATE TABLE positions (id INTEGER PRIMARY KEY, vehicle_id TEXT, ts INTEGER,
   lat REAL, lon REAL, speed_kmh REAL);
-CREATE INDEX positions_device_ts ON positions(device_id, ts);
+CREATE INDEX positions_vehicle_ts ON positions(vehicle_id, ts);
 CREATE TABLE proposals (id INTEGER PRIMARY KEY, order_id TEXT REFERENCES orders(id),
   kind TEXT, plan_json TEXT, subject TEXT, body TEXT, token TEXT UNIQUE,
   status TEXT CHECK (status IN ('pending','approved','rejected')) DEFAULT 'pending',

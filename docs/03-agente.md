@@ -3,7 +3,7 @@
 Propósito: qué hace el agente, con qué herramientas y hasta dónde llega solo.
 
 ## Disparadores
-- **Posición GPS**: cada posición recalcula la ETA (en código); si cambia más que el margen del proveedor, se llama al agente.
+- **Posición de la flota**: cada posición (API de flota, enlace del chofer o replay) recalcula la ETA (en código); si cambia más que el margen del proveedor, se llama al agente.
 - **Revisión antes de la ventana**: cron a una hora fija antes de cada ventana (camión sin posición o lejos = riesgo).
 - **Llegada al portón**: lectura RFID → liberar restricción y registrar cumplimiento.
 - **Decisión humana**: aprobación → avisos; rechazo → ajuste de margen.
@@ -36,11 +36,11 @@ Propósito: qué hace el agente, con qué herramientas y hasta dónde llega solo
 ## Caminos alternativos
 - Sin choque: solo actualiza el panel.
 - Rechazo: no se envía nada a terceros.
-- Camión sin GPS: la ETA se alimenta con el aviso del chofer o del proveedor (P3).
+- Proveedor sin API de flota: la ETA se alimenta con el aviso del chofer o del proveedor (P3).
 
 ## Las 5 preguntas del jurado
 1. **Dueño**: jefe de obra / oficina técnica (el bodeguero opera el portón).
-2. **Cuándo actúa**: con cada posición GPS, antes de cada ventana y con cada llegada.
+2. **Cuándo actúa**: con cada posición de la flota, antes de cada ventana y con cada llegada.
 3. **Hasta dónde llega solo**: sigue, calcula, alerta y redacta; nunca mueve ventanas ni avisa a terceros sin aprobación.
 4. **Cómo se corrige**: aprobaciones y rechazos registrados; los rechazos ajustan los márgenes por proveedor.
-5. **Qué necesita en una empresa real**: OC (iConstruye/ERP), programa o lookahead, GPS de flota o enlace de seguimiento del proveedor, correo corporativo y política de aprobaciones.
+5. **Qué necesita en una empresa real**: OC (iConstruye/ERP), programa o lookahead, API de flota GPS del proveedor (o enlace de seguimiento), portón conectado, correo corporativo y política de aprobaciones.
