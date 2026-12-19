@@ -6,7 +6,7 @@ Prioridad: **P1** imprescindible · **P2** si va bien · **P3** si sobra tiempo
 
 Roles: **HW** hardware/firmware · **BE** backend/agente · **UI** panel/correo · **PD** pitch/datos. TODO: poner nombres.
 
-## Estado (actualizado sáb 02:10)
+## Estado (actualizado sáb 03:00)
 Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 
 **Listo**
@@ -15,10 +15,12 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 - `POST /api/positions`: valida, guarda, recalcula la ETA y pasa la restricción a "en riesgo" (con token, desplegado).
 - ETA, conflictos (ventana, grúa, partida con HH) y ventanas libres, con tests.
 - Ruta sintética `late-rebar` y replay + reset desplegados (en riesgo a las 08:43, llega 37 min tarde).
+- 🟡 Panel mínimo (U5): `GET /api/dashboard` + panel shadcn-svelte (agenda grúa/portón, camión, restricciones, bitácora, iniciar/reiniciar). Probado en local y commiteado en `dev/obra`; **falta deploy** (`npm run deploy`) y verlo en el proyector. Local: `npm run dev` desde la raíz.
 
 **Siguiente en el camino crítico**
 1. U1 clientes Claude y Gmail en `api/` → ⛔ necesita secretos (API key de Anthropic, OAuth de Gmail).
-2. B5 + B7 agente (se dispara con `became_at_risk`) → U2–U4 aprobación y avisos → U5 panel (llama a `/api/replay/tick`).
+2. B5 + B7 agente (se dispara con `became_at_risk`) → U2–U4 aprobación y avisos → propuestas en el panel (U5).
+3. Sin secretos, en paralelo: B8 `POST /api/arrivals` (RFID libera la restricción; el panel pasa de "En portón" a "Llegó"), B7 con test, U2 con datos de prueba.
 
 **Necesita al equipo**
 - Secretos: Anthropic y Gmail (`wrangler secret put`); correos de prueba ficticios; nombres por rol; avisar a gabmarinh.
@@ -77,7 +79,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | U2 | ⬜ | P1 | Vista `web/` `approve/[token]` + `GET/POST /api/proposals/:token` | Aprobar desde el celular cambia el estado |
 | U3 | ⬜ | P1 | Plantilla del correo de propuesta | Se entiende en 5 s en un celular |
 | U4 | ⬜ | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos |
-| U5 | 🟡 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector — `GET /api/dashboard` + panel shadcn-svelte (agenda, camión, restricciones, bitácora, iniciar/reiniciar); falta propuestas (U2) y verlo en el proyector |
+| U5 | 🟡 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector — `GET /api/dashboard` + panel shadcn-svelte (agenda, camión, restricciones, bitácora, iniciar/reiniciar); falta deploy, propuestas (U2) y verlo en el proyector |
 | U6 | ⬜ | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay |
 | U7 | ⬜ | P2 | Puntaje por proveedor | Cambia tras la llegada |
 
