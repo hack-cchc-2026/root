@@ -30,6 +30,7 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | MFRC522 (Arduino) | Lector RFID |
 | Hono | API en Cloudflare Workers |
 | SvelteKit + adapter-static | Panel, aprobación y página del camionero |
+| shadcn-svelte, bits-ui, Tailwind CSS v4, tailwind-variants, tw-animate-css, Lucide (íconos), Geist (fuente) | Componentes y estilos del panel |
 | TODO | — |
 
 ## Agentes de IA para programar

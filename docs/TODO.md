@@ -77,7 +77,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | U2 | ⬜ | P1 | Vista `web/` `approve/[token]` + `GET/POST /api/proposals/:token` | Aprobar desde el celular cambia el estado |
 | U3 | ⬜ | P1 | Plantilla del correo de propuesta | Se entiende en 5 s en un celular |
 | U4 | ⬜ | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos |
-| U5 | ⬜ | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector |
+| U5 | 🟡 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector — `GET /api/dashboard` + panel shadcn-svelte (agenda, camión, restricciones, bitácora, iniciar/reiniciar); falta propuestas (U2) y verlo en el proyector |
 | U6 | ⬜ | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay |
 | U7 | ⬜ | P2 | Puntaje por proveedor | Cambia tras la llegada |
 
