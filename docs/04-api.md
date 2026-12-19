@@ -1,131 +1,127 @@
-# API y contratos
+# API, contratos y esquema D1
 
-Propósito: contratos entre firmware, backend y agente para que cada frente avance en paralelo. Cambiar algo aquí = avisar al equipo.
+Propósito: contratos entre firmware, backend, agente y panel para avanzar en paralelo. Cambiar algo aquí = avisar al equipo.
 
-App única SvelteKit en Cloudflare Workers (`@sveltejs/adapter-cloudflare`) con D1 (`platform.env.DB`). Tiempos en segundos Unix (UTC). Todas las respuestas son JSON.
+App única SvelteKit en Cloudflare Workers (`@sveltejs/adapter-cloudflare`) con D1 (`platform.env.DB`). Tiempos en segundos Unix (UTC). Respuestas JSON.
 
 ---
 
 ## 1. Firmware → backend
 
-### `POST /api/readings`
-Lectura de una balanza.
-
+### `POST /api/positions`
 Headers: `Authorization: Bearer <DEVICE_TOKEN>`, `Content-Type: application/json`
-
 ```json
-{ "device": "bodega-1", "tray": 1, "grams": 812.4, "uid": "04A1B2C3", "ts": 1734550000 }
+{ "device_id": "truck-1", "ts": 1766150000, "lat": -33.4085, "lon": -70.5677, "speed_kmh": 32.5 }
 ```
-| Campo | Tipo | Regla |
-|---|---|---|
-| `device` | string | Identificador fijo de la placa |
-| `tray` | int | 1 = tornillos, 2 = tarugos, 3 = discos |
-| `grams` | number | Peso **neto** (tara y factor de escala aplicados en el firmware) |
-| `uid` | string \| null | Última tarjeta leída en los **30 s** previos; si no, `null`. Hex mayúsculas sin separadores |
-| `ts` | int \| null | Hora de red del módem; `null` → el backend usa la hora de llegada |
+- `ts` `null` → el backend usa la hora de llegada.
+- Envío cada 10 s en movimiento, cada 60 s detenido.
+- `200` `{ "ok": true, "eta_ts": 1766152400, "status": "on_time" | "at_risk" }` · `400` cuerpo inválido · `401` token incorrecto
 
-Cuándo enviar: cuando el peso cambia ≥ 2 g y se mantiene estable 1 s, más un latido cada 60 s por bandeja.
-
-Respuestas:
-- `200` `{ "ok": true, "material": "tornillos", "units": 325, "delta": -12 }`
-- `400` cuerpo inválido · `401` token incorrecto
-
-### `POST /api/rfid`
-Lectura de tarjeta (sirve para préstamo/devolución de herramientas).
-
+### `POST /api/arrivals`
 ```json
-{ "device": "bodega-1", "uid": "04A1B2C3", "ts": 1734550000 }
+{ "gate": "gate-1", "uid": "04A1B2C3", "ts": 1766152700 }
 ```
-Respuesta `200`: `{ "ok": true, "kind": "worker" | "tool" | "unknown", "name": "Pedro Soto (ficticio)" }`
-
-Regla de préstamo (backend): tarjeta de herramienta leída ≤ 30 s después de una de trabajador = préstamo; herramienta sola = devolución.
-
-Si no hay conexión: el firmware reintenta y guarda en RAM las últimas lecturas. TODO: tamaño de la cola.
+- `uid` en hex mayúsculas sin separadores.
+- `200` `{ "ok": true, "truck_id": "truck-1", "order_id": "OC-1001", "delay_min": 42, "on_time": false }` · `404` tarjeta desconocida
 
 ---
 
-## 2. Backend ↔ agente
+## 2. Aprobación (correo → backend)
 
-El agente vive dentro de la app (`src/lib/server/agent/`) y llama funciones, no HTTP.
+Los enlaces **no deciden con un GET**: Gmail y los antivirus abren los enlaces solos. El GET muestra la propuesta y los botones hacen POST.
 
-### Punto de entrada (lo implementa Agente, lo llama Backend)
+| Método | Ruta | Uso |
+|---|---|---|
+| GET | `/approve/:token` | Página con el plan y botones Aprobar / Rechazar (+ comentario) |
+| POST | `/api/proposals/:token` | `{ "decision": "approve" \| "reject", "comment"?: string }` |
+
+- Aprobar → aplica el plan (mueve ventana/cuadrilla) y dispara `notificar_proveedor` y `notificar_capataz`.
+- Rechazar → no avisa a nadie y ajusta `alert_margin_min`.
+- Idempotente: un token ya decidido devuelve `409`.
+
+## 3. Panel y demo
+
+| Método | Ruta | Uso |
+|---|---|---|
+| GET | `/api/dashboard` | Camiones + ETA, ventanas del día, restricciones, propuestas, puntajes |
+| POST | `/api/replay/start` | `{ "route": "late-rebar", "speed": 10 }` inyecta una ruta de `data/routes/` acelerada |
+| POST | `/api/reset` | Vuelve la demo al estado del seed |
+
+---
+
+## 4. Backend ↔ agente
+
+El agente vive en la app (`src/lib/server/agent/`) y llama funciones, no HTTP.
+
 ```ts
 type AgentEvent =
-  | { trigger: 'withdrawal'; material_id: string; movement_id: number }
-  | { trigger: 'daily_review' }
+  | { trigger: 'eta_changed'; truck_id: string }
+  | { trigger: 'window_check'; window_id: number }
+  | { trigger: 'arrival'; truck_id: string }
+  | { trigger: 'decision'; proposal_id: number }
 
 export async function runAgent(env: Env, event: AgentEvent): Promise<{ actions: string[] }>
 ```
-- `withdrawal`: el backend lo llama tras cada movimiento con `delta < 0`.
-- `daily_review`: lo llama `POST /api/review` (botón en el panel, cron o `curl`).
 
-### Herramientas
-Entradas y salidas en JSON (son el `input_schema` de las herramientas de Claude).
+Herramientas (entradas = `input_schema` de Claude):
 
-| Herramienta | Responsable | Entrada | Salida |
-|---|---|---|---|
-| `consultar_stock` | Backend | `{ material_id?: string }` | `{ items: [{ material_id, name, unit, units, min_units, last_movement_at }] }` |
-| `proyectar_quiebre` | Backend | `{ material_id?: string, horizon_days?: number /* 14 */ }` | ver abajo |
-| `redactar_solicitud` | Agente | `{ material_id, quantity, reason }` | `{ request_id, subject, body }` |
-| `enviar_correo` | Agente | `{ request_id }` | `{ ok, message_id }` |
-| `registrar_hallazgo` | Agente | `{ type, detail, material_id?, uid? }` | `{ finding_id }` |
+| Herramienta | Entrada | Salida |
+|---|---|---|
+| `calcular_eta` | `{ truck_id }` | `{ eta_ts, distance_km, speed_kmh, window_start, delay_min }` |
+| `detectar_conflicto` | `{ order_id }` | `{ conflicts: [{ type: 'window'\|'crane'\|'activity'\|'crew', detail, window_id?, activity_id? }] }` |
+| `buscar_ventana_libre` | `{ date, resource: 'crane'\|'gate' }` | `{ windows: [{ id, start_at, end_at }] }` |
+| `proponer_plan` | `{ order_id, new_window_id?, crew_changes?: [{ crew_id, activity_id }], summary }` | `{ proposal_id, token }` |
+| `enviar_correo_aprobacion` | `{ proposal_id }` | `{ ok, message_id }` |
+| `notificar_proveedor` | `{ order_id, new_window_id }` | `{ ok, message_id }` (falla si no hay propuesta aprobada) |
+| `notificar_capataz` | `{ crew_id, change }` | `{ ok, message_id }` (ídem) |
+| `liberar_restriccion` | `{ order_id }` | `{ ok }` |
+| `registrar_cumplimiento` | `{ truck_id }` | `{ arrival_id, delay_min, on_time }` |
+| `actualizar_puntaje_proveedor` | `{ supplier_id }` | `{ on_time_pct }` |
 
-Salida de `proyectar_quiebre`:
-```json
-{ "items": [{
-  "material_id": "tornillos", "name": "Tornillo volcanita 6x1\"", "units": 325,
-  "daily_real": 80.5, "daily_planned": 95,
-  "days_left": 3.4, "stockout_date": "2026-12-22",
-  "lead_time_days": 2, "order_by_date": "2026-12-20",
-  "priority": "alta"
-}] }
-```
-- Consumo diario usado = máximo entre real (últimos 3 días) y programado.
-- `order_by_date = stockout_date − lead_time_days`.
-- `priority`: `alta` si `order_by_date` ≤ hoy · `media` si ≤ hoy + 2 días · `baja` si no.
-
-`registrar_hallazgo.type`: `fuera_de_horario` | `consumo_inusual` | `herramienta_no_devuelta` | `otro`.
-
-`redactar_solicitud` inserta en `purchase_requests` con estado `pending` y genera el `token`. `enviar_correo` arma los enlaces con `PUBLIC_URL`.
+Reglas de cálculo:
+- ETA = ahora + distancia restante (haversine a la geocerca) ÷ velocidad media de las últimas 5 posiciones (mínimo 15 km/h para no dividir por ~0).
+- En riesgo si `eta_ts > window.start_at + alert_margin_min·60`.
+- A tiempo si llega antes de `window.end_at`.
+- Puntaje = `on_time / (on_time + late)`.
 
 ---
 
-## 3. Aprobación (correo → backend)
-
-Los enlaces del correo **no aprueban con un GET**, porque Gmail y los antivirus abren los enlaces por su cuenta. El GET muestra una página de confirmación y el botón hace POST.
-
-| Método | Ruta | Uso |
-|---|---|---|
-| GET | `/requests/:id?token=` | Página con la solicitud y los botones Aprobar / Rechazar / Corregir |
-| POST | `/api/requests/:id` | `{ token, decision: "approve" \| "reject" \| "correct", quantity?, comment? }` |
-
-Rechazar o corregir → el backend ajusta `min_units` del material (regla en [03-agente.md](03-agente.md)).
-
-## 4. Panel y operación
-
-| Método | Ruta | Uso |
-|---|---|---|
-| GET | `/api/stock` | Igual que `consultar_stock` |
-| POST | `/api/counts` | Recuento manual `{ material_id, units }` → movimiento `count` |
-| POST | `/api/review` | Dispara `runAgent({ trigger: 'daily_review' })` |
-
----
-
-## 5. Esquema D1 (borrador)
+## 5. Esquema D1 (propuesta)
 
 ```sql
-CREATE TABLE suppliers (id TEXT PRIMARY KEY, name TEXT, email TEXT, lead_time_days INTEGER);
-CREATE TABLE materials (id TEXT PRIMARY KEY, name TEXT, unit TEXT, tray INTEGER UNIQUE,
-  unit_weight_g REAL, units INTEGER, min_units INTEGER, supplier_id TEXT REFERENCES suppliers(id));
-CREATE TABLE tags (uid TEXT PRIMARY KEY, name TEXT, kind TEXT CHECK (kind IN ('worker','tool')));
-CREATE TABLE readings (id INTEGER PRIMARY KEY, ts INTEGER, device TEXT, tray INTEGER, grams REAL, uid TEXT);
-CREATE TABLE movements (id INTEGER PRIMARY KEY, ts INTEGER, material_id TEXT, delta INTEGER,
-  source TEXT CHECK (source IN ('scale','dispatch_guide','count')), uid TEXT);
-CREATE TABLE schedule (date TEXT, material_id TEXT, planned_units INTEGER, PRIMARY KEY (date, material_id));
-CREATE TABLE purchase_requests (id INTEGER PRIMARY KEY, created_at INTEGER, material_id TEXT, quantity INTEGER,
-  status TEXT CHECK (status IN ('pending','approved','rejected','corrected')), token TEXT,
-  subject TEXT, body TEXT, decided_at INTEGER, comment TEXT);
-CREATE TABLE findings (id INTEGER PRIMARY KEY, ts INTEGER, type TEXT, detail TEXT, material_id TEXT, uid TEXT,
-  status TEXT CHECK (status IN ('open','confirmed','dismissed')));
-CREATE TABLE tool_loans (id INTEGER PRIMARY KEY, tool_uid TEXT, worker_uid TEXT, out_at INTEGER, returned_at INTEGER);
+CREATE TABLE sites (id TEXT PRIMARY KEY, name TEXT, address TEXT,
+  lat REAL, lon REAL, geofence_m INTEGER DEFAULT 150);
+CREATE TABLE suppliers (id TEXT PRIMARY KEY, name TEXT, email TEXT,
+  on_time INTEGER DEFAULT 0, late INTEGER DEFAULT 0, alert_margin_min INTEGER DEFAULT 10);
+CREATE TABLE crews (id TEXT PRIMARY KEY, name TEXT, foreman TEXT, email TEXT);
+CREATE TABLE activities (id TEXT PRIMARY KEY, site_id TEXT REFERENCES sites(id), name TEXT,
+  start_at INTEGER, crew_id TEXT REFERENCES crews(id));
+CREATE TABLE windows (id INTEGER PRIMARY KEY, site_id TEXT REFERENCES sites(id),
+  resource TEXT CHECK (resource IN ('crane','gate')), start_at INTEGER, end_at INTEGER,
+  status TEXT CHECK (status IN ('free','booked')) DEFAULT 'free');
+CREATE TABLE orders (id TEXT PRIMARY KEY, supplier_id TEXT REFERENCES suppliers(id),
+  material TEXT, quantity REAL, unit TEXT,
+  window_id INTEGER REFERENCES windows(id), activity_id TEXT REFERENCES activities(id));
+CREATE TABLE restrictions (id INTEGER PRIMARY KEY, order_id TEXT REFERENCES orders(id),
+  activity_id TEXT REFERENCES activities(id),
+  status TEXT CHECK (status IN ('open','at_risk','released')) DEFAULT 'open', updated_at INTEGER);
+CREATE TABLE trucks (id TEXT PRIMARY KEY, device_id TEXT UNIQUE, rfid_uid TEXT UNIQUE,
+  order_id TEXT REFERENCES orders(id), supplier_id TEXT REFERENCES suppliers(id),
+  eta_ts INTEGER);
+CREATE TABLE positions (id INTEGER PRIMARY KEY, device_id TEXT, ts INTEGER,
+  lat REAL, lon REAL, speed_kmh REAL);
+CREATE INDEX positions_device_ts ON positions(device_id, ts);
+CREATE TABLE proposals (id INTEGER PRIMARY KEY, order_id TEXT REFERENCES orders(id),
+  kind TEXT, plan_json TEXT, subject TEXT, body TEXT, token TEXT UNIQUE,
+  status TEXT CHECK (status IN ('pending','approved','rejected')) DEFAULT 'pending',
+  created_at INTEGER, decided_at INTEGER, comment TEXT);
+CREATE TABLE arrivals (id INTEGER PRIMARY KEY, truck_id TEXT REFERENCES trucks(id),
+  ts INTEGER, on_time INTEGER, delay_min INTEGER);
+CREATE TABLE events (id INTEGER PRIMARY KEY, ts INTEGER,
+  actor TEXT CHECK (actor IN ('agent','human','device','system')), type TEXT, detail_json TEXT);
 ```
+
+Notas:
+- La ventana comprometida está en `orders.window_id`; mover la ventana = cambiar ese campo y el `status` de las ventanas.
+- El margen de alerta es por proveedor (no por proveedor×material) para el MVP; separar si hay tiempo.
+- `trucks.eta_ts` evita recalcular en cada lectura del panel.

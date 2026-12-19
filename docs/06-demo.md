@@ -1,24 +1,28 @@
 # Demo
 
-Propósito: guion de 90 s, checklist previo y plan B.
+Propósito: guion de 3 min, checklist y plan B.
 
-## Guion (90 s)
+## Guion (3 min)
 | Tiempo | Acción | Qué ve el jurado |
 |---|---|---|
-| 0–15 s | Contexto: bodega con planilla, 13% HH perdidas | TODO |
-| 15–35 s | Trabajador pasa tarjeta y retira tornillos | Stock baja en el panel |
-| 35–60 s | Agente proyecta quiebre y redacta solicitud | Correo llega al administrador |
-| 60–80 s | Administrador aprueba desde el correo | Estado cambia en el panel |
-| 80–90 s | Cierre: qué necesita una empresa real | TODO |
+| 0:00–0:30 | Problema: el despacho muere en WhatsApp (84% sin saber dónde viene su pedido, Gemines/CChC 2026) | Panel con la obra, 4 ventanas, grúa y restricciones de la semana |
+| 0:30–1:15 | Arranca el replay: el camión del fierro viene atrasado | El agente detecta que llega 40 min tarde y choca con el hormigón en la grúa; restricción pasa a "en riesgo" |
+| 1:15–2:00 | Correo al jefe de obra con el plan ("mover el fierro a las 12:00 y adelantar a los carpinteros a la losa del piso 7") | Un jurado aprueba desde el celular |
+| 2:00–2:30 | Salen los avisos al proveedor y al capataz | Panel actualizado: nueva ventana, propuesta aprobada |
+| 2:30–3:00 | El "camión" llega y se pasa la tarjeta en el portón | Restricción liberada; baja la puntualidad del proveedor |
+
+Cierre: "Hoy el atraso se descubre con la cuadrilla esperando; con ObraPulse, se resuelve antes de que llegue."
 
 ## Checklist
-- [ ] Batería cargada y señal 4G (o hotspot de respaldo)
-- [ ] Balanzas taradas en el lugar
-- [ ] Correo del administrador abierto en un dispositivo
-- [ ] Panel abierto
-- [ ] Modo replay probado
+- [ ] Ruta real grabada y replay probado
+- [ ] Batería cargada; señal 4G o hotspot de respaldo
+- [ ] Correo del jefe de obra abierto en el celular (cuenta de prueba)
+- [ ] Panel abierto en el proyector
+- [ ] `POST /api/reset` probado
+- [ ] Tarjeta del camión rotulada
 - [ ] Video de respaldo descargado localmente
 
 ## Plan B
-- **Falla el hardware o la conexión**: modo replay con lecturas grabadas (`scripts/`).
+- **Sin GPS o sin 4G**: replay (es el modo por defecto en el piso -1).
+- **Falla el correo**: aprobar desde la página `/approve/:token` en el notebook.
 - **Falla todo**: video de la demo.

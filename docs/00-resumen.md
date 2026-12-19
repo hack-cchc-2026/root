@@ -3,15 +3,28 @@
 Propósito: explicar en una página qué problema resolvemos, cómo y para quién.
 
 ## Problema
-En obra la bodega se controla con planillas y conteos manuales. El quiebre de stock se descubre cuando la cuadrilla no encuentra el material: se para el trabajo y se hacen compras urgentes, más caras. Según CChC/CDT, cerca del **13% de las horas-hombre** se pierde por falta de materiales.
+En obra nadie sabe dónde viene el material ni si va a llegar a tiempo. La orden de compra ya es digital, pero el despacho se sigue por correo y WhatsApp: cada pedido es un caso y no un dato, y el atraso se descubre cuando la cuadrilla y la grúa ya están esperando.
+
+Respaldo (estudio Gemines/CChC 2026, 43 mandantes socias de la CChC, mayoría grandes constructoras de vivienda):
+- **79%** pone el cumplimiento de plazos entre sus dos principales problemas con proveedores (relevancia 4,9 de 5 al elegir proveedor).
+- **67%** tiene dificultades para coordinar despachos con el avance real de obra; **65%** para cumplir ventanas horarias.
+- Solo **5%** tiene trazabilidad del pedido en tiempo real; **84%** ha tenido problemas en obra por no saber dónde estaba su pedido.
+- Seguimiento por correo (93%) y WhatsApp (88%); solo 14% usa sistemas de seguimiento.
+- **15%** de la jornada semanal se va en problemas con proveedores (17,5% en las empresas con más obras).
+- 8–11% de las OC tiene problemas y en la mayoría eso detiene la obra.
+- Solo 28% tiene política formal para resolver problemas; el informe pide que lo aprendido vuelva a la evaluación del proveedor.
+- Recomendación del informe: "aviso de despacho, hora estimada de llegada y alerta temprana de atraso"; "avisar antes del atraso, no después".
+
+Regulación que viene: la Res. Ex. SII N° 144 (23-10-2026) exige en la guía de despacho nombre y cédula del chofer, RUT del transportista y patente; rige desde el 1 de mayo de 2027. Se presenta como "ya viene por ley", no como vigente.
 
 ## Solución
-StockSense mide el stock en tiempo real (balanzas por bandeja + RFID de trabajadores y herramientas), proyecta la fecha de quiebre cruzando consumo real, programa de obra y lead time del proveedor, y redacta la solicitud de compra para que una persona la apruebe por correo. Nunca compra solo.
+ObraPulse trata cada material crítico de la semana como una restricción del programa (Last Planner). Sigue el camión por GPS, calcula la hora estimada de llegada, la cruza con la ventana, la grúa y la cuadrilla y, si hay riesgo, propone un plan (mover ventana, reasignar cuadrilla). El jefe de obra aprueba con un clic por correo y solo entonces se avisa al proveedor y al capataz. Al llegar, el RFID del portón libera la restricción y registra la puntualidad del proveedor.
 
 ## Usuarios
-- **Bodeguero**: dueño de la operación; recibe alertas, corrige y recalibra.
-- **Administrador de obra**: aprueba o rechaza solicitudes de compra.
-- **Cuadrilla**: retira material identificándose con su tarjeta.
+- **Jefe de obra / oficina técnica**: dueño; aprueba o rechaza los planes.
+- **Bodeguero**: opera el portón (pasa la tarjeta al llegar el camión).
+- **Capataz**: recibe el cambio de tarea aprobado.
+- **Proveedor**: recibe la nueva ventana; mejora su puntaje si cumple.
 
 ## Propuesta de valor
-TODO: cifra estimada de horas-hombre y compras urgentes evitadas en una obra tipo.
+Pasar de descubrir el atraso con la cuadrilla esperando a resolverlo antes de que llegue el camión. TODO: estimar HH protegidas por atraso evitado en una obra tipo (validar con mentor).

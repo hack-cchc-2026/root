@@ -1,38 +1,46 @@
 # Agente
 
-Propósito: definir qué hace el agente, con qué herramientas y hasta dónde llega solo.
+Propósito: qué hace el agente, con qué herramientas y hasta dónde llega solo.
 
 ## Disparadores
-- **Evento**: cada retiro registrado por las balanzas.
-- **Periódico**: revisión antes del cierre diario (cron del Worker).
+- **Posición GPS**: cada posición recalcula la ETA (en código); si cambia más que el margen del proveedor, se llama al agente.
+- **Revisión antes de la ventana**: cron a una hora fija antes de cada ventana (camión sin posición o lejos = riesgo).
+- **Llegada al portón**: lectura RFID → liberar restricción y registrar cumplimiento.
+- **Decisión humana**: aprobación → avisos; rechazo → ajuste de margen.
 
 ## Herramientas
-| Herramienta | Qué hace |
-|---|---|
-| `consultar_stock` | Stock actual por material y últimos movimientos |
-| `proyectar_quiebre` | Fecha de quiebre según consumo real, programa de obra y lead time |
-| `redactar_solicitud` | Borrador de solicitud de compra (material, cantidad, proveedor, fecha requerida) |
-| `enviar_correo` | Envía la solicitud al administrador con enlaces Aprobar/Rechazar |
-| `registrar_hallazgo` | Guarda anomalías (fuera de horario, consumo inusual, herramienta no devuelta) |
+| Herramienta | Qué hace | Calcula |
+|---|---|---|
+| `calcular_eta(truck_id)` | ETA según distancia restante y velocidad reciente | Código |
+| `detectar_conflicto(order_id)` | Choque de la ETA con ventana, grúa, partida y cuadrilla | Código |
+| `buscar_ventana_libre(fecha, recurso)` | Ventanas libres de grúa/portón | Código |
+| `proponer_plan(order_id)` | Guarda el plan propuesto (mover ventana, reasignar cuadrilla) con token | Claude redacta |
+| `enviar_correo_aprobacion(proposal_id)` | Correo al jefe de obra con enlace Aprobar/Rechazar | — |
+| `notificar_proveedor(order_id, nueva_ventana)` | Aviso de nueva ventana (solo con propuesta aprobada) | Claude redacta |
+| `notificar_capataz(crew_id, cambio)` | Aviso de cambio de tarea (solo con propuesta aprobada) | Claude redacta |
+| `liberar_restriccion(order_id)` | Restricción → `released` | Código |
+| `registrar_cumplimiento(truck_id)` | Llegada: a tiempo/atrasado y minutos de desvío | Código |
+| `actualizar_puntaje_proveedor(supplier_id)` | Recalcula puntualidad | Código |
 
 ## Reglas de autonomía
-- Puede: medir, proyectar, alertar, redactar y enviar correos.
-- No puede: comprar ni modificar stock sin una persona.
-- TODO: límite de correos por día para no saturar.
+- Puede: seguir, calcular, alertar, redactar y enviar el correo de aprobación al jefe de obra.
+- **No puede** sin propuesta aprobada: cambiar ventanas, avisar al proveedor o al capataz, reasignar cuadrillas. Se valida en código (las herramientas de aviso fallan si la propuesta no está `approved`), no solo en el prompt.
+- Una propuesta pendiente por OC a la vez (no saturar el correo).
+- Todo queda en `events`.
 
-## Umbrales
-- Stock mínimo y días de cobertura por material (iniciales en `data/`).
-- Rechazo o corrección de una alerta → ajuste del umbral. TODO: regla exacta de ajuste.
-- Recuento manual → recalibra el stock.
+## Corrección y aprendizaje
+- Cada aprobación/rechazo queda registrado con comentario opcional.
+- Rechazo → sube `alert_margin_min` del proveedor (alerta menos sensible). TODO: regla exacta (p. ej. +5 min por rechazo, tope 30).
+- Llegadas atrasadas → bajan el puntaje del proveedor, visible en la próxima OC.
 
-## Anomalías
-- Retiro fuera de horario. TODO: horario de faena.
-- Consumo sobre lo programado. TODO: tolerancia.
-- Herramienta sin devolución al cierre del turno.
+## Caminos alternativos
+- Sin choque: solo actualiza el panel.
+- Rechazo: no se envía nada a terceros.
+- Camión sin GPS: la ETA se alimenta con el aviso del chofer o del proveedor (P3).
 
 ## Las 5 preguntas del jurado
-1. **Dueño**: bodeguero (operación) y administrador de obra (aprueba compras).
-2. **Cuándo actúa**: con cada retiro y en revisión periódica antes del cierre diario.
-3. **Hasta dónde llega solo**: mide, proyecta, alerta y redacta; la compra la aprueba una persona.
-4. **Cómo se corrige**: aprobar/rechazar/corregir → ajuste de umbrales; recuento manual recalibra.
-5. **Qué necesita en una empresa real**: maestro de materiales y proveedores, programa de obra, conectividad en bodega, integración con compras (iConstruye/ERP).
+1. **Dueño**: jefe de obra / oficina técnica (el bodeguero opera el portón).
+2. **Cuándo actúa**: con cada posición GPS, antes de cada ventana y con cada llegada.
+3. **Hasta dónde llega solo**: sigue, calcula, alerta y redacta; nunca mueve ventanas ni avisa a terceros sin aprobación.
+4. **Cómo se corrige**: aprobaciones y rechazos registrados; los rechazos ajustan los márgenes por proveedor.
+5. **Qué necesita en una empresa real**: OC (iConstruye/ERP), programa o lookahead, GPS de flota o enlace de seguimiento del proveedor, correo corporativo y política de aprobaciones.
