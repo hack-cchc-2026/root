@@ -1,5 +1,5 @@
 {
-  "name": "obrapulse",
+  "name": "root-ruido",
   "private": true,
   "workspaces": ["api", "web"],
   "scripts": {
