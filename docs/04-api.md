@@ -42,7 +42,7 @@ Headers: `Authorization: Bearer <GATE_TOKEN>`
 - Llegada por QR: el chofer abre `/d/<token>` y muestra el QR, que lleva a `/arrive/<token>`. El bodeguero lo escanea con su celular y presiona **Confirmar llegada**: la página manda este POST con el `GATE_TOKEN` guardado en ese celular. Sin ese token nadie puede confirmar, ni siquiera el chofer con su propio enlace.
 - `uid`: 4–10 bytes en hex; se normaliza a mayúsculas sin separadores (`04:a1:b2:c3` → `04A1B2C3`). `ts` opcional (por defecto, la hora del servidor).
 - Con el replay activo para ese camión, la llegada se mide con la **hora simulada** (la ventana vive en ese reloj); el `ts` del equipo se ignora.
-- A tiempo = llega antes del inicio de la ventana (`delay_min` redondeado = 0). En una transacción: inserta en `arrivals`, suma `on_time` o `late` al proveedor, libera la restricción y registra eventos (`arrival` y `restriction_status`).
+- A tiempo = llega antes del inicio de la **ventana comprometida** (`delay_min` redondeado = 0). Si una propuesta aprobada movió la OC a otra ventana, se mide contra la ventana anterior a esa propuesta: el atraso fue del proveedor y la obra solo se adaptó. En una transacción: inserta en `arrivals`, suma `on_time` o `late` al proveedor, libera la restricción y registra eventos (`arrival` y `restriction_status`).
 - `200` `{ "ok": true, "truck_id": "truck-1", "order_id": "OC-1001", "ts": 1766152700, "delay_min": 37, "on_time": false, "duplicate": false }` · `400` cuerpo inválido · `401` token incorrecto · `404` token o tarjeta desconocidos · `503` `GATE_TOKEN` no configurado
 - Escanear o pasar la tarjeta otra vez devuelve la primera llegada con `"duplicate": true` y no cambia nada.
 

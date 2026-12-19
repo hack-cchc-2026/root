@@ -25,7 +25,7 @@ export function parseArrival(body: unknown): ArrivalInput | string {
   return { gate: b.gate, uid, ts };
 }
 
-/** On time = arrived by the window start (delayMin rounds to the minute). */
+/** On time = arrived by the start of the committed window (delayMin rounds to the minute). */
 export function arrivalOutcome(ts: number, window_start: number) {
   const delay_min = delayMin(ts, window_start);
   return { delay_min, on_time: delay_min === 0 };
@@ -59,7 +59,12 @@ const CONTEXT_SQL = `SELECT t.id AS truck_id, t.vehicle_id, t.order_id, t.suppli
         a.ts AS prev_ts, a.delay_min AS prev_delay, a.on_time AS prev_on_time
  FROM trucks t
  JOIN orders o ON o.id = t.order_id
- JOIN windows w ON w.id = o.window_id
+ -- Punctuality is against the window the supplier committed to: an approved proposal moves the order to a new
+ -- window because the supplier was late, so use the window the first approved proposal moved it from.
+ JOIN windows w ON w.id = COALESCE(
+   (SELECT json_extract(p.plan_json, '$.old_window_id') FROM proposals p
+    WHERE p.order_id = o.id AND p.status = 'approved' ORDER BY p.id LIMIT 1),
+   o.window_id)
  LEFT JOIN restrictions r ON r.order_id = o.id
  LEFT JOIN arrivals a ON a.id = (SELECT MAX(id) FROM arrivals WHERE truck_id = t.id)
  WHERE t.%KEY% = ?`;
