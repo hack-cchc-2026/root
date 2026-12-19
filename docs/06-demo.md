@@ -30,7 +30,10 @@ El día de la semana sale del reloj simulado (jueves) y la hora es la real. Entr
 | 0:30–1:15 | "La excavación masiva parte en 10 días hábiles; hoy vence el aviso." **Acciones de demo → Revisión semanal.** El jefe de obra abre el correo y aprueba | En ~30 s llega el correo con el aviso redactado; al aprobar, la bitácora muestra el envío a 3 receptores y al municipio, y el aviso pasa a "Enviado" |
 | 1:15–2:15 | Hacemos ruido junto al sensor | El medidor se pone rojo y cruza la línea del límite; se abre la alerta con "pilas de socalzado, Luis Morales" y le llega el correo con una medida concreta |
 | 2:15–3:15 | El vecino toca "Reportar ruido" con un comentario | El agente arma el expediente (dB, faena, aviso previo a tiempo, medidas) y propone la respuesta; el jefe la aprueba y el vecino la ve en su página |
-| 3:15–3:45 | Cierre | "No agregamos procesos: usan su Gantt y un sensor; el agente hace la pega que hoy nadie hace hasta que llega el fiscalizador." Siguientes pasos: reprogramación por holgura e informe mensual (roadmap, no construidos) |
+| 3:15–3:45 | "Y aprende de los días anteriores." **Acciones de demo → Analizar tendencias** | Tarjeta Insights arriba del Resumen: "3 días seguidos 8–10 h sobre el límite en pilas", con la recomendación (ruta crítica sin holgura → mover lo más ruidoso a después de las 10) y el aviso a Luis |
+| 3:45–4:00 | Cierre | "No agregamos procesos: usan su Gantt y un sensor; el agente hace la pega que hoy nadie hace hasta que llega el fiscalizador." Siguiente paso: informe mensual (roadmap, no construido) |
+
+La historia de los 3 días anteriores (08:30–10:00 sobre el límite) es sintética: la siembra el reinicio en los 3 días reales previos y el agente los lee como lun 22 a mié 24-mar.
 
 Tiempos medidos en la prueba en producción (19-dic): el agente responde en 20-60 s por evento.
 
