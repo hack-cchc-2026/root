@@ -1,0 +1,20 @@
+{
+  "today": "2027-03-25",
+  "notice_lead_dh": 10,
+  "aviso_vence_hoy": {
+    "activity_id": 6,
+    "nombre": "Excavación masiva por etapas",
+    "inicio": "2027-04-09"
+  },
+  "faena_en_curso": {
+    "activity_id": 5,
+    "nombre": "Excavación y hormigonado pilas de socalzado",
+    "inicio": "2027-03-18",
+    "fin": "2027-05-06"
+  },
+  "nota": "2027-03-25 = inicio de la excavación masiva menos 10 días hábiles (L-V, sin feriados de la Gantt). Generado por scripts/import_gantt.py.",
+  "site": {
+    "lat": -33.4569,
+    "lng": -70.5975
+  }
+}
