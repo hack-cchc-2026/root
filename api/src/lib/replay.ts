@@ -31,7 +31,12 @@ export async function startReplay(db: D1Database, routeName: string, speed: numb
   return { route: routeName, vehicle_id: route.vehicle_id, sim_start, speed, total: route.points.length };
 }
 
-type ReplayRow = { route: string; vehicle_id: string; started_at: number; sim_start: number; speed: number; next_index: number; total: number };
+export type ReplayRow = { route: string; vehicle_id: string; started_at: number; sim_start: number; speed: number; next_index: number; total: number };
+
+/** Simulated elapsed seconds since the first point, capped at the last point. */
+export function simElapsed(row: ReplayRow, route: Route, now: number): number {
+  return Math.min((now - row.started_at) * row.speed, route.points.at(-1)!.t);
+}
 
 export type TickResult =
   | { active: false }
@@ -43,7 +48,7 @@ export async function tickReplay(db: D1Database, now: number): Promise<TickResul
   if (!row || !route) return { active: false };
 
   const elapsedSim = (now - row.started_at) * row.speed;
-  const sim_now = row.sim_start + Math.min(elapsedSim, route.points.at(-1)!.t);
+  const sim_now = row.sim_start + simElapsed(row, route, now);
   const to = dueUntil(route.points, row.next_index, elapsedSim);
   let ingested = 0;
   let result: IngestResult | null = null;

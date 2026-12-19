@@ -55,10 +55,33 @@ Los enlaces **no deciden con un GET**: Gmail y los antivirus abren los enlaces s
 
 | Método | Ruta | Uso |
 |---|---|---|
-| GET | `/api/dashboard` | Camiones + ETA, ventanas del día, restricciones, propuestas, puntajes |
+| GET | `/api/dashboard` | Sin token (solo lectura, datos ficticios). Todo lo que muestra el panel en un viaje a D1; ver abajo |
 | POST | `/api/replay/start` | **ADMIN_TOKEN.** `{ "route": "late-rebar", "speed": 30 }` (speed 1–600, por defecto 30× ≈ 2,4 min reales). Borra las posiciones previas del camión y arranca en la hora local de la ruta (`start_local`) |
 | POST | `/api/replay/tick` | Sin token. Ingiere los puntos que ya tocan según el reloj y devuelve `{ active, sim_now, progress, total, done, ingested: n, result }` (`result` = estado tras el lote, igual que `/api/positions`). El panel lo llama en cada polling; si nadie llama, el replay se pausa |
 | POST | `/api/reset` | **ADMIN_TOKEN.** Vuelve al estado de `data/seed.sql` en una transacción y detiene el replay |
+
+`GET /api/dashboard` devuelve (horas en Unix s):
+```json
+{
+  "now": 1797657716,
+  "replay": { "active": true, "route": "late-rebar", "sim_now": 1797680400, "progress": 31, "total": 145, "done": false },
+  "trucks": [{ "truck_id": "truck-1", "vehicle_id": "PROV-ACE-07", "order_id": "OC-1001", "supplier": "…", "material": "…",
+               "window_start": 0, "window_end": 0, "eta_ts": 0, "delay_min": 9,
+               "status": "pending | on_time | at_risk | at_gate | arrived",
+               "position": { "ts": 0, "lat": 0, "lon": 0, "speed_kmh": 5, "distance_km": 16.0 } }],
+  "windows": [{ "id": 1, "resource": "crane | gate", "start_at": 0, "end_at": 0, "status": "free | booked",
+                "order_id": "OC-1001", "material": "…", "restriction": "open | at_risk | released" }],
+  "restrictions": [{ "id": 1, "order_id": "OC-1001", "status": "open | at_risk | released", "updated_at": 0,
+                     "material": "…", "activity": "Losa piso 8 (enfierradura)", "activity_start": 0 }],
+  "suppliers": [{ "id": "sup-ace", "name": "…", "on_time": 6, "late": 4 }],
+  "events": [{ "id": 1, "ts": 0, "actor": "system", "type": "restriction_status", "detail": { "order_id": "OC-1001", "from": "open", "to": "at_risk" } }]
+}
+```
+- `replay` = `{ "active": false }` si no hay replay. `sim_now` es la hora simulada sin ingerir nada (el avance lo hace `/api/replay/tick`).
+- `trucks.status`: `pending` sin posición; `at_gate` dentro de la geocerca esperando la tarjeta RFID; `arrived` con llegada registrada o restricción liberada. `position` = última posición (`null` si no hay) con distancia por camino estimada a la obra.
+- `windows`: solo las del día local de `now`; `order_id`/`material`/`restriction` son `null` en ventanas libres.
+- `events`: los 20 más recientes, del más nuevo al más viejo.
+- Pendiente: `proposals` (U2).
 
 Replay "perezoso": los Workers no mantienen un loop vivo minutos, así que no hay nada corriendo en segundo plano; cada tick avanza lo que corresponde. Un `UPDATE` con guarda evita que dos paneles ingieran los mismos puntos. Cada tick ingiere su lote en dos viajes a D1 (`ingestPositions`): por punto, la latencia de la D1 remota hacía que el replay se atrasara y avanzara a saltos. Las posiciones del replay entran por `ingestPosition`, igual que una flota real.
 

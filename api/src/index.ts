@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
+import { getDashboard } from './lib/dashboard.ts';
 import { ingestPosition, parsePosition } from './lib/positions.ts';
 import { ROUTES, resetDemo, startReplay, tickReplay } from './lib/replay.ts';
 
@@ -33,6 +34,8 @@ const routes = app
       .first<{ tables: number }>();
     return c.json({ ok: true, tables: row?.tables ?? 0 });
   })
+  // No token: read-only, synthetic demo data for the projector panel.
+  .get('/api/dashboard', async (c) => c.json(await getDashboard(c.env.DB, now())))
   .post('/api/positions', tokenAuth('POSITIONS_TOKEN'), async (c) => {
     const body = await c.req.json().catch(() => null);
     const input = parsePosition(body, now());
