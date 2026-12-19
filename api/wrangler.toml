@@ -12,7 +12,7 @@ run_worker_first = ["/api/*"]
 [[d1_databases]]
 binding = "DB"
 database_name = "obrapulse"
-database_id = "TODO" # completar con el id de `wrangler d1 create obrapulse` antes de desplegar
+database_id = "9b66ab2e-1bab-49de-a83a-9d2ea38218bd"
 migrations_dir = "migrations"
 
 [triggers]
