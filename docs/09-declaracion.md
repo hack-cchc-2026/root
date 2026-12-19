@@ -34,7 +34,7 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | Hono | API en Cloudflare Workers |
 | @anthropic-ai/sdk | Cliente oficial de la API de Claude para el agente |
 | SvelteKit + adapter-static | Panel, aprobación y página del camionero |
-| shadcn-svelte, bits-ui, Tailwind CSS v4, tailwind-variants, tw-animate-css, Lucide (íconos), Geist (fuente) | Componentes y estilos del panel |
+| shadcn-svelte, bits-ui, Tailwind CSS v4, tailwind-variants, tw-animate-css, Lucide (íconos), Barlow y Barlow Condensed (fuentes, SIL OFL, vía @fontsource) | Componentes y estilos del panel, páginas móviles y correos |
 | qrcode (npm) | Dibuja en el navegador el QR del despacho que el chofer muestra en el portón (U8) |
 | Leaflet | Mapa de seguimiento del camión en el panel (U6) |
 | Svelte, Vite, TypeScript, Wrangler | Herramientas de desarrollo y despliegue |

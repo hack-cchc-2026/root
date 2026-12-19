@@ -2,6 +2,7 @@
 // MAIL_TO_OVERRIDE sends everything to one test inbox (seed addresses are fictitious @example.com).
 import type { SendMail } from '../agent/notify.ts';
 import { sendGmailMessage } from './gmail.ts';
+import { renderMail } from './template.ts';
 
 export type MailEnv = {
   DB: D1Database;
@@ -13,9 +14,13 @@ export type MailEnv = {
 };
 
 export function mailer(env: MailEnv, now: () => number): SendMail {
-  return async ({ to, subject, textBody }) => {
+  return async ({ to, subject, textBody, html }) => {
     const override = env.MAIL_TO_OVERRIDE?.trim();
-    const mail = override ? { to: override, subject: `[para ${to}] ${subject}`, textBody } : { to, subject, textBody };
+    const htmlBody = renderMail({
+      ...(html ?? { title: subject, paragraphs: textBody.split(/\n+/).filter(Boolean) }),
+      forward: override ? to : undefined,
+    });
+    const mail = override ? { to: override, subject: `[para ${to}] ${subject}`, textBody, htmlBody } : { to, subject, textBody, htmlBody };
     if (!env.GMAIL_CLIENT_ID || !env.GMAIL_CLIENT_SECRET || !env.GMAIL_REFRESH_TOKEN || !env.GMAIL_FROM) {
       const messageId = `dry-run-${crypto.randomUUID()}`;
       await env.DB.prepare("INSERT INTO events (ts, actor, type, detail_json) VALUES (?, 'system', 'mail_dry_run', ?)")

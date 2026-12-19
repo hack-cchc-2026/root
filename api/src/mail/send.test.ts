@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mailer } from './send.ts';
+import { esc, renderMail } from './template.ts';
 
 function fakeDb() {
   const writes: unknown[][] = [];
@@ -13,4 +14,12 @@ test('without Gmail secrets: dry run logged, nothing sent', async () => {
   const r = await mailer({ DB: db }, () => 1)({ to: 'a@example.com', subject: 's', textBody: 'b' });
   assert.match(r.messageId, /^dry-run-/);
   assert.match(String(writes[0][0]), /mail_dry_run/);
+});
+
+test('mail HTML escapes text from Claude and the DB', () => {
+  assert.equal(esc(`<a href="x">'&'</a>`), '&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
+  const html = renderMail({ title: 'OC <1>', paragraphs: ['<script>alert(1)</script>'], cta: { label: 'Ver', href: 'https://x.example/a?b="c"' } });
+  assert.ok(!html.includes('<script>'));
+  assert.ok(html.includes('OC &lt;1&gt;'));
+  assert.ok(html.includes('href="https://x.example/a?b=&quot;c&quot;"'));
 });

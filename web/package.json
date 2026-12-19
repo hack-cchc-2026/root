@@ -14,7 +14,8 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
-    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
     "@internationalized/date": "^3.12.4",
     "@lucide/svelte": "^1.94.0",
     "@sveltejs/adapter-static": "^4.0.1",

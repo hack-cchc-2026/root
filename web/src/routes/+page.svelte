@@ -2,9 +2,7 @@
   import { onMount } from 'svelte';
   import type { InferResponseType } from 'hono/client';
   import { api } from '#lib/api.ts';
-  import { Badge, type BadgeVariant } from '#lib/components/ui/badge/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
-  import * as Card from '#lib/components/ui/card/index.js';
   import * as Collapsible from '#lib/components/ui/collapsible/index.js';
   import TruckMap from '#lib/components/truck-map.svelte';
   import lateRebar from '../../../data/routes/late-rebar.json';
@@ -48,18 +46,14 @@
   const clock = $derived(data ? (data.replay.active ? data.replay.sim_now : data.now) : null);
   const dayStart = $derived(clock == null ? 0 : localMidnight(clock) + DAY_START_H * 3600);
   const movingTrucks = $derived(data?.trucks.filter((t) => t.position) ?? []);
+  const truck = $derived(movingTrucks[0] ?? null);
   // Planned road geometry of the demo route (scripts/snap_route.py); one route for now.
   const routePath = lateRebar.path as [number, number][];
-  const mapTruck = $derived.by(() => {
-    const t = movingTrucks[0];
-    if (!t?.position) return null;
-    return {
-      lat: t.position.lat,
-      lon: t.position.lon,
-      atRisk: t.status === 'at_risk',
-      label: `${t.order_id} · ETA ${hhmm(t.eta_ts)}`,
-    };
-  });
+  const mapTruck = $derived(
+    truck?.position
+      ? { lat: truck.position.lat, lon: truck.position.lon, atRisk: truck.status === 'at_risk', label: `${truck.order_id}, llega ${hhmm(truck.eta_ts)}` }
+      : null,
+  );
 
   /** Bearer for operator actions: asked once, kept in this browser only. */
   async function admin(path: '/api/replay/start' | '/api/reset', body?: object) {
@@ -90,20 +84,30 @@
   /** Position on the 08:00–17:00 agenda, in percent (clamped). */
   const pct = (ts: number) => Math.min(100, Math.max(0, ((ts - dayStart) / (DAY_HOURS * 3600)) * 100));
 
-  const STATUS: Record<string, { label: string; variant: BadgeVariant }> = {
-    pending: { label: 'Sin posición', variant: 'outline' },
-    on_time: { label: 'A tiempo', variant: 'secondary' },
-    at_risk: { label: 'En riesgo', variant: 'destructive' },
-    at_gate: { label: 'En portón', variant: 'default' },
-    arrived: { label: 'Llegó', variant: 'default' },
-    open: { label: 'Abierta', variant: 'outline' },
-    released: { label: 'Liberada', variant: 'default' },
+  // Safety-sign tones: red = at risk/late, yellow = waiting for a person, green = done/on time, blue = now/info.
+  const TONE = {
+    risk: 'bg-risk text-white',
+    warn: 'bg-warn text-graphite',
+    safe: 'bg-safe text-white',
+    info: 'bg-info text-white',
+    idle: 'border border-input text-muted-foreground',
+  } as const;
+  type Tone = keyof typeof TONE;
+
+  const STATUS: Record<string, { label: string; tone: Tone }> = {
+    pending: { label: 'Sin posición', tone: 'idle' },
+    on_time: { label: 'A tiempo', tone: 'safe' },
+    at_risk: { label: 'En riesgo', tone: 'risk' },
+    at_gate: { label: 'En la obra', tone: 'info' },
+    arrived: { label: 'Llegó', tone: 'safe' },
+    open: { label: 'Abierta', tone: 'idle' },
+    released: { label: 'Liberada', tone: 'safe' },
   };
 
-  const PROPOSAL: Record<string, { label: string; variant: BadgeVariant }> = {
-    pending: { label: 'Esperando aprobación', variant: 'secondary' },
-    approved: { label: 'Aprobada', variant: 'default' },
-    rejected: { label: 'Rechazada', variant: 'destructive' },
+  const PROPOSAL: Record<string, { label: string; tone: Tone }> = {
+    pending: { label: 'Esperando al jefe de obra', tone: 'warn' },
+    approved: { label: 'Aprobada', tone: 'safe' },
+    rejected: { label: 'Rechazada', tone: 'idle' },
   };
 
   /** On-time share in whole percent; null with no deliveries yet. */
@@ -121,17 +125,17 @@
     switch (e.type) {
       case 'restriction_status':
         return d.reason === 'no_position'
-          ? `${d.order_id}: ${label(d.from)} → ${label(d.to)} (camión sin posición antes de la ventana)`
-          : `${d.order_id}: ${label(d.from)} → ${label(d.to)} (ETA ${hhmm(d.eta_ts as number)}, atraso ${d.delay_min} min)`;
+          ? `${d.order_id}: ${label(d.from)} a ${label(d.to)} (camión sin posición antes de la ventana)`
+          : `${d.order_id}: ${label(d.from)} a ${label(d.to)} (llega ${hhmm(d.eta_ts as number)}, ${d.delay_min} min de atraso)`;
       case 'arrival':
-        return `${d.order_id}: ${d.via === 'qr' ? 'llegada confirmada por QR' : 'llegó al portón'} (${d.truck_id}) · ${d.on_time ? 'a tiempo' : `${d.delay_min} min tarde`}`;
+        return `${d.order_id}: ${d.via === 'qr' ? 'llegada confirmada por QR' : 'llegó al portón'}, ${d.on_time ? 'a tiempo' : `${d.delay_min} min tarde`}`;
       case 'proposal_created':
-        return `${d.order_id}: propuesta ${d.proposal_id} · ${d.summary}`;
+        return `${d.order_id}: propuesta ${d.proposal_id}. ${d.summary}`;
       case 'approval_mail_sent':
         return `${d.order_id}: correo de aprobación enviado al jefe de obra`;
       case 'proposal_approved':
       case 'proposal_rejected':
-        return `${d.order_id}: propuesta ${d.proposal_id} ${e.type === 'proposal_approved' ? 'APROBADA' : 'rechazada'}${d.comment ? ` · «${d.comment}»` : ''}`;
+        return `${d.order_id}: propuesta ${d.proposal_id} ${e.type === 'proposal_approved' ? 'aprobada' : 'rechazada'}${d.comment ? `, «${d.comment}»` : ''}`;
       case 'notify_supplier':
         return `${d.order_id}: aviso al proveedor enviado`;
       case 'notify_foreman':
@@ -144,7 +148,7 @@
         return `correo simulado (sin Gmail) a ${d.to}: ${d.subject}`;
       case 'agent_tool': {
         const r = (d.result ?? {}) as Record<string, unknown>;
-        return `agente → ${d.tool}${r.error ? ` (error: ${r.error})` : ''}`;
+        return `agente usa ${d.tool}${r.error ? ` (error: ${r.error})` : ''}`;
       }
       case 'agent_done':
         return `agente: ${d.summary}`;
@@ -157,225 +161,252 @@
   }
 </script>
 
+{#snippet chip(text: string, tone: Tone)}
+  <span class={['inline-flex shrink-0 items-center rounded-sm px-2 py-0.5 text-sm font-semibold', TONE[tone]]}>{text}</span>
+{/snippet}
+
 <svelte:head><title>ObraPulse · Panel</title></svelte:head>
 
-<main class="mx-auto flex max-w-7xl flex-col gap-4 p-6 text-lg">
-  <header class="flex flex-wrap items-center gap-4">
-    <h1 class="text-2xl font-semibold">ObraPulse</h1>
-    <span class="font-mono text-4xl tabular-nums" aria-label="Hora simulada">{hhmm(clock)}</span>
-    {#if data?.replay.active}
-      <Badge variant={data.replay.done ? 'outline' : 'default'}>
-        Replay {data.replay.route} · {data.replay.progress}/{data.replay.total}{data.replay.done ? ' · terminado' : ''}
-      </Badge>
-    {:else}
-      <Badge variant="outline">Replay detenido</Badge>
-    {/if}
-    {#if error}<span class="text-destructive text-sm" role="alert">{error}</span>{/if}
-    <div class="ml-auto flex gap-2">
-      <Button disabled={busy} onclick={() => admin('/api/replay/start', { route: 'late-rebar' })}>Iniciar demo</Button>
-      <Button variant="outline" disabled={busy} onclick={() => admin('/api/reset')}>Reiniciar</Button>
+<main class="mx-auto flex max-w-[1600px] flex-col gap-5 p-6 text-lg">
+  <header class="border-graphite flex flex-wrap items-end gap-x-8 gap-y-3 border-b-4 pb-3">
+    <div>
+      <p class="font-display text-4xl leading-none font-bold tracking-tight">ObraPulse</p>
+      <p class="text-muted-foreground text-base">{data?.site?.name ?? 'Obra'}, despachos críticos del día</p>
+    </div>
+    <time class="font-display text-6xl leading-none font-semibold" aria-label="Hora de la obra">{hhmm(clock)}</time>
+    <p class="text-muted-foreground pb-1 text-base">
+      {#if data?.replay.active}
+        {data.replay.done ? 'Flota simulada: recorrido terminado' : 'Flota simulada en curso (30x)'}
+      {:else}
+        Flota simulada detenida
+      {/if}
+    </p>
+    {#if error}<p class="text-risk pb-1 text-base font-semibold" role="alert">{error}</p>{/if}
+    <div class="ml-auto flex gap-2 pb-1">
+      <Button size="lg" disabled={busy} onclick={() => admin('/api/replay/start', { route: 'late-rebar' })}>Iniciar demo</Button>
+      <Button size="lg" variant="outline" disabled={busy} onclick={() => admin('/api/reset')}>Reiniciar</Button>
     </div>
   </header>
 
   {#if data}
-    <Card.Root>
-      <Card.Header><Card.Title>Agenda del día</Card.Title></Card.Header>
-      <Card.Content class="flex flex-col gap-2">
-        <div class="text-muted-foreground relative ml-20 h-5 text-xs">
-          {#each Array.from({ length: DAY_HOURS + 1 }, (_, i) => i) as i (i)}
-            <span class="absolute -translate-x-1/2" style:left="{(i / DAY_HOURS) * 100}%">{String(DAY_START_H + i).padStart(2, '0')}:00</span>
-          {/each}
-        </div>
+    <section class="bg-card rounded-md p-5" aria-labelledby="agenda-h">
+      <div class="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+        <h2 id="agenda-h" class="font-display text-2xl font-semibold">Agenda de grúa y portón</h2>
+        <ul class="text-muted-foreground flex flex-wrap gap-x-4 text-sm">
+          <li class="flex items-center gap-1.5"><span class="bg-graphite size-3 rounded-sm"></span>Descarga programada</li>
+          <li class="flex items-center gap-1.5"><span class="bg-risk size-3 rounded-sm"></span>En riesgo</li>
+          <li class="flex items-center gap-1.5"><span class="bg-safe size-3 rounded-sm"></span>Liberada</li>
+          <li class="flex items-center gap-1.5"><span class="border-muted-foreground size-3 rounded-sm border border-dashed"></span>Libre</li>
+          <li class="flex items-center gap-1.5"><span class="border-risk h-3 border-l-2 border-dashed"></span>Llegada estimada</li>
+          <li class="flex items-center gap-1.5"><span class="bg-info h-3 w-0.5"></span>Ahora</li>
+        </ul>
+      </div>
+      <div class="text-muted-foreground relative ml-20 h-5 text-sm">
+        {#each Array.from({ length: DAY_HOURS + 1 }, (_, i) => i) as i (i)}
+          <span class="font-display absolute -translate-x-1/2" style:left="{(i / DAY_HOURS) * 100}%">{String(DAY_START_H + i).padStart(2, '0')}:00</span>
+        {/each}
+      </div>
+      <div class="flex flex-col gap-2">
         {#each RESOURCES as r (r.key)}
           <div class="flex items-center gap-2">
-            <span class="w-18 text-sm font-medium">{r.label}</span>
-            <div class="bg-muted relative h-12 flex-1 rounded-md">
+            <span class="w-18 text-base font-semibold">{r.label}</span>
+            <div class="bg-muted relative h-14 flex-1 rounded-sm">
               {#each data.windows.filter((w) => w.resource === r.key) as w (w.id)}
                 <div
                   class={[
-                    'absolute inset-y-1 overflow-hidden rounded px-1 text-xs leading-tight',
+                    'absolute inset-y-1 overflow-hidden rounded-sm px-1.5 py-0.5 leading-tight',
                     w.restriction === 'at_risk'
-                      ? 'bg-destructive text-white'
-                      : w.status === 'free'
-                        ? 'border-muted-foreground/40 border border-dashed'
-                        : 'bg-primary text-primary-foreground',
+                      ? 'bg-risk text-white'
+                      : w.restriction === 'released'
+                        ? 'bg-safe text-white'
+                        : w.status === 'free'
+                          ? 'border-muted-foreground/50 text-muted-foreground border border-dashed'
+                          : 'bg-graphite text-white',
                   ]}
                   style:left="{pct(w.start_at)}%"
                   style:width="{pct(w.end_at) - pct(w.start_at)}%"
                   title="{hhmm(w.start_at)}–{hhmm(w.end_at)}"
                 >
-                  {w.order_id ?? 'Libre'}<br />{w.material ?? ''}
+                  <span class="font-display block text-base font-semibold">{w.order_id ?? 'Libre'}</span>
+                  <span class="block truncate text-xs">{w.material ?? ''}</span>
                 </div>
               {/each}
               {#each movingTrucks.filter((t) => t.eta_ts && data!.windows.some((w) => w.resource === r.key && w.order_id === t.order_id)) as t (t.truck_id)}
-                <div class="border-destructive absolute inset-y-0 border-l-2 border-dashed" style:left="{pct(t.eta_ts!)}%" title="ETA {t.order_id} {hhmm(t.eta_ts)}"></div>
+                <div class="border-risk absolute inset-y-0 border-l-2 border-dashed" style:left="{pct(t.eta_ts!)}%" title="Llegada estimada {t.order_id} {hhmm(t.eta_ts)}"></div>
               {/each}
-              <div class="absolute inset-y-0 w-0.5 bg-blue-600" style:left="{pct(clock!)}%" aria-hidden="true"></div>
+              <div class="bg-info absolute inset-y-0 w-0.5" style:left="{pct(clock!)}%" aria-hidden="true"></div>
             </div>
           </div>
         {/each}
-        <p class="text-muted-foreground text-xs">Rojo: OC en riesgo · línea punteada: ETA del camión · línea azul: ahora</p>
-      </Card.Content>
-    </Card.Root>
+      </div>
+    </section>
 
-    <div class="grid gap-4 md:grid-cols-2">
-      <div class="flex flex-col gap-4">
-        {#if data.site}
-          <Card.Root>
-            <Card.Header>
-              <Card.Title>Seguimiento</Card.Title>
-              <Card.Description>Posición desde la flota GPS del proveedor (demo: flota simulada)</Card.Description>
-            </Card.Header>
-            <Card.Content>
-              <TruckMap site={data.site} path={routePath} truck={mapTruck} />
-            </Card.Content>
-          </Card.Root>
-        {/if}
-        {#each movingTrucks as t (t.truck_id)}
-          {@const s = STATUS[t.status]}
-          <Card.Root class={t.status === 'at_risk' ? 'ring-destructive ring-2' : ''}>
-            <Card.Header>
-              <Card.Title>Camión {t.vehicle_id} · {t.order_id}</Card.Title>
-              <Card.Description>{t.material} · {t.supplier}</Card.Description>
-              <Card.Action><Badge variant={s.variant}>{s.label}</Badge></Card.Action>
-            </Card.Header>
-            <Card.Content>
-              <dl class="grid grid-cols-2 gap-x-6 gap-y-2">
-                <dt class="text-muted-foreground text-sm">ETA</dt>
-                <dd class="font-mono text-2xl tabular-nums">{hhmm(t.eta_ts)}</dd>
-                <dt class="text-muted-foreground text-sm">Ventana</dt>
-                <dd class="font-mono tabular-nums">{hhmm(t.window_start)}–{hhmm(t.window_end)}</dd>
-                <dt class="text-muted-foreground text-sm">Atraso</dt>
-                <dd class={['font-mono text-2xl tabular-nums', (t.delay_min ?? 0) > 0 && 'text-destructive']}>
-                  {t.delay_min == null ? '—' : `${t.delay_min > 0 ? '+' : ''}${t.delay_min} min`}
-                </dd>
-                <dt class="text-muted-foreground text-sm">Velocidad</dt>
-                <dd class="font-mono tabular-nums">{t.position?.speed_kmh ?? '—'} km/h</dd>
-                <dt class="text-muted-foreground text-sm">Distancia</dt>
-                <dd class="font-mono tabular-nums">{t.position?.distance_km.toFixed(1)} km</dd>
+    <div class="grid gap-5 lg:grid-cols-12">
+      <div class="flex flex-col gap-5 lg:col-span-7">
+        <section class="bg-card overflow-hidden rounded-md" aria-labelledby="truck-h">
+          {#if truck}
+            {@const s = STATUS[truck.status]}
+            {#if truck.status === 'at_risk'}
+              <div class="caution h-3" aria-hidden="true"></div>
+            {/if}
+            <div class="flex flex-wrap items-start gap-x-4 gap-y-1 px-5 pt-4">
+              <div class="min-w-0 flex-1">
+                <h2 id="truck-h" class="font-display text-3xl leading-tight font-semibold">{truck.material}</h2>
+                <p class="text-muted-foreground text-base">{truck.order_id}, {truck.supplier}. Camión {truck.vehicle_id}</p>
+              </div>
+              {@render chip(s.label, s.tone)}
+            </div>
+            {#if truck.status === 'at_risk' && truck.delay_min}
+              <p class="text-risk font-display px-5 pt-2 text-2xl font-semibold">
+                Llega {truck.delay_min} min tarde a su ventana de {hhmm(truck.window_start)}
+              </p>
+            {/if}
+            <div class="grid gap-5 p-5 md:grid-cols-[1fr_12rem]">
+              {#if data.site}
+                <TruckMap site={data.site} path={routePath} truck={mapTruck} />
+              {/if}
+              <dl class="grid grid-cols-2 content-start gap-x-4 gap-y-3 md:grid-cols-1">
+                <div>
+                  <dt class="text-muted-foreground text-sm">Llegada estimada</dt>
+                  <dd class="font-display text-5xl leading-none font-semibold">{hhmm(truck.eta_ts)}</dd>
+                </div>
+                <div>
+                  <dt class="text-muted-foreground text-sm">Atraso</dt>
+                  <dd class={['font-display text-5xl leading-none font-semibold', (truck.delay_min ?? 0) > 0 && 'text-risk']}>
+                    {truck.delay_min == null ? '—' : truck.delay_min > 0 ? `+${truck.delay_min}` : '0'}<span class="text-2xl"> min</span>
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-muted-foreground text-sm">Ventana</dt>
+                  <dd class="font-display text-2xl font-semibold">{hhmm(truck.window_start)}–{hhmm(truck.window_end)}</dd>
+                </div>
+                <div>
+                  <dt class="text-muted-foreground text-sm">Distancia y velocidad</dt>
+                  <dd class="font-display text-2xl font-semibold">{truck.position?.distance_km.toFixed(1)} km, {truck.position?.speed_kmh ?? '—'} km/h</dd>
+                </div>
               </dl>
-            </Card.Content>
-          </Card.Root>
-        {:else}
-          <Card.Root>
-            <Card.Content class="text-muted-foreground">Ningún camión en ruta. Pulsa «Iniciar demo».</Card.Content>
-          </Card.Root>
-        {/each}
+            </div>
+            <p class="text-muted-foreground border-t px-5 py-2 text-sm">Posición desde la flota GPS del proveedor. En la demo, flota simulada sobre calles reales.</p>
+          {:else}
+            <div class="p-5">
+              <h2 id="truck-h" class="font-display text-3xl font-semibold">Ningún camión en ruta</h2>
+              <p class="text-muted-foreground">Pulsa Iniciar demo para seguir el despacho del fierro desde Colina.</p>
+            </div>
+          {/if}
+        </section>
 
-        <Card.Root>
-          <Card.Header><Card.Title>Propuestas del agente</Card.Title></Card.Header>
-          <Card.Content>
-            <ul class="flex flex-col gap-4">
-              {#each data.proposals as p (p.id)}
-                {@const s = PROPOSAL[p.status]}
-                <li class={['flex flex-col gap-1 rounded-md p-2', p.status === 'pending' && 'ring-2 ring-amber-500']}>
-                  <div class="flex items-center gap-3">
-                    <Badge variant={s.variant}>{s.label}</Badge>
-                    <span class="font-medium">{p.order_id}</span>
-                    <span class="text-muted-foreground ml-auto font-mono text-sm tabular-nums">
-                      {hhmm(p.created_at)}{p.decided_at ? ` → ${hhmm(p.decided_at)}` : ''}
+        <section aria-labelledby="prop-h">
+          <h2 id="prop-h" class="font-display mb-2 text-2xl font-semibold">Propuestas del agente</h2>
+          <ul class="flex flex-col gap-3">
+            {#each data.proposals as p (p.id)}
+              {@const s = PROPOSAL[p.status]}
+              <li class={['bg-card overflow-hidden rounded-md', p.status === 'approved' && 'border-safe border-l-8']}>
+                {#if p.status === 'pending'}<div class="caution h-2" aria-hidden="true"></div>{/if}
+                <div class="flex flex-col gap-2 p-4">
+                  <div class="flex flex-wrap items-center gap-3">
+                    {@render chip(s.label, s.tone)}
+                    <span class="font-display text-xl font-semibold">{p.order_id}</span>
+                    <span class="font-display text-muted-foreground ml-auto text-base">
+                      Propuesta a las {hhmm(p.created_at)}{p.decided_at ? `, decidida a las ${hhmm(p.decided_at)}` : ''}
                     </span>
                   </div>
-                  <ul class="list-disc pl-5 text-base">
+                  <ul class="flex flex-col gap-1 text-xl">
                     {#if p.new_start != null}
-                      <li>Mover la descarga a <strong class="tabular-nums">{hhmm(p.new_start)}–{hhmm(p.new_end)}</strong></li>
+                      <li>Mover la descarga a <strong class="font-display font-semibold">{hhmm(p.new_start)}–{hhmm(p.new_end)}</strong></li>
                     {/if}
                     {#each p.crew_text?.split('; ') ?? [] as change (change)}
                       <li>{change}</li>
                     {/each}
                   </ul>
-                  {#if p.summary}<p class="text-muted-foreground text-sm">{p.summary}</p>{/if}
+                  {#if p.summary}<p class="text-muted-foreground max-w-[75ch] text-base">{p.summary}</p>{/if}
                   {#if p.status === 'approved'}
-                    <p class="text-sm">El agente avisa al proveedor y al capataz.</p>
+                    <p class="text-base font-medium">El agente avisa al proveedor y al capataz.</p>
                   {:else if p.status === 'rejected'}
-                    <p class="text-sm">No se avisa a nadie; sube el margen de alerta del proveedor.</p>
+                    <p class="text-base font-medium">No se avisa a nadie. Sube 5 min el margen de alerta de este proveedor.</p>
                   {/if}
-                  {#if p.comment}<p class="text-muted-foreground text-sm">«{p.comment}»</p>{/if}
-                </li>
-              {:else}
-                <li class="text-muted-foreground">Sin propuestas. El agente propone cuando una OC queda en riesgo.</li>
-              {/each}
-            </ul>
-          </Card.Content>
-        </Card.Root>
+                  {#if p.comment}<p class="text-muted-foreground text-base">«{p.comment}»</p>{/if}
+                </div>
+              </li>
+            {:else}
+              <li class="text-muted-foreground text-base">Sin propuestas. El agente propone un plan cuando una OC queda en riesgo.</li>
+            {/each}
+          </ul>
+        </section>
       </div>
 
-      <div class="flex flex-col gap-4">
-        <Card.Root>
-          <Card.Header><Card.Title>Restricciones</Card.Title></Card.Header>
-          <Card.Content>
-            <ul class="flex flex-col gap-2">
-              {#each data.restrictions as r (r.id)}
-                {@const s = STATUS[r.status]}
-                <li class="flex items-center gap-3">
-                  <Badge variant={s.variant}>{s.label}</Badge>
-                  <span class="font-medium">{r.order_id}</span>
-                  <span class="text-muted-foreground truncate text-sm">{r.material} → {r.activity ?? '—'} ({hhmm(r.activity_start)})</span>
-                </li>
-              {/each}
-            </ul>
-          </Card.Content>
-        </Card.Root>
+      <div class="flex flex-col gap-6 lg:col-span-5">
+        <section aria-labelledby="res-h">
+          <h2 id="res-h" class="font-display mb-2 text-2xl font-semibold">Restricciones de la semana</h2>
+          <ul class="divide-border bg-card divide-y rounded-md">
+            {#each data.restrictions as r (r.id)}
+              {@const s = STATUS[r.status]}
+              <li class="flex items-center gap-3 px-4 py-3">
+                <span class="font-display w-20 text-xl font-semibold">{r.order_id}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate">{r.material}</span>
+                  <span class="text-muted-foreground block truncate text-sm">Para {r.activity ?? '—'}, desde las {hhmm(r.activity_start)}</span>
+                </span>
+                {@render chip(s.label, s.tone)}
+              </li>
+            {/each}
+          </ul>
+        </section>
 
-        <Card.Root>
-          <Card.Header>
-            <Card.Title>Puntualidad de proveedores</Card.Title>
-            <Card.Description>Llegadas antes del inicio de la ventana · margen de alerta</Card.Description>
-          </Card.Header>
-          <Card.Content>
-            <ul class="flex flex-col gap-3">
-              {#each data.suppliers as s (s.id)}
-                {@const pctOk = punctuality(s)}
-                <li class="flex flex-col gap-1">
-                  <div class="flex items-baseline gap-3">
-                    <span class="truncate font-medium">{s.name}</span>
-                    <span class="ml-auto font-mono tabular-nums">{pctOk == null ? '—' : `${pctOk}%`}</span>
-                  </div>
-                  <div
-                    class="bg-muted h-2 overflow-hidden rounded-full"
-                    role="meter"
-                    aria-label="Puntualidad {s.name}"
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-valuenow={pctOk ?? 0}
-                  >
-                    <div class={['h-full', (pctOk ?? 0) < 70 ? 'bg-destructive' : 'bg-primary']} style:width="{pctOk ?? 0}%"></div>
-                  </div>
-                  <span class="text-muted-foreground text-sm">
-                    {s.on_time} a tiempo · {s.late} tarde · alerta con {s.alert_margin_min} min de margen
-                  </span>
-                </li>
-              {/each}
-            </ul>
-          </Card.Content>
-        </Card.Root>
+        <section aria-labelledby="sup-h">
+          <h2 id="sup-h" class="font-display text-2xl font-semibold">Puntualidad de proveedores</h2>
+          <p class="text-muted-foreground mb-2 text-sm">Llegadas antes del inicio de la ventana comprometida</p>
+          <ul class="bg-card flex flex-col gap-4 rounded-md p-4">
+            {#each data.suppliers as s (s.id)}
+              {@const ok = punctuality(s)}
+              <li class="flex flex-col gap-1">
+                <div class="flex items-baseline gap-3">
+                  <span class="truncate font-medium">{s.name}</span>
+                  <span class={['font-display ml-auto text-2xl font-semibold', (ok ?? 100) < 70 && 'text-risk']}>{ok == null ? '—' : `${ok}%`}</span>
+                </div>
+                <div
+                  class="bg-muted h-2.5 overflow-hidden rounded-sm"
+                  role="meter"
+                  aria-label="Puntualidad {s.name}"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={ok ?? 0}
+                >
+                  <div class={['h-full', (ok ?? 0) < 70 ? 'bg-risk' : 'bg-graphite']} style:width="{ok ?? 0}%"></div>
+                </div>
+                <span class="text-muted-foreground text-sm">
+                  {s.on_time} a tiempo, {s.late} tarde. Alerta con {s.alert_margin_min} min de margen.
+                </span>
+              </li>
+            {/each}
+          </ul>
+        </section>
       </div>
     </div>
 
     <Collapsible.Root>
-      <Card.Root>
-        <Card.Header>
-          <Card.Title>Bitácora ({data.events.length})</Card.Title>
-          <Card.Action>
-            <Collapsible.Trigger>
-              {#snippet child({ props })}
-                <Button variant="ghost" size="sm" {...props}>Mostrar / ocultar</Button>
-              {/snippet}
-            </Collapsible.Trigger>
-          </Card.Action>
-        </Card.Header>
+      <section class="bg-card rounded-md p-4" aria-labelledby="log-h">
+        <div class="flex items-center gap-3">
+          <h2 id="log-h" class="font-display text-2xl font-semibold">Bitácora</h2>
+          <span class="text-muted-foreground text-base">{data.events.length} eventos recientes</span>
+          <Collapsible.Trigger>
+            {#snippet child({ props })}
+              <Button variant="outline" size="sm" class="ml-auto" {...props}>Mostrar u ocultar</Button>
+            {/snippet}
+          </Collapsible.Trigger>
+        </div>
         <Collapsible.Content>
-          <Card.Content>
-            <ol class="flex flex-col gap-1 font-mono text-sm">
-              {#each data.events as e (e.id)}
-                <li><span class="text-muted-foreground">{hhmm(e.ts)} · {e.actor}</span> {describe(e)}</li>
-              {:else}
-                <li class="text-muted-foreground">Sin eventos todavía.</li>
-              {/each}
-            </ol>
-          </Card.Content>
+          <ol class="mt-3 flex flex-col gap-1.5 text-base">
+            {#each data.events as e (e.id)}
+              <li class="flex gap-3">
+                <span class="font-display text-muted-foreground w-12 shrink-0">{hhmm(e.ts)}</span>
+                <span>{describe(e)}</span>
+              </li>
+            {:else}
+              <li class="text-muted-foreground">Sin eventos todavía.</li>
+            {/each}
+          </ol>
         </Collapsible.Content>
-      </Card.Root>
+      </section>
     </Collapsible.Root>
   {:else if !error}
     <p class="text-muted-foreground">Conectando con la API…</p>

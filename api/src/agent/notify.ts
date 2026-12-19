@@ -2,8 +2,10 @@
 // The guard lives here, in code, not in the prompt. Data (window, crew) comes from the approved plan, never from
 // the model's input, so the agent cannot announce something different from what was approved.
 
-/** Same shape as sendGmailMessage's input (feat/agente agent/gmail.ts), so U1 plugs in directly. */
-export type SendMail = (input: { to: string; subject: string; textBody: string }) => Promise<{ messageId: string }>;
+import type { MailContent } from '../mail/template.ts';
+
+/** textBody always goes; `html` is the structured HTML version (without it the mailer wraps textBody). */
+export type SendMail = (input: { to: string; subject: string; textBody: string; html?: MailContent }) => Promise<{ messageId: string }>;
 
 export type Plan = { new_window_id?: number; crew_changes?: { crew_id: string; activity_id: string }[]; summary?: string };
 

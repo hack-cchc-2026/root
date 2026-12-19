@@ -155,7 +155,29 @@ export async function sendApprovalEmail(db: D1Database, send: SendMail, proposal
     '',
     'Nada se avisa al proveedor ni al capataz hasta que apruebes.',
   ];
-  const { messageId } = await send({ to: manager_email, subject: `Aprobar: ${v.order_id} ${late}, ${move}`, textBody: lines.join('\n') });
+  const approveUrl = `${appUrl.replace(/\/$/, '')}/approve/${token}`;
+  const plan = [
+    ...(v.new_start != null ? [`Mover la descarga a ${hhmm(v.new_start)}–${hhmm(v.new_end)}`] : []),
+    ...v.crew_changes.map((c) => `${c.crew} (${c.foreman}) pasa a ${c.activity}`),
+  ];
+  const { messageId } = await send({
+    to: manager_email,
+    subject: `Aprobar: ${v.order_id} ${late}, ${move}`,
+    textBody: lines.join('\n'),
+    html: {
+      title: `${v.material} para ${v.order_id}`,
+      alert: v.delay_min ? `Llega ${v.delay_min} min tarde` : 'En riesgo',
+      facts: [
+        ['Proveedor', v.supplier],
+        ['Llegada estimada', hhmm(v.eta_ts)],
+        ['Ventana comprometida', `${hhmm(v.old_start)}–${hhmm(v.old_end)}`],
+      ],
+      list: { heading: 'El agente propone', items: plan },
+      paragraphs: [v.summary],
+      cta: { label: 'Revisar y decidir', href: approveUrl },
+      note: 'No se avisa al proveedor ni al capataz hasta que apruebes.',
+    },
+  });
   await db
     .prepare("INSERT INTO events (ts, actor, type, detail_json) VALUES (?, 'agent', 'approval_mail_sent', ?)")
     .bind(now, JSON.stringify({ proposal_id, order_id: v.order_id, message_id: messageId }))

@@ -47,7 +47,7 @@ export async function getDashboard(db: D1Database, now: number) {
     db.prepare(
       `SELECT p.id, p.order_id, p.kind, p.status, p.created_at, p.decided_at, p.comment, json_extract(p.plan_json, '$.summary') AS summary,
               nw.start_at AS new_start, nw.end_at AS new_end,
-              (SELECT group_concat(c.name || ' → ' || a.name, '; ')
+              (SELECT group_concat(c.name || ' pasa a ' || a.name, '; ')
                FROM json_each(p.plan_json, '$.crew_changes') j
                JOIN crews c ON c.id = json_extract(j.value, '$.crew_id')
                JOIN activities a ON a.id = json_extract(j.value, '$.activity_id')) AS crew_text

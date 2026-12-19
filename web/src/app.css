@@ -1,35 +1,48 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn-svelte/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow-condensed/500.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
 
 @custom-variant dark (&:is(.dark *));
 
 :root {
-	--background: oklch(1 0 0);
-	--foreground: oklch(0.145 0 0);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.145 0 0);
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.145 0 0);
-	--primary: oklch(0.205 0 0);
-	--primary-foreground: oklch(0.985 0 0);
-	--secondary: oklch(0.97 0 0);
-	--secondary-foreground: oklch(0.205 0 0);
-	--muted: oklch(0.97 0 0);
-	--muted-foreground: oklch(0.556 0 0);
-	--accent: oklch(0.97 0 0);
-	--accent-foreground: oklch(0.205 0 0);
-	--destructive: oklch(0.577 0.245 27.325);
-	--border: oklch(0.922 0 0);
-	--input: oklch(0.922 0 0);
-	--ring: oklch(0.708 0 0);
+	/* Safety-sign semantics (ISO 7010 / NCh): each color means one state, nothing else. */
+	--concrete: #eceeec;
+	--graphite: #1d252c;
+	--risk: #c8102e; /* red, prohibition: at risk, late */
+	--warn: #f6c400; /* yellow, warning: waiting for a decision */
+	--safe: #00843d; /* green, safe condition: approved, released, on time */
+	--info: #005eb8; /* blue, mandatory: now, the site */
+
+	--background: var(--concrete);
+	--foreground: var(--graphite);
+	--card: #ffffff;
+	--card-foreground: var(--graphite);
+	--popover: #ffffff;
+	--popover-foreground: var(--graphite);
+	--primary: var(--graphite);
+	--primary-foreground: #ffffff;
+	--secondary: #e1e4e2;
+	--secondary-foreground: var(--graphite);
+	--muted: #e1e4e2;
+	--muted-foreground: #5b6670;
+	--accent: #e1e4e2;
+	--accent-foreground: var(--graphite);
+	--destructive: var(--risk);
+	--border: #d5d9d7;
+	--input: #c9cecb;
+	--ring: var(--info);
 	--chart-1: oklch(0.87 0 0);
 	--chart-2: oklch(0.556 0 0);
 	--chart-3: oklch(0.439 0 0);
 	--chart-4: oklch(0.371 0 0);
 	--chart-5: oklch(0.269 0 0);
-	--radius: 0.625rem;
+	--radius: 0.375rem;
 	--sidebar: oklch(0.985 0 0);
 	--sidebar-foreground: oklch(0.145 0 0);
 	--sidebar-primary: oklch(0.205 0 0);
@@ -75,7 +88,14 @@
 }
 
 @theme inline {
-	--font-sans: 'Geist Variable', sans-serif;
+	--font-sans: 'Barlow', 'Helvetica Neue', Arial, sans-serif;
+	--font-display: 'Barlow Condensed', 'Barlow', sans-serif;
+	--color-graphite: var(--graphite);
+	--color-concrete: var(--concrete);
+	--color-risk: var(--risk);
+	--color-warn: var(--warn);
+	--color-safe: var(--safe);
+	--color-info: var(--info);
 	--color-sidebar-ring: var(--sidebar-ring);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -125,5 +145,16 @@
 	}
 	html {
 		@apply font-sans;
+	}
+}
+
+/* Caution tape: the one loud element, only where a person has to act or a delivery is at risk. */
+@utility caution {
+	background: repeating-linear-gradient(135deg, var(--warn) 0 14px, var(--graphite) 14px 28px);
+}
+
+@layer base {
+	.font-display {
+		font-variant-numeric: tabular-nums;
 	}
 }
