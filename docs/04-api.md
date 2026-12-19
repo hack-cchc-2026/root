@@ -113,17 +113,19 @@ Herramientas (entradas = `input_schema` de Claude):
 | `buscar_ventana_libre` | `{ date, resource: 'crane'\|'gate' }` | `{ windows: [{ id, start_at, end_at }] }` |
 | `proponer_plan` | `{ order_id, new_window_id?, crew_changes?: [{ crew_id, activity_id }], summary }` | `{ proposal_id, token }` |
 | `enviar_correo_aprobacion` | `{ proposal_id }` | `{ ok, message_id }` |
-| `notificar_proveedor` | `{ order_id, new_window_id }` | `{ ok, message_id }` (falla si no hay propuesta aprobada) |
-| `notificar_capataz` | `{ crew_id, change }` | `{ ok, message_id }` (ídem) |
+| `notificar_proveedor` | `{ proposal_id, message }` | `{ ok, message_id }` · `{ ok: false, error }` si la propuesta no está `approved` o no mueve la ventana |
+| `notificar_capataz` | `{ proposal_id, crew_id, message }` | ídem; además falla si la cuadrilla no está en `crew_changes` del plan |
 | `liberar_restriccion` | `{ order_id }` | `{ ok }` |
 | `registrar_cumplimiento` | `{ truck_id }` | `{ arrival_id, delay_min, on_time }` |
 | `actualizar_puntaje_proveedor` | `{ supplier_id }` | `{ on_time_pct }` |
+
+Avisos a terceros (`api/src/agent/notify.ts`, B7): la regla vive en código. Las herramientas reciben `proposal_id` y toman la ventana y la cuadrilla **del plan aprobado** (`plan_json`: `{ new_window_id?, crew_changes?: [{ crew_id, activity_id }], summary }`), no de la entrada del modelo; Claude solo redacta `message`. Un intento bloqueado no envía nada y queda en `events` (`notification_blocked`); un aviso enviado queda como `notify_supplier` / `notify_foreman`. El envío se inyecta (`SendMail`, misma forma que `sendGmailMessage`).
 
 Reglas de cálculo:
 - ETA = ahora + distancia restante (línea recta × 1,3 como aproximación de ruta) ÷ velocidad media de las últimas 5 posiciones (mínimo 15 km/h para no dividir por ~0). Dentro de la geocerca = llegó. Implementado en `api/src/lib/eta.ts`.
 - Conflictos (`detectConflicts`): solo si está en riesgo; la descarga dura lo mismo que su ventana comprometida. Choque de grúa = traslape con otra ventana de grúa ocupada. Partida = la descarga termina después de su inicio; HH en riesgo = minutos × `hh_at_risk_per_hour`. El impacto en la cuadrilla va dentro del conflicto de partida.
 - En riesgo si `eta_ts > window.start_at + alert_margin_min·60`.
-- A tiempo si llega antes de `window.end_at`.
+- A tiempo si llega antes de `window.start_at` (atraso redondeado al minuto = 0). Con `end_at`, el fierro que llega 09:37 a la ventana 09:00–10:00 contaría como a tiempo.
 - Puntaje = `on_time / (on_time + late)`.
 
 ---

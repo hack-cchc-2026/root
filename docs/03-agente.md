@@ -16,8 +16,8 @@ Propósito: qué hace el agente, con qué herramientas y hasta dónde llega solo
 | `buscar_ventana_libre(fecha, recurso)` | Ventanas libres de grúa/portón | Código |
 | `proponer_plan(order_id)` | Guarda el plan propuesto (mover ventana, reasignar cuadrilla) con token | Claude redacta |
 | `enviar_correo_aprobacion(proposal_id)` | Correo al jefe de obra con enlace Aprobar/Rechazar | — |
-| `notificar_proveedor(order_id, nueva_ventana)` | Aviso de nueva ventana (solo con propuesta aprobada) | Claude redacta |
-| `notificar_capataz(crew_id, cambio)` | Aviso de cambio de tarea (solo con propuesta aprobada) | Claude redacta |
+| `notificar_proveedor(proposal_id, mensaje)` | Aviso de la nueva ventana del plan aprobado (falla si no está aprobada) | Claude redacta |
+| `notificar_capataz(proposal_id, crew_id, mensaje)` | Aviso de cambio de tarea a una cuadrilla del plan aprobado (ídem) | Claude redacta |
 | `liberar_restriccion(order_id)` | Restricción → `released` | Código |
 | `registrar_cumplimiento(truck_id)` | Llegada: a tiempo/atrasado y minutos de desvío | Código |
 | `actualizar_puntaje_proveedor(supplier_id)` | Recalcula puntualidad | Código |
