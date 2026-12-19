@@ -1,51 +1,38 @@
 # Demo
 
-Propósito: guion de 3 min, roles, checklist y plan B. Todo corre en producción: https://obrapulse.mmoraga-m3.workers.dev
+Propósito: guion de ~3-4 min, roles, checklist y plan B. Corre en producción (URL en el README).
+
+## Fecha simulada de la demo: jueves 25-mar-2027
+Calculada desde la Gantt de la obra A con días hábiles y feriados (config en `data/demo_config.json`):
+- **En curso**: ID 5, excavación y hormigonado de pilas de socalzado (18-mar → 6-may). Es la faena que se mide en vivo.
+- **Por empezar**: ID 6, excavación masiva por etapas, parte el vie 9-abr-2027. Diez días hábiles antes es el 25-mar, porque el vie 26-mar (Viernes Santo) es feriado. **El aviso vence ese mismo día.**
 
 ## Roles
-- **Presentador:** habla y maneja el panel en el proyector.
-- **Jefe de obra:** celular con la bandeja de prueba abierta (aprueba). Puede ser un jurado.
-- **Chofer:** celular con `/d/qr-oc1001-k7m2x9` abierto (muestra el QR).
-- **Bodeguero:** celular con el `GATE_TOKEN` ya guardado (escanea y confirma).
+- **Presentador**: habla y maneja el panel en el proyector.
+- **Jefe de obra**: celular con la bandeja de prueba (aprueba). Puede ser un jurado.
+- **Sensor**: un celular con `/sensor/<token>` en el escenario, o el ESP32 si está listo (P1).
+- **Vecino**: celular con `/vecino/<token>` abierto.
 
-## Tiempos de la flota simulada
-El replay corre a 30x: un minuto de obra son 2 s. Contados desde **Iniciar demo**:
-
-| Real | Obra | Qué pasa |
-|---|---|---|
-| 0:00 | 08:25 | Sale el camión del fierro (OC-1001) desde Colina por la Ruta 5 |
-| ~0:30 | 08:40 | Cae en un taco; la OC pasa a **En riesgo** |
-| ~0:30–1:15 | — | El agente revisa, propone y envía el correo (unos 30–45 s) |
-| ~2:25 | 09:37 | El camión entra a la geocerca de la obra (37 min tarde contra su ventana de 09:00) |
-
-## Guion (3 min)
+## Guion
 | Tiempo | Acción | Qué ve el jurado |
 |---|---|---|
-| 0:00–0:30 | Problema: "La OC ya es digital, pero el despacho muere en WhatsApp: el 84% de los mandantes ha tenido problemas por no saber dónde venía su pedido (Gemines/CChC 2026). El atraso se descubre con la grúa y la cuadrilla esperando." Pulsar **Iniciar demo** | Panel: agenda de grúa y portón, 4 restricciones abiertas, puntualidad de proveedores |
-| 0:30–1:00 | "La posición viene de la API de flota del proveedor; acá, una flota simulada sobre calles reales." El camión cae en el taco | Mapa con el camión; la OC-1001 se pone roja en la agenda; la línea punteada de la ETA pasa las 09:47 y choca con la siguiente ventana de grúa |
-| 1:00–1:30 | "Los números los calcula el código; Claude decide y redacta." Abrir la bitácora | El agente llama a sus herramientas; aparece la propuesta en ámbar: mover la descarga a 12:00 y pasar a Enfierradores A al prearmado de fierro del piso 9 |
-| 1:30–2:00 | "Nada sale sin el jefe de obra." El jefe de obra abre el correo y pulsa **Aprobar** | La propuesta pasa a Aprobada; la ventana se mueve a 12:00 en la agenda |
-| 2:00–2:30 | "Recién ahora avisa: al proveedor la nueva ventana y al capataz el cambio de tarea." | Bitácora con los dos avisos (mostrar los correos en el celular si hay tiempo) |
-| 2:30–3:00 | El chofer muestra su QR; el bodeguero lo escanea y pulsa **Confirmar llegada** | La OC-1001 queda **Liberada**; la puntualidad de Aceros del Sur baja (60% → 55%) |
+| 0:00–0:30 | "Esta es la Gantt real de la obra tipo de la CChC, en Ñuñoa. El 70% de las denuncias contra obras ante la SMA son por ruido." | Panel: faenas ruidosas ya marcadas por el agente |
+| 0:30–1:15 | "La excavación masiva parte en 10 días hábiles; hoy vence el aviso que exige la ordenanza." El jefe de obra aprueba en el celular | Aviso redactado por el agente, en rojo porque vence hoy; al aprobar, sale a los vecinos con su enlace |
+| 1:15–2:15 | Hacemos ruido junto al sensor | El medidor sube y cruza la línea del umbral; a los 3 min de Leq sobre el umbral, el agente identifica "pilas de socalzado, capataz Luis" y le manda la medida concreta; si persiste, escala |
+| 2:15–3:15 | El vecino reporta "16:50, ruido fuerte" | Expediente armado (dB, faena, aviso previo, medidas) y respuesta propuesta; el jefe aprueba |
+| 3:15–3:45 | Cierre | Reprogramación propuesta e informe mensual (P1). "No agregamos procesos: usan su Gantt y un celular; el agente hace la pega que hoy nadie hace hasta que llega el fiscalizador." |
 
-Cierre: "Hoy el atraso se descubre con la cuadrilla esperando; con ObraPulse se resuelve antes de que llegue el camión."
+Los 3 minutos sostenidos sobre el umbral son mucho para una demo. El operador puede inyectar una serie sintética por `POST /api/noise` o bajar la ventana con una variable de demo. TODO: decidir cuál al implementar.
 
-Si el jurado pregunta por el rechazo: "Si el jefe de obra rechaza, no se avisa a nadie y el agente sube 5 min el margen de alerta de ese proveedor: aprende de cada corrección."
-
-## Checklist (antes de subir)
-- [ ] **Reiniciar** en el panel (deja la agenda limpia; no pulsar Iniciar hasta el guion)
-- [ ] Ensayo completo cronometrado en producción
-- [ ] Panel abierto en el proyector, zoom para que se lea desde atrás
-- [ ] Celular del jefe de obra con la bandeja de prueba abierta y sonido apagado
-- [ ] Celular del chofer con `/d/qr-oc1001-k7m2x9` abierto y brillo al máximo
-- [ ] Celular del bodeguero con el `GATE_TOKEN` guardado en el mismo navegador que abre la cámara
-- [ ] Internet en el proyector (los mapas se cargan de OpenStreetMap) y hotspot de respaldo
-- [ ] Video de respaldo descargado localmente
+## Checklist
+- [ ] **Reiniciar** (`POST /api/reset`) deja el reloj en el 25-mar-2027
+- [ ] Sensor calibrado (offset) contra un sonómetro o app de referencia en la sala
+- [ ] Celular del sensor con la pantalla siempre encendida (Wake Lock) y cargado
+- [ ] Celular del jefe de obra con la bandeja de prueba
+- [ ] Ensayo cronometrado y video de respaldo
 
 ## Plan B
-- **No llega el correo:** el operador abre el enlace de aprobación desde `GET /api/admin/proposals` (con `ADMIN_TOKEN`) en el notebook o el celular.
-- **El agente tarda o falla:** seguir hablando con la agenda en rojo; si en 90 s no hay propuesta, revisar la bitácora y, si dice error, pasar al video.
-- **El celular no lee el QR:** escribir `…/arrive/qr-oc1001-k7m2x9` en el navegador del bodeguero.
-- **Sin internet en la sala:** hotspot del celular; si tampoco, video.
-- **Falla todo:** video de la demo.
-- **Repetir:** **Reiniciar** y **Iniciar demo** dejan todo como al principio.
+- **El celular no da permiso de micrófono**: serie sintética por `POST /api/noise` desde el notebook.
+- **No llega el correo**: enlaces de aprobación desde el endpoint de admin (con `ADMIN_TOKEN`).
+- **El agente tarda o falla**: mostrar la alerta en el panel (es código) y pasar al video.
+- **Sin internet**: hotspot; si no, video.

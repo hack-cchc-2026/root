@@ -1,60 +1,29 @@
-# Datos sintéticos
+# Datos
 
-Propósito: datos ficticios de la demo. Ninguna persona, empresa, obra o proveedor es real. Archivos en `data/` (seed SQL o JSON) y rutas en `data/routes/`.
+Propósito: de dónde salen los datos de la demo. Todo es ficticio.
 
-## Obra
-| Campo | Valor |
+## Gantt
+- Fuente: Carta Gantt de la **obra A, Edificio Mirador Los Aromos (Ñuñoa)**, del paquete de documentación tipo de la CChC para la Hack 2026. El paquete no se sube al repo (`data/obra-tipo/`, ignorado).
+- `scripts/import_gantt.py` lee el Excel y genera `data/gantt_a.json`, `data/seed_ruido.sql` y `data/demo_config.json`: 113 actividades, 133 dependencias y 38 feriados.
+- `api/src/lib/schedule.ts` recalcula fechas y holguras con días hábiles y reproduce el Excel.
+- Responsable por capítulo: 1 y 2 (movimiento de tierras, fundaciones) → capataz de tierras; 3 (obra gruesa) → capataz de obra gruesa; 4 (terminaciones) → jefe de terminaciones; el resto → jefe de obra.
+
+## Equipo (inventado)
+| Rol | Nombre |
 |---|---|
-| Nombre | Edificio Los Aromos (ficticio) |
-| Dirección | TODO: dirección ficticia cerca del lugar del evento (coordenadas reales del punto de llegada de la ruta grabada) |
-| Geocerca | 150 m |
+| Jefe de obra | Patricio Lagos |
+| Capataz de tierras | Luis Morales |
+| Capataz de obra gruesa | Juan Carrasco |
+| Jefa de terminaciones | Marcela Rojas |
 
-## Ventanas del día
-| Hora | Recurso | Material | Partida | Cuadrilla |
-|---|---|---|---|---|
-| 09:00–10:00 | Grúa | Fierro | Losa piso 8 | Enfierradores A |
-| 10:30–11:30 | Grúa | Hormigón | Muros piso 7 | Hormigonado B |
-| 12:00–13:00 | Grúa / portón | Cerámica | Terminaciones piso 3 | Terminaciones C |
-| 14:00–15:00 | Grúa | Moldaje | Losa piso 7 | Carpinteros D |
-+ 1–2 ventanas libres de grúa (p. ej. 12:00 y 15:30) para que `buscar_ventana_libre` encuentre opciones.
-+ Una tarea sin material pendiente, **Prearmado de fierro piso 9 (en patio)**, sin cuadrilla asignada: es la alternativa a la que el agente puede reasignar a Enfierradores A mientras llega el fierro atrasado.
+Los correos vienen de `DEMO_EMAIL_JEFE_OBRA`, `DEMO_EMAIL_CAPATAZ`, `DEMO_EMAIL_VECINOS` y `DEMO_EMAIL_MUNICIPIO`, nunca del código ni del seed.
 
-## Proveedores (ficticios)
-| Proveedor | Material | Correo de prueba | Historial (a tiempo / atrasos) |
-|---|---|---|---|
-| Aceros del Sur (ficticio) | Fierro | TODO | 6 / 4 |
-| Hormigones Cordillera (ficticio) | Hormigón | TODO | 9 / 1 |
-| Cerámicas Andinas (ficticio) | Cerámica | TODO | 7 / 3 |
-| Moldajes Pacífico (ficticio) | Moldaje | TODO | 8 / 2 |
+## Receptores y sensor
+- Comunidad Edificio Los Aromos 1180 (vecinos colindantes), Colegio Los Aromos, Junta de Vecinos N° 12 y la Dirección de Medio Ambiente de la municipalidad. Todos ficticios; el token de cada enlace se genera al cargar el seed.
+- Sensor `cierro-norte`, en el cierro hacia los vecinos.
 
-## OC
-| OC | Proveedor | Material | Cantidad | Ventana | Partida |
-|---|---|---|---|---|---|
-| OC-1001 | Aceros del Sur | Fierro A630 Ø12 | 4,5 t | 09:00 | Losa piso 8 |
-| OC-1002 | Hormigones Cordillera | Hormigón G30 | 7 m³ | 10:30 | Muros piso 7 |
-| OC-1003 | Cerámicas Andinas | Porcelanato 60×60 | 120 m² | 12:00 | Terminaciones piso 3 |
-| OC-1004 | Moldajes Pacífico | Paneles de moldaje | 40 u | 14:00 | Losa piso 7 |
+## Clasificación de ruido
+Reglas por patrón en `noise_classify.ts` (alto 88 dB: excavación, pilas, socalzado, demolición; alto 82 dB: hormigonado, obra gruesa; medio: instalaciones, fachada; bajo: pinturas, pisos, aseo). El jefe de obra las corrige y el agente puede proponer reclasificar.
 
-## Cuadrillas
-| Cuadrilla | Capataz (ficticio) | Correo de prueba |
-|---|---|---|
-| Enfierradores A | TODO | TODO |
-| Carpinteros D | TODO | TODO |
-| Terminaciones C | TODO | TODO |
-
-## Camiones y QR
-| Camión | vehicle_id (flota simulada) | Enlace del chofer | OC |
-|---|---|---|---|
-| Camión fierro | PROV-ACE-07 | `/d/qr-oc1001-k7m2x9` | OC-1001 |
-| Camión hormigón | PROV-HOR-12 | `/d/qr-oc1002-p4t8w3` | OC-1002 |
-| Camión cerámica | PROV-CER-03 | `/d/qr-oc1003-z6n1r5` | OC-1003 |
-| Camión moldaje | PROV-MOL-05 | `/d/qr-oc1004-h2v7c8` | OC-1004 |
-
-Los tokens son públicos a propósito (datos de demo): con ellos solo se ve el despacho; confirmar la llegada requiere `GATE_TOKEN`.
-
-## Rutas GPS
-- `data/routes/late-rebar.json`: el fierro sale de Colina por la Ruta 5, cae en un taco (08:40–09:10) y llega 37 min tarde a la ventana de 09:00, chocando con el hormigón de 10:30 en la grúa. Sintética, ajustada a calles reales con `scripts/snap_route.py` (no se pudo grabar una ruta real).
-- Formato: `{ vehicle_id, start_local, points: [{ t, lat, lon, speed_kmh }], path: [[lat, lon], …] }` (`t` en segundos desde el inicio; `path` es la geometría de calles para el mapa).
-
-## Opcional
-2 guías de despacho impresas (correcta y con faltante) para la foto en portón.
+## Fecha de la demo
+Jue 25-mar-2027: las pilas de socalzado están en curso y la excavación masiva parte el 9-abr, justo a 10 días hábiles (el 26-mar es Viernes Santo).
