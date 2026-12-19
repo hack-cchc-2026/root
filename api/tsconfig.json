@@ -12,7 +12,8 @@
     "types": [
       "@cloudflare/workers-types"
     ],
-    "allowImportingTsExtensions": true
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true
   },
   "include": [
     "src"

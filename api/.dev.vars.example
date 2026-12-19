@@ -1,3 +1,5 @@
 # Copiar a .dev.vars (ignorado por git) y completar. En producción: wrangler secret put NOMBRE
-# Token que deben enviar las fuentes de posición (flota, replay, chofer) en Authorization: Bearer
+# Token que deben enviar las fuentes de posición (flota real, firmware, chofer; el replay corre dentro del Worker y no lo usa) en Authorization: Bearer
 POSITIONS_TOKEN=
+# Operador de la demo: iniciar replay y reiniciar (POST /api/replay/start, /api/reset)
+ADMIN_TOKEN=

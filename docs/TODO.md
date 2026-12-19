@@ -6,23 +6,24 @@ Prioridad: **P1** imprescindible · **P2** si va bien · **P3** si sobra tiempo
 
 Roles: **HW** hardware/firmware · **BE** backend/agente · **UI** panel/correo · **PD** pitch/datos. TODO: poner nombres.
 
-## Estado (actualizado sáb 02:00)
+## Estado (actualizado sáb 02:30)
 Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 
 **Listo**
 - App desplegada en un Worker: `api/` (Hono + D1) y `web/` (SvelteKit 3 estático) → https://obrapulse.mmoraga-m3.workers.dev
 - Esquema D1 migrado y seed cargado (local y remoto).
-- `POST /api/positions`: valida, guarda, recalcula la ETA y pasa la restricción a "en riesgo" (con token).
+- `POST /api/positions`: valida, guarda, recalcula la ETA y pasa la restricción a "en riesgo" (con token, desplegado).
 - ETA, conflictos (ventana, grúa, partida con HH) y ventanas libres, con tests.
+- Ruta sintética `late-rebar` y replay + reset (probado en local: en riesgo a las 08:43, llega 37 min tarde).
 
 **Siguiente en el camino crítico**
-1. B6 replay + reset → el camión "viaja" solo en la demo.
+1. Desplegar replay: `ADMIN_TOKEN` (lo carga el equipo) + migración 0002 remota.
 2. U1 clientes Claude y Gmail en `api/` → ⛔ necesita secretos (API key de Anthropic, OAuth de Gmail).
-3. B5 + B7 agente → U2–U4 aprobación y avisos → U5 panel.
+3. B5 + B7 agente (se dispara con `became_at_risk`) → U2–U4 aprobación y avisos → U5 panel (llama a `/api/replay/tick`).
 
 **Necesita al equipo**
-- Secretos de Anthropic y Gmail (`wrangler secret put`), correos de prueba ficticios, nombres por rol, avisar a gabmarinh.
-- HW: F1 pinout y RC522; F4 grabar la ruta real a primera hora.
+- Secretos: `ADMIN_TOKEN`, Anthropic y Gmail (`wrangler secret put`); correos de prueba ficticios; nombres por rol; avisar a gabmarinh.
+- HW: F1 pinout y RC522; F4 grabar la ruta real a primera hora (luego regenerar `late-rebar` desde ella y actualizar coords de la obra).
 
 ## Hitos
 - ✅ **Sáb 03:00**: app desplegada con esquema, seed y `POST /api/positions` respondiendo (logrado 02:00).
@@ -62,7 +63,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | B3 | ✅ | P1 | `ingestPosition` + `POST /api/positions` (entrada única para flota, replay y chofer) | `curl` actualiza `trucks.eta_ts` — token `POSITIONS_TOKEN` en producción; ETA respecto al `ts` (replay con reloj simulado) |
 | B4 | ✅ | P1 | `calcular_eta`, `detectar_conflicto`, `buscar_ventana_libre` + test | Ruta `late-rebar` da ~40 min de atraso y choque con la grúa — `api/src/lib/eta.ts` + 7 tests; escenario del guion inline (el archivo `late-rebar.json` es D2) |
 | B5 | ⬜ | P1 | `runAgent` con tool use (cliente de `feat/agente`) + prompt (rol, autonomía, formato) | Con el choque, crea una propuesta coherente |
-| B6 | ⬜ | P1 | `/api/replay/start` + `/api/reset` | Demo repetible sin hardware |
+| B6 | 🟡 | P1 | `/api/replay/start` + `/api/reset` | Demo repetible sin hardware — listo en local: replay perezoso + reset, protegidos con `ADMIN_TOKEN`; falta migración 0002 remota y desplegar |
 | B7 | ⬜ | P1 | Bloqueo en código de avisos sin propuesta aprobada | Test: `notificar_proveedor` falla con propuesta `pending` |
 | B8 | ⬜ | P1 | `/api/arrivals`: llegada, liberar restricción, puntaje | Tarjeta → restricción `released` |
 | B9 | ⬜ | P2 | Rechazo ajusta `alert_margin_min` | Rechazo cambia el margen |
@@ -85,7 +86,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | # | Estado | P | Tarea | Hecho cuando |
 |---|---|---|---|---|
 | D1 | 🟡 | P1 | Datos sintéticos + seed (`05-datos-sinteticos.md` sin TODO) | Seed carga en D1 — `data/seed.sql` cargado en local y remoto; faltan coords reales de la obra, UID de tarjetas y correos de prueba (fuera del repo) |
-| D2 | ⬜ | P1 | Ruta sintética `late-rebar` | Replay produce el choque del guion |
+| D2 | ✅ | P1 | Ruta sintética `late-rebar` | Replay produce el choque del guion — `data/routes/late-rebar.json`: 08:25 a tiempo, taco 08:40–09:10, llega 09:37 (37 min tarde); en riesgo a las 08:43 |
 | D3 | ⬜ | P1 | Guion y ensayo (`06-demo.md`) | Demo en 3 min |
 | D4 | ⬜ | P1 | Mentoría con Cristóbal López (`08-mentorias.md`) | Notas escritas |
 | D5 | ⬜ | P1 | Láminas del pitch con cifras Gemines | Revisadas por el equipo |
