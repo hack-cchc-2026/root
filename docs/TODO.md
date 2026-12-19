@@ -20,7 +20,7 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 | 6 | ✅ | `noise_rules.ts`: excedencia ≥ 3 min, fuera de horario > 55, faena → capataz, escalamiento a los 15 min | Tests con series sintéticas |
 | 7 | ✅ | Agente: triggers y herramientas de `03-agente.md`; bloqueo de vecinos/municipio | Test: `notificar_vecinos` falla sin aprobación; expediente armado. Falta probar `daily_plan` |
 | 8 | ➖ | ~~Sensor plan B `/sensor/[id]` en el celular~~ | Descartado: se mide con el sensor ESP32 (firmware lo ve otra parte del equipo, contrato en `04-api.md`) |
-| 9 | ⬜ | Vecino `/vecino/[token]`: calendario 3 semanas + "Reportar ruido ahora" | El reclamo dispara `complaint` |
+| 9 | ✅ | Vecino `/vecino/[token]`: calendario 3 semanas, avisos recibidos, "Reportar ruido" (ahora o hace 15/30/60 min) y sus reportes con la respuesta | Probado en local: el reclamo llega al panel y dispara `complaint` |
 | 10 | ✅ | Panel `/`: medidor + última hora con umbral, faena y capataz, avisos con fecha límite, alertas y reclamos, mapa, bitácora, botones de operador | Probado en local con muestras sintéticas; falta verlo en el proyector |
 | 11 | ✅ | Reloj simulado + `/api/admin/day/advance`, `/api/admin/run/{weekly,daily}`, `/api/reset` | Reset deja el 25-mar-2027 |
 | — | ✅ | `/approve/[token]` para avisos, respuestas (con expediente) y reclasificación | svelte-check sin errores |
