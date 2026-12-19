@@ -39,7 +39,9 @@ INSERT INTO activities (id, site_id, name, start_at, crew_id, hh_at_risk_per_hou
   ('act-losa-8', 'site-1', 'Losa piso 8 (enfierradura)', strftime('%s', 'now', '-3 hours', 'start of day', '+3 hours') + 10 * 3600, 'crew-a', 8),
   ('act-muros-7', 'site-1', 'Muros piso 7 (hormigonado)', strftime('%s', 'now', '-3 hours', 'start of day', '+3 hours') + 11 * 3600 + 1800, 'crew-b', 6),
   ('act-term-3', 'site-1', 'Terminaciones piso 3 (porcelanato)', strftime('%s', 'now', '-3 hours', 'start of day', '+3 hours') + 13 * 3600, 'crew-c', 4),
-  ('act-losa-7', 'site-1', 'Losa piso 7 (moldaje)', strftime('%s', 'now', '-3 hours', 'start of day', '+3 hours') + 15 * 3600, 'crew-d', 5);
+  ('act-losa-7', 'site-1', 'Losa piso 7 (moldaje)', strftime('%s', 'now', '-3 hours', 'start of day', '+3 hours') + 15 * 3600, 'crew-d', 5),
+  -- Sin material pendiente: tarea a la que el agente puede reasignar una cuadrilla que queda esperando.
+  ('act-prearmado-9', 'site-1', 'Prearmado de fierro piso 9 (en patio)', strftime('%s', 'now', '-3 hours', 'start of day', '+3 hours') + 8 * 3600, NULL, 0);
 
 -- 4 ventanas ocupadas + 2 libres de grúa (12:00 y 15:30) para buscar_ventana_libre.
 INSERT INTO windows (id, site_id, resource, start_at, end_at, status) VALUES

@@ -12,7 +12,7 @@ Propósito: qué hace el agente, con qué herramientas y hasta dónde llega solo
 | Herramienta | Qué hace | Calcula |
 |---|---|---|
 | `calcular_eta(truck_id)` | ETA según distancia restante y velocidad reciente | Código |
-| `detectar_conflicto(order_id)` | Choque de la ETA con ventana, grúa, partida y cuadrilla | Código |
+| `detectar_conflicto(order_id)` | Choque de la ETA con ventana, grúa, partida y cuadrilla; si la cuadrilla queda esperando, tareas alternativas sin material pendiente | Código |
 | `buscar_ventana_libre(order_id)` | Ventanas libres del mismo recurso después de la ETA | Código |
 | `proponer_plan(order_id, new_window_id, crew_changes, summary)` | Guarda el plan (mover ventana, reasignar cuadrilla); el código valida que la ventana esté libre | Claude redacta el resumen |
 | `enviar_correo_aprobacion(proposal_id)` | Correo al jefe de obra con enlace Aprobar/Rechazar (plantilla en código con datos de D1) | — |

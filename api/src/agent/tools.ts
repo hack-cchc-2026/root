@@ -21,7 +21,8 @@ export const TOOLS = {
     input_schema: obj({ truck_id: { type: 'string' } }, ['truck_id']),
   },
   detectar_conflicto: {
-    description: 'Choques de la ETA de una OC con su ventana, con otras ventanas de grúa y con la partida que espera el material (HH en riesgo).',
+    description:
+      'Choques de la ETA de una OC con su ventana, con otras ventanas de grúa y con la partida que espera el material (HH en riesgo). Si la cuadrilla queda esperando, trae crew_alternatives: tareas del día sin material pendiente a las que se puede reasignar.',
     input_schema: obj({ order_id: { type: 'string' } }, ['order_id']),
   },
   buscar_ventana_libre: {
@@ -147,6 +148,20 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
         l.windows,
       );
       const byId = new Map(l.windows.map((w) => [w.id, w]));
+      // Crew waiting: offer today's activities with no open restriction (they can start now).
+      const crew_alternatives = conflicts.some((c) => c.type === 'activity')
+        ? (
+            await db
+              .prepare(
+                `SELECT a.id AS activity_id, a.name AS activity FROM activities a
+                 WHERE a.site_id = ? AND a.id != ?
+                   AND NOT EXISTS (SELECT 1 FROM restrictions r WHERE r.activity_id = a.id AND r.status != 'released')
+                 ORDER BY a.start_at`,
+              )
+              .bind(l.o.site_id, l.o.activity_id)
+              .all<{ activity_id: string; activity: string }>()
+          ).results
+        : [];
       return {
         eta: hhmm(l.o.eta_ts),
         window: `${hhmm(l.window.start_at)}–${hhmm(l.window.end_at)}`,
@@ -155,6 +170,7 @@ export async function runTool(name: string, input: Record<string, unknown>, ctx:
             ? { ...c, activity: l.o.activity, activity_start: hhmm(l.o.activity_start), crew_id: l.o.crew_id, crew: l.o.crew }
             : { ...c, window: `${hhmm(byId.get(c.window_id)?.start_at)}–${hhmm(byId.get(c.window_id)?.end_at)}` },
         ),
+        crew_alternatives,
       };
     }
     case 'buscar_ventana_libre': {

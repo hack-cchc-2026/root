@@ -121,7 +121,7 @@ Herramientas (entradas = `input_schema` de Claude):
 | Herramienta | Entrada | Salida |
 |---|---|---|
 | `calcular_eta` | `{ truck_id }` | `{ eta_ts, distance_km, speed_kmh, window_start, delay_min }` |
-| `detectar_conflicto` | `{ order_id }` | `{ conflicts: [{ type: 'window'\|'crane'\|'activity'\|'crew', detail, window_id?, activity_id? }] }` |
+| `detectar_conflicto` | `{ order_id }` | `{ eta, window, conflicts: [{ type: 'window'\|'crane'\|'activity', … }], crew_alternatives: [{ activity_id, activity }] }` — `crew_alternatives` solo si la cuadrilla queda esperando: tareas del día sin restricción abierta |
 | `buscar_ventana_libre` | `{ order_id }` | `{ resource, after, windows: [{ id, start, end }] }` (mismo recurso, después de la ETA, que quepa la descarga y antes del corte) |
 | `proponer_plan` | `{ order_id, new_window_id: number \| null, crew_changes: [{ crew_id, activity_id }], summary }` | `{ ok, proposal_id }` (sin token) · error si la ventana no está libre, es de otro recurso o ya hay una propuesta pendiente |
 | `enviar_correo_aprobacion` | `{ proposal_id }` | `{ ok, message_id }` |

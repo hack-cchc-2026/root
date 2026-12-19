@@ -17,6 +17,7 @@ Propósito: datos ficticios de la demo. Ninguna persona, empresa, obra o proveed
 | 12:00–13:00 | Grúa / portón | Cerámica | Terminaciones piso 3 | Terminaciones C |
 | 14:00–15:00 | Grúa | Moldaje | Losa piso 7 | Carpinteros D |
 + 1–2 ventanas libres de grúa (p. ej. 12:00 y 15:30) para que `buscar_ventana_libre` encuentre opciones.
++ Una tarea sin material pendiente, **Prearmado de fierro piso 9 (en patio)**, sin cuadrilla asignada: es la alternativa a la que el agente puede reasignar a Enfierradores A mientras llega el fierro atrasado.
 
 ## Proveedores (ficticios)
 | Proveedor | Material | Correo de prueba | Historial (a tiempo / atrasos) |
