@@ -26,7 +26,7 @@ const TRUCKS_SQL = `SELECT t.id AS truck_id, t.vehicle_id, t.order_id, s.name AS
 
 export async function getDashboard(db: D1Database, now: number) {
   const day = localMidnight(now);
-  const [replayRes, trucksRes, windowsRes, restrictionsRes, suppliersRes, eventsRes, proposalsRes] = await db.batch([
+  const [replayRes, trucksRes, windowsRes, restrictionsRes, suppliersRes, eventsRes, proposalsRes, siteRes] = await db.batch([
     db.prepare('SELECT * FROM replay WHERE id = 1'),
     db.prepare(TRUCKS_SQL),
     db
@@ -53,6 +53,8 @@ export async function getDashboard(db: D1Database, now: number) {
                JOIN activities a ON a.id = json_extract(j.value, '$.activity_id')) AS crew_text
        FROM proposals p LEFT JOIN windows nw ON nw.id = json_extract(p.plan_json, '$.new_window_id') ORDER BY p.id DESC LIMIT 10`,
     ),
+    // shortcut: one site (the demo); filter by site_id when the panel shows more than one.
+    db.prepare('SELECT name, lat, lon, geofence_m FROM sites LIMIT 1'),
   ]);
 
   const row = replayRes.results[0] as ReplayRow | undefined;
@@ -73,7 +75,7 @@ export async function getDashboard(db: D1Database, now: number) {
     const eta = pos && estimateEta([pos], { lat: t.site_lat, lon: t.site_lon, geofence_m: t.geofence_m }, pos.ts);
     const status =
       t.arrived_ts != null || t.restriction === 'released' ? 'arrived'
-      : eta?.arrived ? 'at_gate' // inside the geofence, waiting for the RFID card
+      : eta?.arrived ? 'at_gate' // inside the geofence, waiting for the gate keeper to confirm (QR)
       : !pos ? 'pending'
       : t.restriction === 'at_risk' ? 'at_risk'
       : 'on_time';
@@ -114,5 +116,6 @@ export async function getDashboard(db: D1Database, now: number) {
     suppliers: suppliersRes.results as SupplierRow[],
     events,
     proposals: proposalsRes.results as ProposalRow[],
+    site: (siteRes.results[0] ?? null) as { name: string; lat: number; lon: number; geofence_m: number } | null,
   };
 }

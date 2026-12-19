@@ -26,7 +26,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 **Necesita al equipo**
 - Secretos: Anthropic y Gmail (`wrangler secret put`); correos de prueba ficticios; nombres por rol; avisar a gabmarinh.
 - Avisar al equipo que la llegada pasa a QR (U8) y el portón RFID queda opcional.
-- HW: F4 grabar la ruta real a primera hora (luego regenerar `late-rebar` desde ella y actualizar coords de la obra).
+- F4 descartado: no se puede grabar afuera; la ruta de demo es sintética sobre calles reales (`scripts/snap_route.py`).
 
 ## Hitos
 - ✅ **Sáb 03:00**: app desplegada con esquema, seed y `POST /api/positions` respondiendo (logrado 02:00).
@@ -54,7 +54,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | F1 | ✅ | P1 | Confirmar board/PSRAM en `platformio.ini`, quitar HX711, agregar TinyGSM; pinout libre para RC522; leer UID | Compila un ejemplo de LILYGO; UID por serial; tabla en `02-hardware.md` — probado en la placa: RC522 `0x92`, 11 UID leídos (lista en `02-hardware.md`) |
 | F2 | 🟡 | P1 | Leer GNSS por serial | Lat/lon válidos con cielo abierto — programa `gnss` probado bajo techo (módem y GNSS encendidos, sin fix); falta probarlo afuera |
 | F3 | 🟡 | P3 | (Opcional, reemplazado por U8) Portón: `POST /api/arrivals` por 4G con `GATE_TOKEN` | Pasar la tarjeta da `200` del backend desplegado — demo por WiFi (env `gate`), 4G en env `gate-4g` (sin señal en el piso -1). Probado: la tarjeta llega al backend desplegado por WiFi + HTTPS en ~1,9 s (`401` con token de relleno). Falta el valor de `GATE_TOKEN` en `secrets.h` y un UID real en D1 |
-| F4 | ⬜ | P1 | Grabar ruta real afuera (punto cercano → obra) | `data/routes/real.json` con ≥ 50 puntos |
+| F4 | ⛔ | P3 | Grabar ruta real afuera (punto cercano → obra) | Descartado: no se puede salir a grabar. Reemplazo: `late-rebar` ajustada a calles reales con `scripts/snap_route.py` (mismos tiempos) |
 | F5 | ⬜ | P3 | Feedback LED/buzzer + cola de llegadas sin señal | Corte de 1 min sin perder la llegada |
 | F6 | ⬜ | P2 | Maqueta: portón rotulado, camión de juguete con su QR (y patente ficticia si se hace U9) | Lista para demo |
 
@@ -82,7 +82,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | U3 | ✅ | P1 | Plantilla del correo de propuesta | Se entiende en 5 s en un celular — `sendApprovalEmail` en `lib/proposals.ts` |
 | U4 | 🟡 | P1 | Avisos al proveedor y al capataz tras aprobar | Llegan dos correos — agente `decision` + B7; en producción llegó el del proveedor (ventana 12:00–13:00); falta confirmar el del capataz |
 | U5 | 🟡 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector — `GET /api/dashboard` + panel shadcn-svelte (agenda, camión, restricciones, bitácora, iniciar/reiniciar); desplegado; tarjeta «Propuestas del agente» (estado, nueva ventana, cambios de cuadrilla, resumen, comentario; la pendiente resaltada) probada en local; falta deploy y verlo en el proyector |
-| U6 | ⬜ | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay |
+| U6 | ✅ | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay — tarjeta «Seguimiento» con Leaflet + OSM en gris: ruta planificada, tramo recorrido (rojo si está en riesgo), camión con OC y ETA, obra con su geocerca; probado en local con el replay; falta deploy |
 | U7 | ✅ | P2 | Puntaje por proveedor | Cambia tras la llegada — tarjeta «Puntualidad de proveedores» (% a tiempo, barra roja bajo 70%, a tiempo/tarde, margen de alerta); probado en local: llegada por QR sube 6→7 a tiempo; falta deploy |
 | U8 | ✅ | P1 | Llegada por QR: token por camión (migración + seed), `POST /api/arrivals` acepta el token además del UID, `/d/<token>` muestra el QR al chofer, `/arrive/<token>` confirma solo con `GATE_TOKEN` en el celular del bodeguero; dependencia `qrcode` declarada | Escanear el QR del chofer y confirmar libera la restricción y suma al puntaje — probado en local: sin token 401, confirmar 200, repetido `duplicate`, token desconocido 404, restricción `released`; el QR decodificado abre `/arrive/<token>`. Falta migración 0004 remota, seed remoto y deploy |
 | U9 | ⬜ | P3 | Foto de la patente al confirmar: Claude lee la patente, el código la compara con la esperada; si no coincide avisa, no bloquea; se guarda el texto, no la imagen | La bitácora anota "patente coincide / no coincide" |
@@ -91,7 +91,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | # | Estado | P | Tarea | Hecho cuando |
 |---|---|---|---|---|
 | D1 | 🟡 | P1 | Datos sintéticos + seed (`05-datos-sinteticos.md` sin TODO) | Seed carga en D1 — `data/seed.sql` cargado en local y remoto; faltan coords reales de la obra, UID de tarjetas y correos de prueba (fuera del repo) |
-| D2 | ✅ | P1 | Ruta sintética `late-rebar` | Replay produce el choque del guion — `data/routes/late-rebar.json`: 08:25 a tiempo, taco 08:40–09:10, llega 09:37 (37 min tarde); en riesgo a las 08:43 |
+| D2 | ✅ | P1 | Ruta sintética `late-rebar` | Replay produce el choque del guion — `data/routes/late-rebar.json`: 08:25 a tiempo, taco 08:40–09:10, llega 09:37 (37 min tarde); en riesgo a las 08:43. Ajustada a calles reales desde Colina por la Ruta 5 (`scripts/snap_route.py`): mismos tiempos, verificado |
 | D3 | ⬜ | P1 | Guion y ensayo (`06-demo.md`) | Demo en 3 min |
 | D4 | ⬜ | P1 | Mentoría con Cristóbal López (`08-mentorias.md`) | Notas escritas |
 | D5 | ⬜ | P1 | Láminas del pitch con cifras Gemines | Revisadas por el equipo |

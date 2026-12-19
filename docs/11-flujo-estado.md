@@ -18,7 +18,7 @@ flowchart TD
     FLOTA["API de flota GPS real<br/>⬜ B11 (P3)"]:::falta
     CHOFER["Enlace del chofer<br/>⬜ B12 (P3)"]:::falta
     REPLAY["Flota simulada: replay late-rebar<br/>✅ B6"]:::listo
-    RUTA["Ruta real grabada con la LILYGO<br/>⬜ F4 · GNSS 🟡 F2"]:::falta
+    RUTA["Ruta sobre calles reales (OSRM)<br/>✅ reemplaza F4"]:::listo
   end
 
   subgraph OP[ObraPulse · Worker + D1]
@@ -31,7 +31,7 @@ flowchart TD
     DEC["POST /api/proposals/:token<br/>aplica el plan · ✅ backend"]:::listo
     AVISOS["Agente: avisos proveedor y capataz<br/>🟡 U4 (dry run local, falta prod)"]:::parcial
     ARR["POST /api/arrivals: libera restricción<br/>y puntaje · ✅ B8 (local)"]:::listo
-    PANEL["Panel en proyector<br/>🟡 U5 (propuestas y puntaje; falta proyector)"]:::parcial
+    PANEL["Panel en proyector<br/>🟡 U5 (mapa, propuestas y puntaje; falta proyector)"]:::parcial
   end
 
   subgraph OBRA[Obra]
@@ -46,7 +46,7 @@ flowchart TD
 
   FLOTA -.-> POS
   CHOFER -.-> POS
-  RUTA -. reemplaza .-> REPLAY
+  RUTA --> REPLAY
   REPLAY --> POS
   SEED --> ETA
   POS --> ETA
@@ -70,7 +70,7 @@ flowchart TD
 | # | Paso | Estado | Qué hay | Qué falta |
 |---|---|---|---|---|
 | 1 | Carga del día (OC, ventanas, partidas, cuadrillas) | ✅ | `data/seed.sql` sintético, se recarga con "Reiniciar" | Importar OC reales (iConstruye/ERP): fuera del MVP |
-| 2 | Posición del camión | 🟡 | Replay `late-rebar` por `POST /api/positions`, igual que una flota real | Ruta real (F4) para reemplazar la sintética; API de flota real (B11) y enlace del chofer (B12) son P3 |
+| 2 | Posición del camión | ✅ | Replay `late-rebar` sobre calles reales por `POST /api/positions`, igual que una flota real; mapa de seguimiento en el panel (U6) | API de flota real (B11) y enlace del chofer (B12) son P3 |
 | 3 | ETA y conflicto (código) | ✅ | ETA, choque con ventana, grúa y partida con HH en riesgo; 31 tests | — |
 | 4 | Agente propone y envía el correo | ✅ | Probado en producción: propuso la ventana de 12:00 y llegó el correo | — |
 | 5 | Jefe de obra decide | ✅ | Página `/approve/[token]` + backend probados en local: aprobar mueve ventana y cuadrillas; rechazar sube el margen; doble clic da 409 | Deploy y abrir el enlace del correo real en el celular |
@@ -107,5 +107,5 @@ flowchart TD
 2. **Probar aprobar → avisos en producción** (U4).
 3. ~~Llegada por QR (U8)~~ ✅ en local: falta migración 0004 + seed remotos y deploy.
 4. **Propuestas y puntaje en el panel** (U5, U7).
-5. **Ruta real** (F4) para reemplazar la sintética.
+5. ~~Ruta real (F4)~~: reemplazada por la ruta sintética sobre calles reales y el mapa (U6).
 6. P2/P3: mapa (U6), API de flota real (B11), enlace del chofer (B12).

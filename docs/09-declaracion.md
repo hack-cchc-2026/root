@@ -22,7 +22,9 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | Cloudflare Workers + D1 | App y base de datos |
 | Red móvil 4G (SIM Claro) | Conectividad de la LILYGO en obra (env `gate-4g`) |
 | WiFi (hotspot de celular) | Conectividad del portón en la demo: el piso -1 no tiene señal LTE |
-| API de flota GPS de proveedores | No se usa una real en el evento: se simula con replay de una ruta grabada (diseño del adaptador en [04-api.md](04-api.md)) |
+| API de flota GPS de proveedores | No se usa una real en el evento: se simula con replay de una ruta sintética sobre calles reales (diseño del adaptador en [04-api.md](04-api.md)) |
+| Mosaicos de OpenStreetMap (tile.openstreetmap.org) | Mapa de seguimiento del panel (U6), con atribución |
+| OSRM, servidor de demostración (router.project-osrm.org) | Solo al generar la ruta de demo (`scripts/snap_route.py`), con coordenadas ficticias; la app no lo llama |
 
 ## Librerías open source
 | Librería | Uso |
@@ -34,6 +36,7 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | SvelteKit + adapter-static | Panel, aprobación y página del camionero |
 | shadcn-svelte, bits-ui, Tailwind CSS v4, tailwind-variants, tw-animate-css, Lucide (íconos), Geist (fuente) | Componentes y estilos del panel |
 | qrcode (npm) | Dibuja en el navegador el QR del despacho que el chofer muestra en el portón (U8) |
+| Leaflet | Mapa de seguimiento del camión en el panel (U6) |
 | TODO | — |
 
 ## Agentes de IA para programar

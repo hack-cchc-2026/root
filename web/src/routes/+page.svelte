@@ -6,6 +6,8 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import * as Card from '#lib/components/ui/card/index.js';
   import * as Collapsible from '#lib/components/ui/collapsible/index.js';
+  import TruckMap from '#lib/components/truck-map.svelte';
+  import lateRebar from '../../../data/routes/late-rebar.json';
   import { localMidnight } from '../../../api/src/lib/clock.ts';
   import { hhmm } from '../../../api/src/lib/time.ts';
 
@@ -46,6 +48,18 @@
   const clock = $derived(data ? (data.replay.active ? data.replay.sim_now : data.now) : null);
   const dayStart = $derived(clock == null ? 0 : localMidnight(clock) + DAY_START_H * 3600);
   const movingTrucks = $derived(data?.trucks.filter((t) => t.position) ?? []);
+  // Planned road geometry of the demo route (scripts/snap_route.py); one route for now.
+  const routePath = lateRebar.path as [number, number][];
+  const mapTruck = $derived.by(() => {
+    const t = movingTrucks[0];
+    if (!t?.position) return null;
+    return {
+      lat: t.position.lat,
+      lon: t.position.lon,
+      atRisk: t.status === 'at_risk',
+      label: `${t.order_id} · ETA ${hhmm(t.eta_ts)}`,
+    };
+  });
 
   /** Bearer for operator actions: asked once, kept in this browser only. */
   async function admin(path: '/api/replay/start' | '/api/reset', body?: object) {
@@ -206,6 +220,17 @@
 
     <div class="grid gap-4 md:grid-cols-2">
       <div class="flex flex-col gap-4">
+        {#if data.site}
+          <Card.Root>
+            <Card.Header>
+              <Card.Title>Seguimiento</Card.Title>
+              <Card.Description>Posición desde la flota GPS del proveedor (demo: flota simulada)</Card.Description>
+            </Card.Header>
+            <Card.Content>
+              <TruckMap site={data.site} path={routePath} truck={mapTruck} />
+            </Card.Content>
+          </Card.Root>
+        {/if}
         {#each movingTrucks as t (t.truck_id)}
           {@const s = STATUS[t.status]}
           <Card.Root class={t.status === 'at_risk' ? 'ring-destructive ring-2' : ''}>
