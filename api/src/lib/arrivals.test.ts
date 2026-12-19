@@ -11,6 +11,10 @@ test('uid is normalized to uppercase hex without separators', () => {
   });
 });
 
+test('QR token is accepted as-is', () => {
+  assert.deepEqual(parseArrival({ gate: 'qr', token: 'qr-oc1001-k7m2x9' }), { gate: 'qr', token: 'qr-oc1001-k7m2x9', ts: null });
+});
+
 test('rejects malformed arrivals', () => {
   for (const bad of [
     null,
@@ -20,6 +24,10 @@ test('rejects malformed arrivals', () => {
     { gate: 'gate-1', uid: '04A1' },
     { gate: 'gate-1', uid: 1234 },
     { gate: 'gate-1', uid: '04A1B2C3', ts: 1.5 },
+    { gate: 'qr' },
+    { gate: 'qr', uid: '04A1B2C3', token: 'qr-oc1001-k7m2x9' },
+    { gate: 'qr', token: 'short' },
+    { gate: 'qr', token: "x' OR 1=1 --" },
   ]) {
     assert.equal(typeof parseArrival(bad), 'string', JSON.stringify(bad));
   }

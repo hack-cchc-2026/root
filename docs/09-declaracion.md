@@ -33,6 +33,7 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | @anthropic-ai/sdk | Cliente oficial de la API de Claude para el agente |
 | SvelteKit + adapter-static | Panel, aprobación y página del camionero |
 | shadcn-svelte, bits-ui, Tailwind CSS v4, tailwind-variants, tw-animate-css, Lucide (íconos), Geist (fuente) | Componentes y estilos del panel |
+| qrcode (npm) | Dibuja en el navegador el QR del despacho que el chofer muestra en el portón (U8) |
 | TODO | — |
 
 ## Agentes de IA para programar

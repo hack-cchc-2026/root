@@ -4,6 +4,11 @@ Propósito: contratos entre firmware, backend, agente y panel para avanzar en pa
 
 Un solo Worker de Cloudflare: Hono (`api/`) atiende `/api/*` con D1 (`c.env.DB`) y sirve el build estático de SvelteKit (`web/`) para el resto de las rutas. Tiempos en segundos Unix (UTC). Respuestas JSON.
 
+
+### `GET /api/arrivals/:token` (sin token de acceso)
+Vista del despacho para `/d/<token>` y `/arrive/<token>`; no cambia nada.
+- `200` `{ "ok": true, "pass": { "truck_id", "order_id", "material", "quantity", "unit", "supplier", "eta_ts", "window_start", "window_end", "resource", "arrived_ts", "delay_min", "on_time" } }` (`arrived_ts` null si aún no llega) · `404` token desconocido
+
 ---
 
 ## 1. Entradas: posición y llegada
@@ -27,16 +32,19 @@ Headers: `Authorization: Bearer <POSITIONS_TOKEN>` (MVP: un token para todas las
 - `200` `{ "ok": true, "truck_id", "order_id", "eta_ts", "delay_min", "status": "on_time" | "at_risk" | "arrived", "restriction": "open" | "at_risk" | "released", "became_at_risk": bool }` · `400` cuerpo inválido · `401` token incorrecto · `404` vehicle_id desconocido · `503` token no configurado
 - La ETA se calcula respecto al `ts` de la posición (el replay puede usar un reloj simulado). Dentro de la geocerca el estado de la restricción no cambia: solo la libera el portón.
 
-### `POST /api/arrivals` (portón conectado: LILYGO + RC522 por 4G)
+### `POST /api/arrivals` (QR escaneado por el bodeguero, o tarjeta en el portón RFID)
 Headers: `Authorization: Bearer <GATE_TOKEN>`
 ```json
+{ "gate": "qr", "token": "qr-oc1001-k7m2x9" }
 { "gate": "gate-1", "uid": "04A1B2C3", "ts": 1766152700 }
 ```
+- Va **uno solo** de `token` (QR del chofer, U8) o `uid` (tarjeta RFID, opcional). `token`: 8–64 caracteres `[A-Za-z0-9-]`.
+- Llegada por QR: el chofer abre `/d/<token>` y muestra el QR, que lleva a `/arrive/<token>`. El bodeguero lo escanea con su celular y presiona **Confirmar llegada**: la página manda este POST con el `GATE_TOKEN` guardado en ese celular. Sin ese token nadie puede confirmar, ni siquiera el chofer con su propio enlace.
 - `uid`: 4–10 bytes en hex; se normaliza a mayúsculas sin separadores (`04:a1:b2:c3` → `04A1B2C3`). `ts` opcional (por defecto, la hora del servidor).
 - Con el replay activo para ese camión, la llegada se mide con la **hora simulada** (la ventana vive en ese reloj); el `ts` del equipo se ignora.
 - A tiempo = llega antes del inicio de la ventana (`delay_min` redondeado = 0). En una transacción: inserta en `arrivals`, suma `on_time` o `late` al proveedor, libera la restricción y registra eventos (`arrival` y `restriction_status`).
-- `200` `{ "ok": true, "truck_id": "truck-1", "order_id": "OC-1001", "ts": 1766152700, "delay_min": 37, "on_time": false, "duplicate": false }` · `400` cuerpo inválido · `401` token incorrecto · `404` tarjeta desconocida · `503` `GATE_TOKEN` no configurado
-- Pasar la tarjeta otra vez devuelve la primera llegada con `"duplicate": true` y no cambia nada.
+- `200` `{ "ok": true, "truck_id": "truck-1", "order_id": "OC-1001", "ts": 1766152700, "delay_min": 37, "on_time": false, "duplicate": false }` · `400` cuerpo inválido · `401` token incorrecto · `404` token o tarjeta desconocidos · `503` `GATE_TOKEN` no configurado
+- Escanear o pasar la tarjeta otra vez devuelve la primera llegada con `"duplicate": true` y no cambia nada.
 
 ---
 
@@ -159,6 +167,7 @@ CREATE TABLE restrictions (id INTEGER PRIMARY KEY, order_id TEXT REFERENCES orde
 CREATE TABLE trucks (id TEXT PRIMARY KEY, vehicle_id TEXT UNIQUE, rfid_uid TEXT UNIQUE,
   order_id TEXT REFERENCES orders(id), supplier_id TEXT REFERENCES suppliers(id),
   eta_ts INTEGER);
+-- 0004: ALTER TABLE trucks ADD COLUMN arrival_token TEXT (índice único): QR del chofer (U8)
 CREATE TABLE positions (id INTEGER PRIMARY KEY, vehicle_id TEXT, ts INTEGER,
   lat REAL, lon REAL, speed_kmh REAL);
 CREATE INDEX positions_vehicle_ts ON positions(vehicle_id, ts);

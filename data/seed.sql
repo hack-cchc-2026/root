@@ -64,8 +64,9 @@ INSERT INTO restrictions (order_id, activity_id, status, updated_at) VALUES
 
 -- vehicle_id = id del camión en la flota (simulada) del proveedor.
 -- TODO: reemplazar rfid_uid por el UID real de cada tarjeta (hex mayúsculas) al leerlas con el RC522.
-INSERT INTO trucks (id, vehicle_id, rfid_uid, order_id, supplier_id) VALUES
-  ('truck-1', 'PROV-ACE-07', 'PENDING-UID-1', 'OC-1001', 'sup-ace'),
-  ('truck-2', 'PROV-HOR-12', 'PENDING-UID-2', 'OC-1002', 'sup-hor'),
-  ('truck-3', 'PROV-CER-03', 'PENDING-UID-3', 'OC-1003', 'sup-cer'),
-  ('truck-4', 'PROV-MOL-05', 'PENDING-UID-4', 'OC-1004', 'sup-mol');
+-- arrival_token: QR of the driver's link (/d/<token>). Public on purpose (demo data): confirming needs GATE_TOKEN.
+INSERT INTO trucks (id, vehicle_id, rfid_uid, arrival_token, order_id, supplier_id) VALUES
+  ('truck-1', 'PROV-ACE-07', 'PENDING-UID-1', 'qr-oc1001-k7m2x9', 'OC-1001', 'sup-ace'),
+  ('truck-2', 'PROV-HOR-12', 'PENDING-UID-2', 'qr-oc1002-p4t8w3', 'OC-1002', 'sup-hor'),
+  ('truck-3', 'PROV-CER-03', 'PENDING-UID-3', 'qr-oc1003-z6n1r5', 'OC-1003', 'sup-cer'),
+  ('truck-4', 'PROV-MOL-05', 'PENDING-UID-4', 'qr-oc1004-h2v7c8', 'OC-1004', 'sup-mol');

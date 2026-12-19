@@ -20,7 +20,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 **Siguiente en el camino crítico**
 1. **Backend completo en local** (agente, propuestas, aprobación, avisos, cron, llegada). Desplegado con secretos; alerta → propuesta → correo probado en producción. Falta probar aprobar → avisos y la llegada con tarjeta.
 2. ✅ U2 página `/approve/[token]` desplegada; aprobación desde el celular probada en producción.
-3. **U8 llegada por QR** (reemplaza la tarjeta RFID): enlace al chofer con un QR, el bodeguero lo escanea y confirma.
+3. ✅ **U8 llegada por QR** lista en local; falta migración 0004 + seed remotos y deploy.
 4. Propuestas en el panel (U5).
 
 **Necesita al equipo**
@@ -84,7 +84,7 @@ Leyenda: ✅ listo · 🟡 en curso / parcial · ⬜ pendiente · ⛔ bloqueado
 | U5 | 🟡 | P1 | Panel mínimo (`/api/dashboard`): ventanas, restricciones, propuestas | Se ve en el proyector — `GET /api/dashboard` + panel shadcn-svelte (agenda, camión, restricciones, bitácora, iniciar/reiniciar); desplegado; faltan propuestas en el panel y verlo en el proyector |
 | U6 | ⬜ | P2 | Mapa con el camión y su ETA | El camión se mueve en el replay |
 | U7 | ⬜ | P2 | Puntaje por proveedor | Cambia tras la llegada |
-| U8 | ⬜ | P1 | Llegada por QR: token por camión (migración + seed), `POST /api/arrivals` acepta el token además del UID, `/d/<token>` muestra el QR al chofer, `/arrive/<token>` confirma solo con `GATE_TOKEN` en el celular del bodeguero; dependencia `qrcode` declarada | Escanear el QR del chofer y confirmar libera la restricción y suma al puntaje |
+| U8 | ✅ | P1 | Llegada por QR: token por camión (migración + seed), `POST /api/arrivals` acepta el token además del UID, `/d/<token>` muestra el QR al chofer, `/arrive/<token>` confirma solo con `GATE_TOKEN` en el celular del bodeguero; dependencia `qrcode` declarada | Escanear el QR del chofer y confirmar libera la restricción y suma al puntaje — probado en local: sin token 401, confirmar 200, repetido `duplicate`, token desconocido 404, restricción `released`; el QR decodificado abre `/arrive/<token>`. Falta migración 0004 remota, seed remoto y deploy |
 | U9 | ⬜ | P3 | Foto de la patente al confirmar: Claude lee la patente, el código la compara con la esperada; si no coincide avisa, no bloquea; se guarda el texto, no la imagen | La bitácora anota "patente coincide / no coincide" |
 
 ## Pitch / datos (PD)

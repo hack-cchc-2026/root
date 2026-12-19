@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
 import { runAgent, type AgentEnv, type AgentEvent } from './agent/run.ts';
-import { parseArrival, registerArrival } from './lib/arrivals.ts';
+import { getArrivalPass, isArrivalToken, parseArrival, registerArrival } from './lib/arrivals.ts';
 import { getDashboard } from './lib/dashboard.ts';
 import { ingestPosition, parsePosition } from './lib/positions.ts';
 import { decideProposal, getProposal, parseDecision } from './lib/proposals.ts';
@@ -16,7 +16,7 @@ export type Bindings = AgentEnv & {
   POSITIONS_TOKEN: string;
   /** Demo operator: start replay and reset. The repo is public, so these must not be open. */
   ADMIN_TOKEN: string;
-  /** Connected gate (LILYGO + RC522): POST /api/arrivals. */
+  /** Whoever confirms arrivals: the gate keeper's phone (QR, U8) or the RFID gate. POST /api/arrivals. */
   GATE_TOKEN: string;
 };
 
@@ -61,9 +61,16 @@ const routes = app
     const input = parseArrival(body);
     if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
     const result = await registerArrival(c.env.DB, input, now(), ROUTES);
-    if (!result) return c.json({ ok: false as const, error: 'unknown card' }, 404);
+    if (!result) return c.json({ ok: false as const, error: input.token != null ? 'unknown token' : 'unknown card' }, 404);
     // Release and score are code (B8): no agent call on arrival.
     return c.json({ ok: true as const, ...result });
+  })
+  // No token: the QR token only shows its own dispatch; confirming (POST above) needs GATE_TOKEN.
+  .get('/api/arrivals/:token', async (c) => {
+    const token = c.req.param('token');
+    const pass = isArrivalToken(token) ? await getArrivalPass(c.env.DB, token) : null;
+    if (!pass) return c.json({ ok: false as const, error: 'not found' }, 404);
+    return c.json({ ok: true as const, pass });
   })
   .post('/api/replay/start', tokenAuth('ADMIN_TOKEN'), async (c) => {
     const body = (await c.req.json().catch(() => ({}))) as { route?: unknown; speed?: unknown };
