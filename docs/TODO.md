@@ -26,6 +26,7 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 | — | ✅ | `/approve/[token]` para avisos, respuestas (con expediente) y reclasificación | svelte-check sin errores |
 | — | ✅ | Desplegar en `root-ruido`: D1 migrada, 12 secretos, deploy y reset (https://root-ruido.mmoraga-m3.workers.dev) | `/api/noise` responde con token y 401 sin él |
 | — | ✅ | Flujo completo en producción con correos reales (sáb 19-dic 17:30): revisión semanal → aprobación → vecinos y municipio; excedencia → capataz → escalamiento a los 15 min → cierre; reclamo → expediente → respuesta → vecino la ve; plan del día. 0 errores del agente | Sensor simulado con curl (mismo contrato) |
+| — | ✅ | Dashboard con login de admin (usuario + contraseña, cookie HttpOnly 8 h): Resumen, Avisos y Gantt, Alertas y reclamos, Bitácora y config (modo demo) | Desplegado; `/api/ruido` y `/api/admin/*` piden sesión o Bearer |
 | — | ⬜ | Repetir el paso del sensor con el ESP32 real | Alerta abierta por el hardware |
 
 ## P1 — sensor físico y reprogramación

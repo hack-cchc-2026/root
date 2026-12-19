@@ -1,38 +1,57 @@
 # Demo
 
-Propósito: guion de ~3-4 min, roles, checklist y plan B. Corre en producción (URL en el README).
+Propósito: guion de ~3-4 min, roles, preparación, checklist y plan B. Corre en producción: https://root-ruido.mmoraga-m3.workers.dev. Flujo completo con diagramas en [10-flujo.md](10-flujo.md).
 
-## Fecha simulada de la demo: jueves 25-mar-2027
-Calculada desde la Gantt de la obra A con días hábiles y feriados (config en `data/demo_config.json`):
-- **En curso**: ID 5, excavación y hormigonado de pilas de socalzado (18-mar → 6-may). Es la faena que se mide en vivo.
-- **Por empezar**: ID 6, excavación masiva por etapas, parte el vie 9-abr-2027. Diez días hábiles antes es el 25-mar, porque el vie 26-mar (Viernes Santo) es feriado. **El aviso vence ese mismo día.**
+## Fecha simulada: jueves 25-mar-2027
+Calculada desde la Gantt de la obra A con días hábiles y feriados (`data/demo_config.json`):
+- **En curso**: excavación y hormigonado de pilas de socalzado (18-mar → 6-may), capataz Luis Morales. Es la faena a la que se atribuye el ruido medido.
+- **Por empezar**: excavación masiva por etapas, parte el vie 9-abr. Diez días hábiles antes es el 25-mar, porque el vie 26-mar es Viernes Santo. **El aviso vence ese mismo día.**
+
+El día de la semana sale del reloj simulado (jueves) y la hora es la real. Entre 08:00 y 17:00 la obra está **en horario**: límite 60 dB(A). Fuera de ese rango, el límite es 55.
 
 ## Roles
-- **Presentador**: habla y maneja el panel en el proyector.
-- **Jefe de obra**: celular con la bandeja de prueba (aprueba). Puede ser un jurado.
-- **Sensor**: un celular con `/sensor/<token>` en el escenario, o el ESP32 si está listo (P1).
-- **Vecino**: celular con `/vecino/<token>` abierto.
+- **Presentador**: habla y maneja el panel en el proyector (logueado como admin).
+- **Jefe de obra**: celular con la bandeja de prueba (`MAIL_TO_OVERRIDE`); aprueba desde el correo. Puede ser un jurado.
+- **Sensor**: el ESP32 con micrófono en el escenario, enviando a `/api/noise` cada 10 s.
+- **Vecino**: celular con su enlace `/vecino/<token>` abierto (se saca de `GET /api/admin/links`).
+
+## Preparación (10 min antes)
+1. Entrar al panel con el usuario admin.
+2. **Acciones de demo → Reiniciar demo**: deja la obra en el 25-mar, con el aviso de la excavación en rojo ("HOY").
+3. **Bitácora y config → Modo demo (1 min)**: la alerta se abre al primer minuto sobre el límite, no a los 3. Para mostrar el escalamiento en vivo, bajar también "Minutos para escalar" a 2.
+4. Calibrar: comparar el panel con un sonómetro o app de referencia y ajustar "Calibración (dB)".
+5. Abrir en el celular del vecino su enlace y en el del jefe de obra la bandeja de prueba.
+6. Confirmar que el ESP32 aparece en "Ruido ahora" con hora actual (no "Sin datos").
 
 ## Guion
 | Tiempo | Acción | Qué ve el jurado |
 |---|---|---|
-| 0:00–0:30 | "Esta es la Gantt real de la obra tipo de la CChC, en Ñuñoa. El 70% de las denuncias contra obras ante la SMA son por ruido." | Panel: faenas ruidosas ya marcadas por el agente |
-| 0:30–1:15 | "La excavación masiva parte en 10 días hábiles; hoy vence el aviso que exige la ordenanza." El jefe de obra aprueba en el celular | Aviso redactado por el agente, en rojo porque vence hoy; al aprobar, sale a los vecinos con su enlace |
-| 1:15–2:15 | Hacemos ruido junto al sensor | El medidor sube y cruza la línea del umbral; a los 3 min de Leq sobre el umbral, el agente identifica "pilas de socalzado, capataz Luis" y le manda la medida concreta; si persiste, escala |
-| 2:15–3:15 | El vecino reporta "16:50, ruido fuerte" | Expediente armado (dB, faena, aviso previo, medidas) y respuesta propuesta; el jefe aprueba |
-| 3:15–3:45 | Cierre | Reprogramación propuesta e informe mensual (P1). "No agregamos procesos: usan su Gantt y un celular; el agente hace la pega que hoy nadie hace hasta que llega el fiscalizador." |
+| 0:00–0:30 | "Esta es la Gantt real de la obra tipo de la CChC, en Ñuñoa. El 70% de las denuncias contra obras ante la SMA son por ruido." | Resumen: tarjetas, faena ruidosa de hoy y la tabla de avisos con la excavación en rojo |
+| 0:30–1:15 | "La excavación masiva parte en 10 días hábiles; hoy vence el aviso." **Acciones de demo → Revisión semanal.** El jefe de obra abre el correo y aprueba | En ~30 s llega el correo con el aviso redactado; al aprobar, la bitácora muestra el envío a 3 receptores y al municipio, y el aviso pasa a "Enviado" |
+| 1:15–2:15 | Hacemos ruido junto al sensor | El medidor se pone rojo y cruza la línea del límite; se abre la alerta con "pilas de socalzado, Luis Morales" y le llega el correo con una medida concreta |
+| 2:15–3:15 | El vecino toca "Reportar ruido" con un comentario | El agente arma el expediente (dB, faena, aviso previo a tiempo, medidas) y propone la respuesta; el jefe la aprueba y el vecino la ve en su página |
+| 3:15–3:45 | Cierre | "No agregamos procesos: usan su Gantt y un sensor; el agente hace la pega que hoy nadie hace hasta que llega el fiscalizador." Siguientes pasos: reprogramación por holgura e informe mensual (roadmap, no construidos) |
 
-Los 3 minutos sostenidos sobre el umbral son mucho para una demo. El operador puede inyectar una serie sintética por `POST /api/noise` o bajar la ventana con una variable de demo. TODO: decidir cuál al implementar.
+Tiempos medidos en la prueba en producción (19-dic): el agente responde en 20-60 s por evento.
 
 ## Checklist
-- [ ] **Reiniciar** (`POST /api/reset`) deja el reloj en el 25-mar-2027
-- [ ] Sensor calibrado (offset) contra un sonómetro o app de referencia en la sala
-- [ ] Celular del sensor con la pantalla siempre encendida (Wake Lock) y cargado
+- [ ] Reiniciar demo: reloj en jue 25-mar y aviso de la excavación "HOY"
+- [ ] Modo demo activo (alerta en 1 min; escalamiento en 2 si se va a mostrar)
+- [ ] ESP32 encendido, con red y enviando (hora actual en "Ruido ahora")
+- [ ] Sensor calibrado contra una referencia en la sala
 - [ ] Celular del jefe de obra con la bandeja de prueba
+- [ ] Celular del vecino con su enlace abierto
 - [ ] Ensayo cronometrado y video de respaldo
+- [ ] Después de la demo: **Restaurar tiempos** (3 min y 15 min)
 
 ## Plan B
-- **El celular no da permiso de micrófono**: serie sintética por `POST /api/noise` desde el notebook.
-- **No llega el correo**: enlaces de aprobación desde el endpoint de admin (con `ADMIN_TOKEN`).
-- **El agente tarda o falla**: mostrar la alerta en el panel (es código) y pasar al video.
-- **Sin internet**: hotspot; si no, video.
+- **El ESP32 no envía** (sin red o sin batería): serie sintética desde el notebook con el mismo contrato. Con `NOISE_TOKEN` en la variable de entorno:
+  ```bash
+  for i in $(seq 1 12); do curl -s -X POST -H "Authorization: Bearer $NOISE_TOKEN" -H 'content-type: application/json' \
+    -d '{"sensor_id":"cierro-norte","leq_10s":72}' https://root-ruido.mmoraga-m3.workers.dev/api/noise; sleep 10; done
+  ```
+- **No llega el correo**: **Acciones de demo → Abrir aprobación pendiente** abre el enlace de aprobación en el notebook.
+- **El agente tarda o falla**: la alerta y el expediente igual aparecen en el panel (son código); seguir con el guion y mostrar el texto en la bitácora o en el video.
+- **Sin internet en la sala** (el piso -1 no tiene señal LTE): hotspot del celular; si no, video.
+
+La medición es **indicativa y preventiva**, no oficial: decirlo si preguntan por la norma (la fiscalización es de la SMA/ETFA bajo DS 38).
