@@ -51,7 +51,7 @@
         if (e.id <= since || !['agent_done', 'agent_error', 'agent_skipped'].includes(e.type)) continue;
         const trigger = (e.detail.event as { trigger?: string } | undefined)?.trigger;
         if (!trigger || !left.has(trigger)) continue;
-        if (e.type !== 'agent_done') throw new Error(`El agente falló (${trigger})`);
+        if (e.type === 'agent_error') throw new Error(`El agente falló (${trigger})`); // agent_skipped = agente apagado: se sigue
         left.delete(trigger);
       }
     }

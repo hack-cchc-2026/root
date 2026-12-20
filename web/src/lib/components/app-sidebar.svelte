@@ -60,7 +60,7 @@
             <a href="/" {...props}>
               <span class="bg-graphite flex size-8 items-center justify-center rounded-md text-white"><Volume2Icon class="size-4!" /></span>
               <span class="flex flex-col leading-tight">
-                <span class="font-display text-base font-semibold">Ruido y vecinos</span>
+                <span class="font-display text-base font-semibold">SiteHush</span>
                 <span class="text-muted-foreground text-xs">Mirador Los Aromos</span>
               </span>
             </a>

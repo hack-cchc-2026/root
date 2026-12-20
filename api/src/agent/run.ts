@@ -3,7 +3,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { mailer, type MailEnv } from '../mail/send.ts';
 import { whatsapper, type WhatsAppEnv } from '../mail/whatsapp.ts';
 import { agentOf, NOISE_PROMPT, NOISE_TOOLS_BY_TRIGGER, noiseToolDefs, runNoiseTool, type NoiseTrigger } from './noise-tools.ts';
-import { fmtDate } from '../lib/noise.ts';
+import { fmtDate, getConfig } from '../lib/noise.ts';
 import { loadContacts, type ContactsEnv } from '../lib/contacts.ts';
 
 export type AgentEvent =
@@ -63,6 +63,10 @@ export async function runAgent(env: AgentEnv & { DB: D1Database }, event: AgentE
   const run = crypto.randomUUID().slice(0, 8); // agrupa los pasos de esta ejecución en la bitácora
   if (!env.ANTHROPIC_API_KEY) {
     await log(db, now, 'agent_skipped', { run, event, reason: 'ANTHROPIC_API_KEY not configured' });
+    return { actions };
+  }
+  if ((await getConfig(db)).agents_off.includes(agentOf(event.trigger))) {
+    await log(db, now, 'agent_skipped', { run, event, reason: `agente ${agentOf(event.trigger)} apagado` });
     return { actions };
   }
   const facts = await describeEvent(db, event);

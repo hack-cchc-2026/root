@@ -85,7 +85,7 @@
   }
 </script>
 
-<svelte:head><title>Resumen · Ruido y vecinos</title></svelte:head>
+<svelte:head><title>Resumen · SiteHush</title></svelte:head>
 
 {#if error}<p class="text-risk text-sm font-semibold" role="alert">{error}</p>{/if}
 

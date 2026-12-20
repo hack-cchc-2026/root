@@ -50,7 +50,7 @@
   });
 </script>
 
-<svelte:head><title>Aprobar · Ruido y vecinos</title></svelte:head>
+<svelte:head><title>Aprobar · SiteHush</title></svelte:head>
 
 <main class="mx-auto flex min-h-svh max-w-md flex-col text-lg">
   {#if proposal}

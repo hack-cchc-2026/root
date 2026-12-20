@@ -103,7 +103,7 @@
   );
 </script>
 
-<svelte:head><title>Bitácora y configuración · Ruido y vecinos</title></svelte:head>
+<svelte:head><title>Bitácora y configuración · SiteHush</title></svelte:head>
 
 {#if error}<p class="text-risk text-sm font-semibold" role="alert">{error}</p>{/if}
 
