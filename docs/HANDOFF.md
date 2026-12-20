@@ -48,7 +48,7 @@ Monorepo, un solo Worker de Cloudflare (`root-ruido`) con D1 (`root-ruido`). El 
 api/
   src/index.ts              rutas Hono + handler scheduled (cron)
   src/cron.ts               qué agente corre a qué hora (un solo cron cada 30 min)
-  src/agent/run.ts          loop del agente (claude-opus-5-5, MAX_TURNS 8, run id por ejecución)
+  src/agent/run.ts          loop del agente (claude-opus-5-5; ruido con claude-sonnet-5-5; MAX_TURNS 8, run id por ejecución)
   src/agent/noise-tools.ts  herramientas, NOISE_TOOLS_BY_TRIGGER, prompt, catálogo de agentes
   src/lib/noise.ts          núcleo: ingesta y reglas de ruido, avisos, propuestas, expediente, dashboard, simulateNoise
   src/lib/noise_rules.ts    configuración (umbrales, horario, auto_mode) y evaluación de alertas

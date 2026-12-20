@@ -35,7 +35,7 @@ Docs clave: `docs/00-resumen.md`, `docs/03-agente.md` (triggers, herramientas, 5
 ## Stack
 - App: monorepo con un solo Worker de Cloudflare. `api/` = Hono (API, agente, D1). Worker y D1 se llaman `root-ruido` y `web/` = SvelteKit estático servido por el mismo Worker.
 - Agente: API de Claude con tool use (SDK oficial), en `api/src/agent/`. Gmail en `api/src/mail/`.
-- Sensor plan B: página `/sensor/[token]` con Web Audio. Plan A (P1): LILYGO T-SIM7670G-S3 + micrófono I2S INMP441, firmware por escribir (PlatformIO, TinyGSM).
+- Sensor plan B: página `/sensor/[token]` con Web Audio. Plan A (P1): LILYGO T-SIM7670G-S3 + micrófono I2S INMP441, firmware en `firmware/` (Arduino CLI; 4G con TinyGSM o WiFi). DevKit + MAX9814 solo de referencia.
 - Tests con `node --test` (no vitest). `npm test` y `tsc --noEmit` en verde antes de cada commit.
 
 ## Repo público: nada sensible en git

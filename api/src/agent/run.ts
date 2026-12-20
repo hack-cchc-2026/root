@@ -18,7 +18,9 @@ export type AgentEvent =
 
 export type AgentEnv = MailEnv & WhatsAppEnv & ContactsEnv & { ANTHROPIC_API_KEY?: string; APP_URL?: string };
 
-const MODEL = 'claude-opus-5-5';
+// Ruido corre seguido (cada excedencia del sensor) y su tarea es acotada: Sonnet baja costo y latencia.
+const MODEL_BY_AGENT: Record<string, string> = { ruido: 'claude-sonnet-5-5' };
+const modelFor = (agente: string) => MODEL_BY_AGENT[agente] ?? 'claude-opus-5-5';
 const MAX_TURNS = 8; // a full alert needs ~5 tool calls; stop runaway loops
 
 async function log(db: D1Database, ts: number, type: string, detail: unknown) {
@@ -83,7 +85,7 @@ export async function runAgent(env: AgentEnv & { DB: D1Database }, event: AgentE
   try {
     for (let turn = 0; turn < MAX_TURNS && !finished; turn++) {
       const response = await client.beta.messages.create({
-        model: MODEL,
+        model: modelFor(agentOf(event.trigger)),
         max_tokens: 16000,
         system: NOISE_PROMPT,
         tools: noiseToolDefs(names),
