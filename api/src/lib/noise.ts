@@ -150,6 +150,30 @@ export async function ingestNoise(db: D1Database, input: NoiseInput, now: number
   return { minute_leq: last.leq, over, action: e.action, alert_id };
 }
 
+/**
+ * Simulación de demo: inyecta muestras de los últimos minutos a `level` dB en el primer sensor, como si hubiera ruido
+ * sostenido, y pasa cada una por las mismas reglas que el ESP32. Queda marcado en la bitácora como simulado.
+ */
+export async function simulateNoise(db: D1Database, now: number, level = 82) {
+  const sensor = await db.prepare('SELECT id FROM sensors ORDER BY id LIMIT 1').first<{ id: string }>();
+  if (!sensor) return null;
+  const { cfg } = await loadSite(db);
+  const minutos = cfg.min_minutes + 1;
+  let trigger: { alert_id: number; escalated: boolean } | null = null;
+  for (let ts = now - minutos * 60, i = 0; ts <= now; ts += 10, i++) {
+    const leq = level + [0, 1.5, -1.2][i % 3];
+    const r = await ingestNoise(db, { sensor_id: sensor.id, ts, leq_10s: leq, lmax: leq + 6 }, now);
+    if (r?.alert_id && (r.action === 'open' || r.action === 'escalate')) trigger = { alert_id: r.alert_id, escalated: r.action === 'escalate' };
+  }
+  // Si ya había una alerta abierta (p. ej. el ESP32 de noche), el agente igual la atiende.
+  if (!trigger) {
+    const open = await db.prepare("SELECT id FROM noise_alerts WHERE sensor_id = ? AND estado = 'abierta' ORDER BY id DESC").bind(sensor.id).first<{ id: number }>();
+    if (open) trigger = { alert_id: open.id, escalated: false };
+  }
+  await logEvent(db, now, 'human', 'noise_simulated', { sensor_id: sensor.id, db: level, minutos, alert_id: trigger?.alert_id ?? null });
+  return trigger;
+}
+
 /** contexto_alerta: serie de Leq de 1 min, faena, capataz y minutos sobre el límite. */
 export async function alertContext(db: D1Database, alert_id: number) {
   const a = await db.prepare('SELECT * FROM noise_alerts WHERE id = ?').bind(alert_id).first<AlertRow>();

@@ -23,6 +23,7 @@ Propósito: contratos del Worker (`api/src/index.ts`). Todas las respuestas son 
 | `GET /api/admin/links` | `ADMIN_TOKEN` | Enlaces de vecinos y del sensor |
 | `GET /api/admin/proposals` | sesión o `ADMIN_TOKEN` | Pendientes del jefe de obra con todo para decidir (texto, fechas, expediente) |
 | `POST /api/admin/proposals/:id` | sesión o `ADMIN_TOKEN` | `{decision: approve\|reject, comment?}`. Aprobado → el agente envía (`noise_decision`). 409 si ya se decidió |
+| `POST /api/admin/simulate/noise` | sesión o `ADMIN_TOKEN` | Simulación de demo: muestras de los últimos minutos a 82 dB en el sensor por las mismas reglas; si abre alerta despierta al agente. Queda en la bitácora como simulado |
 | `GET /api/admin/contacts` | sesión o `ADMIN_TOKEN` | Contactos por rol (correo o WhatsApp) y si hay respaldo en variables de entorno (sin mostrar su valor) |
 | `POST /api/admin/contacts` | sesión o `ADMIN_TOKEN` | `{rol, email?}` o `{rol, whatsapp?}` (capataces, solo dígitos con código de país). Vacío = vuelve al respaldo. En la bitácora queda el rol, no el valor |
 | `GET /api/admin/tasks?fecha=` | sesión o `ADMIN_TOKEN` | Tareas del día (por defecto, el día de la obra) |

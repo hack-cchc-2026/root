@@ -4,7 +4,7 @@ import { createMiddleware } from 'hono/factory';
 import { runAgent, type AgentEnv, type AgentEvent } from './agent/run.ts';
 import { agentCatalog, agentRuns } from './agent/noise-tools.ts';
 import {
-  advanceDay, createComplaint, decideNoiseProposal, getConfig, getEventLog, getGanttView, getHistory, getNeighborView, getNoiseDashboard, getNoiseProposal, ingestNoise, pendingProposals, markFalseAlarm,
+  advanceDay, createComplaint, decideNoiseProposal, getConfig, getEventLog, getGanttView, getHistory, getNeighborView, getNoiseDashboard, getNoiseProposal, ingestNoise, simulateNoise, pendingProposals, markFalseAlarm,
   neighborLinks, parseComplaint, parseConfigPatch, parseDecision, parseNoise, patchConfig,
 } from './lib/noise.ts';
 import { resetNoise } from './lib/noise-reset.ts';
@@ -141,6 +141,11 @@ const routes = app
   .get('/api/admin/links', admin, async (c) => {
     const base = c.env.APP_URL || new URL(c.req.url).origin;
     return c.json({ ok: true as const, vecinos: await neighborLinks(c.env.DB, base), sensor: `${base.replace(/\/$/, '')}/sensor/cierro-norte` });
+  })
+  .post('/api/admin/simulate/noise', admin, async (c) => {
+    const t = await simulateNoise(c.env.DB, now());
+    if (t) agentLater(c.env, c.executionCtx, { trigger: 'noise_exceedance', alert_id: t.alert_id, escalated: t.escalated });
+    return c.json({ ok: true as const, alert_id: t?.alert_id ?? null });
   })
   .post('/api/reset', admin, async (c) => {
     const statements = await resetNoise(c.env.DB, now());

@@ -7,6 +7,8 @@
   import { Separator } from '#lib/components/ui/separator/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import AppSidebar from '#lib/components/app-sidebar.svelte';
+  import DemoSimulation from '#lib/components/demo-simulation.svelte';
+  import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
   import { adminJson, adminPost } from '#lib/admin.ts';
   import PlayIcon from '@lucide/svelte/icons/play';
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
@@ -24,6 +26,7 @@
   let usuario = $state<string | null>(null);
   let status = $state<string | null>(null);
   let busy = $state(false);
+  let sim = $state<ReturnType<typeof DemoSimulation>>();
 
   const TITLES: Record<string, string> = { '/': 'Resumen', '/avisos': 'Avisos y Gantt', '/alertas': 'Alertas y reclamos', '/agentes': 'Equipo de agentes', '/aprobaciones': 'Aprobaciones', '/tareas': 'Tareas del día', '/reportes': 'Reportes', '/bitacora': 'Bitácora y configuración' };
   const title = $derived(TITLES[page.url.pathname] ?? 'Panel');
@@ -66,11 +69,12 @@
         <Separator orientation="vertical" class="mx-2 data-[orientation=vertical]:h-4" />
         <h1 class="font-display text-lg font-semibold">{title}</h1>
         {#if status}<p class="text-muted-foreground ml-2 truncate text-sm" role="status">{status}</p>{/if}
-        <div class="ml-auto">
+        <div class="ml-auto flex items-center gap-2">
+          <Button size="sm" onclick={() => sim?.start()}><PlayIcon />Simular demo</Button>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger>
               {#snippet child({ props })}
-                <Button {...props} size="sm" disabled={busy}><PlayIcon />Acciones de demo</Button>
+                <Button {...props} size="icon-sm" variant="outline" disabled={busy} aria-label="Acciones manuales de la demo"><EllipsisVerticalIcon /></Button>
               {/snippet}
             </DropdownMenu.Trigger>
             <DropdownMenu.Content align="end" class="w-60">
@@ -96,5 +100,6 @@
         {@render children()}
       </div>
     </Sidebar.Inset>
+    <DemoSimulation bind:this={sim} />
   </Sidebar.Provider>
 {/if}

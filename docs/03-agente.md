@@ -11,8 +11,8 @@ Regla de oro: **todos los números (dB, Leq, fechas, días hábiles, duraciones)
 | `daily_plan` | 07:30 | Plan del día de faenas ruidosas por capataz, con medidas concretas |
 | `noise_exceedance` | Cuando el código detecta una excedencia (umbral o fuera de horario) | Avisa al capataz de la faena; escala al jefe si sigue después de 15 min |
 | `complaint` | Cuando un vecino reporta desde su enlace o desde el QR público (`/comunidad`, con categoría: ruido, polvo, camiones, horario, seguridad, otro) | Arma el expediente y propone la respuesta; si no es ruido, pide la mitigación al capataz e informa al jefe de terreno |
-| `trend_review` | A pedido (Acciones de demo → Analizar tendencias) | Busca franjas horarias que se repiten sobre el límite en los últimos días y publica insights con el cambio de programa recomendado |
-| `climate_review` | A pedido (Acciones de demo → Revisar clima); en producción 07:30 | Cruza el pronóstico por hora con las faenas de hoy, publica insights con el ajuste del plan, avisa al capataz e informa al jefe de terreno |
+| `trend_review` | A pedido (menú ⋮ → Analizar tendencias) | Busca franjas horarias que se repiten sobre el límite en los últimos días y publica insights con el cambio de programa recomendado |
+| `climate_review` | A pedido (menú ⋮ → Revisar clima); en producción 07:30 | Cruza el pronóstico por hora con las faenas de hoy, publica insights con el ajuste del plan, avisa al capataz e informa al jefe de terreno |
 | `daily_report` | Cierre del día (botón "Reporte del día" o modo automático 18:00) | Reporte completo al jefe de terreno |
 | `decision` | Cuando el jefe de obra aprueba en la pestaña Aprobaciones | Envía lo aprobado (aviso a vecinos, respuesta, informe al municipio) |
 

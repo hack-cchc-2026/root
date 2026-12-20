@@ -16,9 +16,12 @@ El día de la semana sale del reloj simulado (jueves) y la hora es la real. Entr
 - **Sensor**: el ESP32 con micrófono en el escenario, enviando a `/api/noise` cada 10 s.
 - **Vecino**: celular que escanea el QR del cierro (`/qr-comunidad.svg`, impreso o en pantalla) y abre `/comunidad`.
 
+## Simulación automática (botón **Simular demo**)
+Corre el guion completo sin el presentador, en un panel abajo a la derecha que sigue visible al navegar: reinicia la obra al 25-mar, el agente redacta el aviso, **espera la aprobación** (en Aprobaciones o con "Aprobar ahora"), simula ruido a 82 dB sobre el límite (marcado como simulado en la bitácora), manda un reclamo de polvo por el QR, corre tendencias y clima, y termina con el reporte del día. Tarda unos 4–6 min. Sirve para ensayar o como plan B si falla el ESP32 o la red del celular. Las acciones sueltas siguen en el menú ⋮ al lado.
+
 ## Preparación (10 min antes)
 1. Entrar al panel con el usuario admin.
-2. **Acciones de demo → Reiniciar demo**: deja la obra en el 25-mar, con el aviso de la excavación en rojo ("HOY").
+2. **Menú ⋮ → Reiniciar demo**: deja la obra en el 25-mar, con el aviso de la excavación en rojo ("HOY").
 3. **Bitácora y config → Modo demo (1 min)**: la alerta se abre al primer minuto sobre el límite, no a los 3. Para mostrar el escalamiento en vivo, bajar también "Minutos para escalar" a 2.
 4. Calibrar: comparar el panel con un sonómetro o app de referencia y ajustar "Calibración (dB)".
 5. Tener el QR a mano para el vecino y abrir la bandeja de prueba en el celular del jefe de obra.
@@ -56,7 +59,7 @@ gantt
 | Tiempo | Acción | Qué ve el jurado |
 |---|---|---|
 | 0:00–0:30 | "Esta es la Gantt real de la obra tipo de la CChC, en Ñuñoa. El 70% de las denuncias contra obras ante la SMA son por ruido." | Resumen: tarjetas, faena ruidosa de hoy y la tabla de avisos con la excavación en rojo |
-| 0:30–0:40 | "La excavación masiva parte en 10 días hábiles; hoy vence el aviso." **Acciones de demo → Revisión semanal** | La pestaña Agentes muestra al agente revisando |
+| 0:30–0:40 | "La excavación masiva parte en 10 días hábiles; hoy vence el aviso." **Menú ⋮ → Revisión semanal** | La pestaña Agentes muestra al agente revisando |
 | 0:40–1:20 | Mientras el agente redacta, un compañero empieza a hacer ruido junto al ESP32 | El medidor sube y cruza la línea del límite |
 | 1:20–1:50 | En la pestaña **Aprobaciones** (contador en el menú), el jefe de obra lee el aviso y **aprueba** | El aviso pasa a "Enviado"; la bitácora muestra el envío a 3 receptores y al municipio |
 | 1:50–2:20 | El ruido sigue | Se abre la alerta "pilas de socalzado, Luis Morales" y llega el WhatsApp al capataz con una medida concreta (sin credenciales de Meta queda en modo prueba, visible en la bitácora) |

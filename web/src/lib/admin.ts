@@ -54,6 +54,8 @@ const s = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v
 export function describeEvent(e: { type: string; detail: Record<string, unknown> }): string | null {
   const d = e.detail;
   switch (e.type) {
+    case 'noise_simulated':
+      return `Simulación: ruido de ${s(d.db)} dB por ${s(d.minutos)} min en el sensor (no es una medición)`;
     case 'noise_alert_opened':
       return `Alerta de ruido: ${s(d.leq_max)} dB${d.faena ? `, ${s(d.faena)}` : ''}${d.fuera_horario ? ' (fuera de horario)' : ''}`;
     case 'noise_alert_escalated':
