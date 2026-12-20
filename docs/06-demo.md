@@ -97,3 +97,6 @@ Tiempos medidos en producción (19-dic): el agente responde en 20–60 s por eve
 - **Sin internet en la sala** (el piso -1 no tiene señal LTE): hotspot del celular; si no, video.
 
 La medición es **indicativa y preventiva**, no oficial: decirlo si preguntan por la norma (la fiscalización es de la SMA/ETFA bajo DS 38).
+
+## Prueba en vivo con el sensor
+Menú ⋮ → **Prueba en vivo con el sensor**. El panel muestra el dB(A) del último minuto y sugiere un límite unos 8 dB sobre el ruido de la sala. Al empezar: límite de la prueba en los tres tramos, alerta con 1 min sobre el límite, escala a los 2 min, y las alertas abiertas por el ruido de la sala se marcan como falsa alarma. Alguien hace ruido junto al sensor → alerta → Telegram al capataz → (2 min) correo al jefe de obra. **Terminar y restaurar límites** devuelve la configuración anterior (queda guardada en el navegador si se recarga la página). Requiere el sensor y el analizador del PC encendidos.
