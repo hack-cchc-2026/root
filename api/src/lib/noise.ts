@@ -377,7 +377,7 @@ export async function escalateToManager(db: D1Database, send: SendMail, emails: 
     ['Minutos sobre el límite', String(Math.round(((a.ts_fin ?? now) - a.ts_inicio) / 60))],
     ['Leq máx (1 min)', `${a.leq_max} dB(A) aprox.`],
   ];
-  const { messageId } = await send({ to, subject: 'Ruido sostenido sobre el límite: el capataz no ha podido bajarlo', textBody: [input.mensaje, '', ...facts.map(([k, v]) => `${k}: ${v}`)].join('\n'), html: { title: 'Ruido sostenido sobre el límite', alert: `${a.leq_max} dB(A) aprox.`, facts, paragraphs: input.mensaje.split(/\n+/) } });
+  const { messageId } = await send({ to, subject: 'Ruido sostenido sobre el límite: el capataz no ha podido bajarlo', textBody: [input.mensaje, '', ...facts.map(([k, v]) => `${k}: ${v}`)].join('\n'), html: { tag: { text: 'Alerta escalada', tone: 'red' }, title: 'Ruido sostenido sobre el límite', alert: `${a.leq_max} dB(A) aprox. · el capataz no ha podido bajarlo`, facts, paragraphs: input.mensaje.split(/\n+/), cta: { label: 'Ver la alerta en el panel', href: '/alertas' } } });
   await logEvent(db, now, 'agent', 'escalate_manager', { a: 'Jefe de obra', alert_id: a.id, mensaje: input.mensaje, message_id: messageId });
   return { ok: true as const, message_id: messageId };
 }
@@ -389,7 +389,7 @@ export async function notifyFieldManager(db: D1Database, send: SendMail, emails:
   if (!to) return { ok: false as const, error: 'DEMO_EMAIL_JEFE_TERRENO no configurado' };
   const p = await db.prepare("SELECT nombre FROM people WHERE rol = 'jefe_terreno'").first<{ nombre: string }>();
   const subject = input.asunto.trim().slice(0, 100) || 'Aviso del agente de obra';
-  const { messageId } = await send({ to, subject: `${subject} (${p?.nombre ?? 'Jefe de terreno'})`, textBody: input.mensaje, html: { title: subject, paragraphs: input.mensaje.split(/\n+/) } });
+  const { messageId } = await send({ to, subject: `${subject} (${p?.nombre ?? 'Jefe de terreno'})`, textBody: input.mensaje, html: { tag: { text: 'Para tu información', tone: 'graphite' }, title: subject, paragraphs: input.mensaje.split(/\n+/), cta: { label: 'Abrir el panel de la obra', href: '/' } } });
   await logEvent(db, now, 'agent', 'notify_jefe_terreno', { a: p?.nombre ?? 'Jefe de terreno', asunto: subject, mensaje: input.mensaje, message_id: messageId });
   return { ok: true as const, message_id: messageId };
 }
@@ -556,7 +556,7 @@ export async function notifyExternal(db: D1Database, send: SendMail, emails: Ema
     const facts: [string, string][] = [['Faena', n.faena], ['Desde', fmtDate(n.inicio)], ['Horario', horarioText(cfg)]];
     for (const r of receptors) {
       const subject = input.target === 'vecinos' ? `Aviso de la obra Edificio Mirador Los Aromos: ${n.faena}` : `Programa de información a la comunidad: ${n.faena}`;
-      await send({ to: to!, subject: `${subject} (${r.nombre})`, textBody: [n.texto, '', ...facts.map(([k, v]) => `${k}: ${v}`), '', `Calendario de la obra y reportar ruido: ${base}/vecino/${r.token}`].join('\n'), html: { title: subject, paragraphs: n.texto.split(/\n+/), facts, cta: { label: 'Ver calendario y reportar ruido', href: `${base}/vecino/${r.token}` } } });
+      await send({ to: to!, subject: `${subject} (${r.nombre})`, textBody: [n.texto, '', ...facts.map(([k, v]) => `${k}: ${v}`), '', `Calendario de la obra y reportar ruido: ${base}/vecino/${r.token}`].join('\n'), html: { audience: 'external', tag: input.target === 'vecinos' ? { text: 'Aviso a vecinos', tone: 'yellow' } : { text: 'Información a la comunidad', tone: 'graphite' }, title: input.target === 'vecinos' ? `Próxima faena: ${n.faena}` : subject, paragraphs: n.texto.split(/\n+/), facts, cta: { label: 'Ver calendario y reportar ruido', href: `${base}/vecino/${r.token}` }, note: 'Las fechas pueden ajustarse según el avance de la obra; cualquier cambio se informará por este medio.' } });
     }
     if (input.target === 'vecinos') await db.prepare("UPDATE notices SET estado = 'enviado', enviado_at = ? WHERE id = ?").bind(now, n.notice_id).run();
     await logEvent(db, now, 'agent', type, { proposal_id: p!.view.id, faena: n.faena, receptores: receptors.length });
@@ -567,7 +567,7 @@ export async function notifyExternal(db: D1Database, send: SendMail, emails: Ema
   const subject = `Respuesta a su reporte de las ${r.hora}`;
   // Reclamos del QR no tienen página propia: se enlaza la página pública de la obra.
   const href = rec?.token ? `${base}/vecino/${rec.token}` : `${base}/comunidad`;
-  await send({ to: to!, subject: `${subject} (${rec?.nombre})`, textBody: `${r.texto}\n\n${href}`, html: { title: subject, paragraphs: r.texto.split(/\n+/), cta: { label: 'Ver información de la obra', href } } });
+  await send({ to: to!, subject: `${subject} (${rec?.nombre})`, textBody: `${r.texto}\n\n${href}`, html: { audience: 'external', tag: { text: 'Respuesta a su reporte', tone: 'green' }, title: subject, paragraphs: r.texto.split(/\n+/), cta: { label: 'Ver información de la obra', href } } });
   await db.prepare("UPDATE complaints SET estado = 'respondido' WHERE id = ?").bind(r.complaint_id).run();
   await logEvent(db, now, 'agent', type, { proposal_id: p!.view.id, receptor: r.receptor });
   return { ok: true as const, receptores: 1 };

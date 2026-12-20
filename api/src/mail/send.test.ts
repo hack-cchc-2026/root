@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mailer } from './send.ts';
+import { mailer, panelLink } from './send.ts';
 import { esc, renderMail } from './template.ts';
 
 function fakeDb() {
@@ -22,4 +22,11 @@ test('mail HTML escapes text from Claude and the DB', () => {
   assert.ok(!html.includes('<script>'));
   assert.ok(html.includes('OC &lt;1&gt;'));
   assert.ok(html.includes('href="https://x.example/a?b=&quot;c&quot;"'));
+});
+
+test('panel links in mails use APP_URL, or drop the button without it', () => {
+  const cta = { label: 'Ver', href: '/alertas' };
+  assert.deepEqual(panelLink(cta, 'https://obra.example/'), { label: 'Ver', href: 'https://obra.example/alertas' });
+  assert.equal(panelLink(cta, undefined), undefined);
+  assert.deepEqual(panelLink({ label: 'Ver', href: 'https://x.example/v/1' }, undefined), { label: 'Ver', href: 'https://x.example/v/1' });
 });

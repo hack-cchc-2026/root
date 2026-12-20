@@ -32,3 +32,11 @@ test('config patch valida agents_off', () => {
   assert.equal(typeof parseConfigPatch({ agents_off: ['otro'] }), 'string');
   assert.equal(typeof parseConfigPatch({ agents_off: 'clima' }), 'string');
 });
+
+import { shortTask } from './ops.ts';
+test('shortTask quita el saludo y corta en la primera oración', () => {
+  assert.equal(shortTask('Luis Morales', 'Luis, el sensor marcó 71,3 dB a las 23:29 en la zona de pilas. El límite es 55 dB.'), 'El sensor marcó 71,3 dB a las 23:29 en la zona de pilas.');
+  assert.equal(shortTask('Luis Morales', 'Buenos días Luis, plan de ruido para hoy: biombo acústico.'), 'Plan de ruido para hoy: biombo acústico.');
+  const long = shortTask('Luis Morales', 'x'.repeat(300));
+  assert.ok(long.length <= 140 && long.endsWith('…'));
+});
