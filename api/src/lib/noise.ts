@@ -59,7 +59,7 @@ export async function loadSite(db: D1Database): Promise<Site> {
   return {
     today,
     cfg: await getConfig(db),
-    cal: buildCalendar('2027-03-01', h),
+    cal: buildCalendar(rows.reduce((m, a) => (a.inicio < m ? a.inicio : m), '2027-03-01'), h),
     holidays: new Set(h),
     acts: rows,
     noisy: rows
@@ -73,7 +73,8 @@ export async function loadSite(db: D1Database): Promise<Site> {
 export const workHourAt = (site: Site) => (ts: number) => isWorkHour(weekdayOf(site.today), localMinuteOfDay(ts), site.cfg.horario, site.holidays.has(site.today));
 
 /** Después de cargar el seed: perfiles por defecto, clasificación de cada faena, avisos y configuración. */
-export async function classifyAndPlan(db: D1Database, now: number) {
+/** assumeSent: faenas ruidosas ya empezadas cuentan con aviso enviado (historia de la demo). Al importar una Gantt, no. */
+export async function classifyAndPlan(db: D1Database, now: number, { assumeSent = true } = {}) {
   const site = await loadSite(db);
   const profiles: NoiseProfile[] = DEFAULT_PROFILES;
   const writes: D1PreparedStatement[] = [
@@ -88,6 +89,7 @@ export async function classifyAndPlan(db: D1Database, now: number) {
     const limite = noticeDeadline(site.cal, a.inicio, DEFAULT_CONFIG.notice_lead_dh);
     // Faenas ya empezadas: el aviso se dio a tiempo (historia de la demo; respalda el expediente).
     const sent = a.inicio <= site.today;
+    if (sent && !assumeSent) continue;
     writes.push(
       db
         .prepare('INSERT INTO notices (activity_id, fecha_envio_limite, estado, texto, enviado_at) VALUES (?, ?, ?, ?, ?)')
@@ -698,6 +700,8 @@ export async function getGanttView(db: D1Database) {
   const notices = (await db.prepare('SELECT activity_id, fecha_envio_limite, estado FROM notices').all<{ activity_id: number; fecha_envio_limite: string; estado: string }>()).results;
   const byAct = new Map(notices.map((n) => [n.activity_id, n]));
   return {
+    inicio_obra: site.acts.reduce((m, a) => (a.inicio < m ? a.inicio : m), site.today),
+    today: site.today,
     today_label: fmtDate(site.today),
     activities: site.acts.map((a) => {
       const n = byAct.get(a.id);
@@ -709,13 +713,15 @@ export async function getGanttView(db: D1Database) {
         dur: a.dur,
         inicio: fmtDate(a.inicio),
         fin: fmtDate(a.fin),
+        inicio_iso: a.inicio,
+        fin_iso: a.fin,
         estado: a.fin < site.today ? ('terminada' as const) : a.inicio <= site.today ? ('en_curso' as const) : ('por_venir' as const),
         critica: !!a.critica,
         nivel: a.nivel,
         db_esperado: a.db_esperado,
         origen: a.origen,
         responsable: site.people.get(a.responsable_role)?.nombre ?? a.responsable_role,
-        aviso: n ? { limite: fmtDate(n.fecha_envio_limite), estado: n.estado, dias_habiles: workdaysBetween(site.cal, site.today, n.fecha_envio_limite) } : null,
+        aviso: n ? { limite: fmtDate(n.fecha_envio_limite), limite_iso: n.fecha_envio_limite, estado: n.estado, dias_habiles: workdaysBetween(site.cal, site.today, n.fecha_envio_limite) } : null,
       };
     }),
   };

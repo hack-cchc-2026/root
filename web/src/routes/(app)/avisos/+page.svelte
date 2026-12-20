@@ -9,6 +9,8 @@
   import { Input } from '#lib/components/ui/input/index.js';
   import { Skeleton } from '#lib/components/ui/skeleton/index.js';
   import { adminJson, poll } from '#lib/admin.ts';
+  import GanttImport from '#lib/components/gantt-import.svelte';
+  import GanttChart from '#lib/components/gantt-chart.svelte';
 
   type Gantt = Extract<InferResponseType<typeof api.api.admin.gantt.$get>, { ok: true }>;
   type Act = Gantt['activities'][number];
@@ -17,17 +19,18 @@
   let error = $state<string | null>(null);
   let filter = $state<'ruidosas' | 'avisos' | 'todas'>('ruidosas');
   let q = $state('');
+  let view = $state<'cronograma' | 'tabla'>('cronograma');
 
-  onMount(() =>
-    poll(async () => {
-      try {
-        data = await adminJson<Gantt>('/api/admin/gantt');
-        error = null;
-      } catch (e) {
-        error = e instanceof Error ? e.message : String(e);
-      }
-    }, 10_000),
-  );
+  async function load() {
+    try {
+      data = await adminJson<Gantt>('/api/admin/gantt');
+      error = null;
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  onMount(() => poll(load, 10_000));
 
   const fold = (t: string) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   const rows = $derived.by(() => {
@@ -56,10 +59,11 @@
 
 <Card.Root>
   <Card.Header>
-    <Card.Title class="font-display text-lg">Carta Gantt de la obra A</Card.Title>
+    <Card.Title class="font-display text-lg">Carta Gantt de la obra</Card.Title>
     <Card.Description>
       Nivel de ruido por faena (clasificado en código) y estado del aviso a vecinos.{#if data} Obra al {data.today_label}.{/if}
     </Card.Description>
+    <Card.Action><GanttImport inicio={data?.inicio_obra ?? ''} onimported={load} /></Card.Action>
   </Card.Header>
   <Card.Content class="flex flex-col gap-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -70,11 +74,22 @@
           <Tabs.Trigger value="todas">Todas <Badge variant="secondary" class="ml-1">{counts.todas}</Badge></Tabs.Trigger>
         </Tabs.List>
       </Tabs.Root>
-      <Input placeholder="Buscar faena, EDT o responsable" class="w-full sm:w-72" bind:value={q} aria-label="Buscar" />
+      <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+        <Tabs.Root bind:value={view}>
+          <Tabs.List>
+            <Tabs.Trigger value="cronograma">Cronograma</Tabs.Trigger>
+            <Tabs.Trigger value="tabla">Tabla</Tabs.Trigger>
+          </Tabs.List>
+        </Tabs.Root>
+        <Input placeholder="Buscar faena, EDT o responsable" class="w-full sm:w-64" bind:value={q} aria-label="Buscar" />
+      </div>
     </div>
 
     {#if !data}
       <Skeleton class="h-96" />
+    {:else if view === 'cronograma'}
+      <GanttChart acts={rows} all={data.activities} today={data.today} />
+      <p class="text-muted-foreground text-xs">Plazo de aviso y niveles son configuración: la norma está por verificar (ver docs/fuentes.md).</p>
     {:else}
       <div class="overflow-hidden rounded-lg border">
         <Table.Root>

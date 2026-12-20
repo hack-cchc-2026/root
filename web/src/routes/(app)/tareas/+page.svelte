@@ -10,6 +10,8 @@
   import { adminJson, adminPost, poll } from '#lib/admin.ts';
   import CheckIcon from '@lucide/svelte/icons/check';
   import XIcon from '@lucide/svelte/icons/x';
+  import CalendarRangeIcon from '@lucide/svelte/icons/calendar-range';
+  import BotIcon from '@lucide/svelte/icons/bot';
 
   type Data = Extract<InferResponseType<typeof api.api.admin.tasks.$get>, { ok: true }>;
   type Task = Data['tasks'][number];
@@ -48,6 +50,8 @@
     data ? { total: data.tasks.length, cumplidas: data.tasks.filter((t) => t.estado === 'cumplida').length, no: data.tasks.filter((t) => t.estado === 'no_cumplida').length } : null,
   );
   const firstLine = (t: string) => t.split('\n')[0];
+  const gantt = $derived(data?.tasks.filter((t) => t.agente === 'gantt') ?? []);
+  const agentes = $derived(data?.tasks.filter((t) => t.agente !== 'gantt') ?? []);
 </script>
 
 <svelte:head><title>Tareas del día · SiteHush</title></svelte:head>
@@ -58,7 +62,7 @@
   <Skeleton class="h-64 rounded-xl" />
 {:else}
   <p class="text-muted-foreground text-sm">
-    Obra al <strong class="text-foreground">{data.fecha_label}</strong> · lo que los agentes le pidieron hoy a los capataces por WhatsApp. Márcalo al recorrer la obra; entra en el reporte del día al jefe de terreno.
+    Obra al <strong class="text-foreground">{data.fecha_label}</strong> · lo que dice la carta Gantt para hoy y lo que los agentes les pidieron a los capataces. Márcalo al recorrer la obra; entra en el reporte del día al jefe de terreno.
   </p>
 
   <div class="grid gap-4 sm:grid-cols-3">
@@ -67,20 +71,24 @@
     <Card.Root><Card.Header><Card.Description>No cumplidas</Card.Description><Card.Title class="font-display text-risk text-4xl font-bold tabular-nums">{resumen.no}</Card.Title></Card.Header></Card.Root>
   </div>
 
-  <Card.Root>
+  {#snippet taskList(tasks: Task[], empty: string)}
     <Card.Content class="flex flex-col divide-y">
-      {#each data.tasks as t (t.id)}
+      {#each tasks as t (t.id)}
         <article class="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-muted-foreground text-sm tabular-nums">{t.hora}</span>
+            {#if t.agente !== 'gantt'}<span class="text-muted-foreground text-sm tabular-nums">{t.hora}</span>{/if}
             <strong>{t.responsable}</strong>
-            <Badge variant="outline" class="capitalize">Agente de {t.agente}</Badge>
+            {#if t.agente !== 'gantt'}<Badge variant="outline" class="capitalize">Agente de {t.agente}</Badge>{/if}
             <Badge variant="outline" class={['ml-auto', ESTADO[t.estado].cls]}>{ESTADO[t.estado].label}</Badge>
           </div>
-          <details>
-            <summary class="cursor-pointer font-medium">{firstLine(t.texto)}</summary>
-            <p class="text-muted-foreground mt-1 text-sm whitespace-pre-line">{t.texto}</p>
-          </details>
+          {#if t.agente === 'gantt'}
+            <p class="font-medium">{t.texto}</p>
+          {:else}
+            <details>
+              <summary class="cursor-pointer font-medium">{firstLine(t.texto)}</summary>
+              <p class="text-muted-foreground mt-1 text-sm whitespace-pre-line">{t.texto}</p>
+            </details>
+          {/if}
           <div class="flex flex-wrap items-center gap-2">
             <Input class="max-w-md flex-1" placeholder="Nota (opcional): qué se vio en terreno" maxlength={300} bind:value={notes[t.id]} aria-label="Nota de la tarea" />
             <Button size="sm" class="bg-safe hover:bg-safe/90 text-white" onclick={() => mark(t, 'cumplida')}><CheckIcon />Cumplida</Button>
@@ -88,8 +96,24 @@
           </div>
         </article>
       {:else}
-        <p class="text-muted-foreground py-10 text-center">Hoy los agentes todavía no le han pedido nada a los capataces.</p>
+        <p class="text-muted-foreground py-6 text-center">{empty}</p>
       {/each}
     </Card.Content>
+  {/snippet}
+
+  <Card.Root>
+    <Card.Header>
+      <Card.Title class="font-display flex items-center gap-2 text-lg"><CalendarRangeIcon class="size-5" />Según la carta Gantt</Card.Title>
+      <Card.Description>Para el jefe de obra: faenas en curso con el avance que deberían llevar, cierres, inicios de los próximos 10 días hábiles y avisos que vencen.</Card.Description>
+    </Card.Header>
+    {@render taskList(gantt, 'La Gantt no tiene faenas en curso ni inicios próximos para hoy.')}
+  </Card.Root>
+
+  <Card.Root>
+    <Card.Header>
+      <Card.Title class="font-display flex items-center gap-2 text-lg"><BotIcon class="size-5" />Instrucciones de los agentes</Card.Title>
+      <Card.Description>Lo que los agentes les mandaron a los capataces por el celular.</Card.Description>
+    </Card.Header>
+    {@render taskList(agentes, 'Hoy los agentes todavía no le han pedido nada a los capataces.')}
   </Card.Root>
 {/if}

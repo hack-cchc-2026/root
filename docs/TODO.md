@@ -31,7 +31,8 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 | — | ✅ | Pestaña Agentes: catálogo de los 3 agentes (eventos, herramientas, botón Ejecutar), ejecuciones paso a paso y insights | Probado en local con 2 agentes en el mismo segundo (pasos separados por `run`) |
 | — | ✅ | Aprobaciones en la app (sin correo), tareas del día con cumplimiento, WhatsApp al capataz (Meta Cloud API, modo prueba sin credenciales), reporte diario al jefe de terreno (pestaña Reportes + correo), modo automático (cron, apagado por defecto) | Probado en local con Claude real: aviso aprobado en la app → vecinos y municipio; QR → WhatsApp + tarea → marcada → reporte |
 | — | ✅ | Contactos editables en Bitácora y config (correo por rol, WhatsApp por capataz), respaldo en variables de entorno | Probado en local: guardar, validación, WhatsApp al número del rol |
-| — | 🟡 | Límite diario de lecturas D1 agotado (20-dic): índices (migración 0006) y refrescos más lentos desplegados; falta aplicar la 0006 en remoto cuando D1 vuelva | D1 responde y la 0006 aplicada |
+| — | ✅ | Tareas del día según la Gantt (jefe de obra) + importar Gantt desde la app (pegar desde Excel o CSV) | Probado en local: reinicio → 4 tareas; importar las 113 actividades reproduce fechas del Excel (test) |
+| — | ✅ | Límite diario de lecturas D1 agotado (20-dic): índices (migración 0006), refrescos más lentos y plan Workers Paid | D1 responde y la 0006 aplicada |
 | — | ✅ | Interruptor por agente en la pestaña Agentes (`agents_off` en la configuración); un agente apagado queda como omitido en la bitácora | Probado en local: clima apagado → agent_skipped |
 | — | ✅ | Botón **Simular demo**: corre el guion completo (aviso, aprobación humana, ruido simulado, QR, tendencias, clima, reporte) | Probado en local el ruido simulado → alerta → agente |
 | — | 🟡 | Telegram como canal de prueba del capataz (desplegado; falta crear el bot y cargar los secretos) | Mensaje recibido en Telegram |
