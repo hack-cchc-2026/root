@@ -7,6 +7,7 @@ import {
   CAPATACES,
   escalateToManager,
   fmtDate,
+  hhmm,
   noisyLookahead,
   noisyToday,
   notifyCapataz,
@@ -184,3 +185,65 @@ Reglas:
 - Si una herramienta devuelve error, no insistas: sigue con lo demás o termina.
 - Tono de obra chilena: directo, cordial, sin jerga técnica de software. Máximo 5 líneas por mensaje. Texto plano, sin markdown.
 - Al terminar, responde con una sola frase de máximo 200 caracteres que resuma lo que hiciste.`;
+
+// ---------- Catálogo del equipo de agentes (pestaña Agentes del panel) ----------
+
+type AgentId = 'ruido' | 'comunidad' | 'clima';
+const AGENTS: { id: AgentId; nombre: string; mision: string; eventos: { trigger: NoiseTrigger; label: string; job: string | null }[] }[] = [
+  {
+    id: 'ruido',
+    nombre: 'Agente de ruido',
+    mision: 'Lee la Gantt, avisa a los vecinos antes de las faenas ruidosas, reacciona a las excedencias del sensor y aprende de los días anteriores.',
+    eventos: [
+      { trigger: 'weekly_lookahead', label: 'Revisión semanal de avisos', job: 'weekly' },
+      { trigger: 'daily_plan', label: 'Plan del día por capataz', job: 'daily' },
+      { trigger: 'noise_exceedance', label: 'Excedencia del sensor (automático)', job: null },
+      { trigger: 'trend_review', label: 'Analizar tendencias', job: 'trends' },
+    ],
+  },
+  {
+    id: 'comunidad',
+    nombre: 'Agente de comunidad',
+    mision: 'Recibe los reclamos del QR y de los enlaces, arma el expediente, pide la mitigación al capataz y propone la respuesta que aprueba el jefe de obra.',
+    eventos: [
+      { trigger: 'complaint', label: 'Reclamo de un vecino (automático)', job: null },
+      { trigger: 'noise_decision', label: 'Envío de lo aprobado (automático)', job: null },
+    ],
+  },
+  {
+    id: 'clima',
+    nombre: 'Agente de clima',
+    mision: 'Cruza el pronóstico por hora con las faenas del día y ajusta el plan: humectación, pausas por UV, izajes antes del viento.',
+    eventos: [{ trigger: 'climate_review', label: 'Revisar clima del día', job: 'clima' }],
+  },
+];
+
+const agentOf = (trigger: string): AgentId => AGENTS.find((a) => a.eventos.some((e) => e.trigger === trigger))?.id ?? 'ruido';
+
+export const agentCatalog = () =>
+  AGENTS.map((a) => ({
+    ...a,
+    eventos: a.eventos.map((e) => ({ ...e, herramientas: NOISE_TOOLS_BY_TRIGGER[e.trigger].map((name) => ({ name, descripcion: NOISE_TOOLS[name].description })) })),
+  }));
+
+type Ev = { id: number; ts: number; type: string; detail_json: string };
+
+/** Últimas ejecuciones con sus pasos (agrupados por el run id que escribe runAgent). */
+export async function agentRuns(db: D1Database, limit = 30) {
+  const ends = (await db.prepare("SELECT id, ts, type, detail_json FROM events WHERE type IN ('agent_done','agent_error','agent_skipped') ORDER BY id DESC LIMIT ?").bind(limit).all<Ev>()).results;
+  if (!ends.length) return [];
+  const tss = [...new Set(ends.map((e) => e.ts))];
+  const tools = (await db.prepare(`SELECT id, ts, type, detail_json FROM events WHERE type = 'agent_tool' AND ts IN (${tss.map(() => '?').join(',')}) ORDER BY id`).bind(...tss).all<Ev>()).results;
+  return ends.map((e) => {
+    const d = JSON.parse(e.detail_json) as { run?: string; event?: { trigger?: string }; summary?: string; error?: string; reason?: string };
+    const trigger = d.event?.trigger ?? '';
+    // Pasos de la misma ejecución (run); las anteriores al run id se agrupan por segundo.
+    const steps = tools
+      .map((t) => ({ ...t, x: JSON.parse(t.detail_json) as { run?: string; tool: string; result: Record<string, unknown> } }))
+      .filter((t) => (d.run ? t.x.run === d.run : t.ts === e.ts && t.id < e.id))
+      .map(({ x }) => {
+        return { tool: x.tool, ok: !('error' in x.result) && x.result.ok !== false, error: typeof x.result.error === 'string' ? x.result.error : null };
+      });
+    return { id: e.id, ts: e.ts, hora: hhmm(e.ts), trigger, agente: agentOf(trigger), estado: e.type === 'agent_done' ? 'ok' : e.type === 'agent_error' ? 'error' : 'omitido', resumen: d.summary ?? d.error ?? d.reason ?? null, pasos: steps };
+  });
+}

@@ -55,8 +55,9 @@ async function describeEvent(db: D1Database, e: AgentEvent): Promise<string | nu
 export async function runAgent(env: AgentEnv & { DB: D1Database }, event: AgentEvent, now: number): Promise<{ actions: string[] }> {
   const db = env.DB;
   const actions: string[] = [];
+  const run = crypto.randomUUID().slice(0, 8); // agrupa los pasos de esta ejecución en la bitácora
   if (!env.ANTHROPIC_API_KEY) {
-    await log(db, now, 'agent_skipped', { event, reason: 'ANTHROPIC_API_KEY not configured' });
+    await log(db, now, 'agent_skipped', { run, event, reason: 'ANTHROPIC_API_KEY not configured' });
     return { actions };
   }
   const facts = await describeEvent(db, event);
@@ -84,14 +85,14 @@ export async function runAgent(env: AgentEnv & { DB: D1Database }, event: AgentE
       messages.push({ role: 'assistant', content: response.content });
 
       if (response.stop_reason === 'refusal') {
-        await log(db, now, 'agent_error', { event, error: 'refusal', category: response.stop_details?.category ?? null });
+        await log(db, now, 'agent_error', { run, event, error: 'refusal', category: response.stop_details?.category ?? null });
         finished = true;
         break;
       }
       const calls = response.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
       if (response.stop_reason !== 'tool_use' || calls.length === 0) {
         const text = response.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim();
-        await log(db, now, 'agent_done', { event, summary: text.slice(0, 500), actions });
+        await log(db, now, 'agent_done', { run, event, summary: text.slice(0, 500), actions });
         finished = true;
         break;
       }
@@ -104,15 +105,15 @@ export async function runAgent(env: AgentEnv & { DB: D1Database }, event: AgentE
           : { error: `tool ${call.name} not allowed for ${event.trigger}` };
         const failed = 'error' in result || result.ok === false;
         actions.push(`${call.name}:${failed ? 'error' : 'ok'}`);
-        await log(db, now, 'agent_tool', { tool: call.name, input: call.input, result });
+        await log(db, now, 'agent_tool', { run, tool: call.name, input: call.input, result });
         results.push({ type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(result), is_error: failed });
       }
       messages.push({ role: 'user', content: results });
     }
-    if (!finished) await log(db, now, 'agent_error', { event, error: `stopped after ${MAX_TURNS} turns`, actions });
+    if (!finished) await log(db, now, 'agent_error', { run, event, error: `stopped after ${MAX_TURNS} turns`, actions });
   } catch (err) {
     const error = err instanceof Anthropic.APIError ? `API ${err.status}: ${err.message}` : err instanceof Error ? err.message : String(err);
-    await log(db, now, 'agent_error', { event, error: error.slice(0, 500) });
+    await log(db, now, 'agent_error', { run, event, error: error.slice(0, 500) });
   }
   return { actions };
 }

@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
 import { runAgent, type AgentEnv, type AgentEvent } from './agent/run.ts';
+import { agentCatalog, agentRuns } from './agent/noise-tools.ts';
 import {
   advanceDay, createComplaint, decideNoiseProposal, getConfig, getEventLog, getGanttView, getHistory, getNeighborView, getNoiseDashboard, getNoiseProposal, ingestNoise, markFalseAlarm,
   neighborLinks, parseComplaint, parseConfigPatch, parseDecision, parseNoise, patchConfig,
@@ -75,6 +76,10 @@ const routes = app
   .get('/api/ruido', admin, async (c) => c.json(await getNoiseDashboard(c.env.DB, now())))
   .get('/api/admin/gantt', admin, async (c) => c.json({ ok: true as const, ...(await getGanttView(c.env.DB)) }))
   .get('/api/admin/history', admin, async (c) => c.json({ ok: true as const, ...(await getHistory(c.env.DB)) }))
+  .get('/api/admin/agents', admin, async (c) => {
+    const [runs, insights] = await Promise.all([agentRuns(c.env.DB), c.env.DB.prepare('SELECT id, ts, agente, titulo, hallazgo, recomendacion FROM insights ORDER BY id DESC LIMIT 20').all<{ id: number; ts: number; agente: string; titulo: string; hallazgo: string; recomendacion: string }>()]);
+    return c.json({ ok: true as const, agentes: agentCatalog(), runs, insights: insights.results });
+  })
   .get('/api/admin/events', admin, async (c) => c.json({ ok: true as const, events: await getEventLog(c.env.DB) }))
   .get('/api/admin/config', admin, async (c) => c.json({ ok: true as const, config: await getConfig(c.env.DB) }))
   .post('/api/noise', tokenAuth('NOISE_TOKEN'), async (c) => {
