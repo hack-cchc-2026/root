@@ -57,7 +57,7 @@
 
 {#if error}<p class="text-risk text-sm font-semibold" role="alert">{error}</p>{/if}
 
-<Card.Root>
+<Card.Root class="min-w-0">
   <Card.Header>
     <Card.Title class="font-display text-lg">Carta Gantt de la obra</Card.Title>
     <Card.Description>

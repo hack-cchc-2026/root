@@ -63,7 +63,7 @@
 {#if usuario}
   <Sidebar.Provider style="--sidebar-width: 16rem; --header-height: 3.5rem;">
     <AppSidebar {usuario} onlogout={logout} />
-    <Sidebar.Inset>
+    <Sidebar.Inset class="min-w-0">
       <header class="sticky top-0 z-10 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur lg:px-6">
         <Sidebar.Trigger class="-ml-1" />
         <Separator orientation="vertical" class="mx-2 data-[orientation=vertical]:h-4" />
@@ -96,7 +96,7 @@
           </DropdownMenu.Root>
         </div>
       </header>
-      <div class="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
+      <div class="flex min-w-0 flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6">
         {@render children()}
       </div>
     </Sidebar.Inset>

@@ -23,14 +23,16 @@
 
   const DAY = 86_400_000;
   const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  const ZOOM = { Mes: 2, Semana: 5, Día: 14 } as const;
-  let zoom = $state<keyof typeof ZOOM>('Semana');
-  const px = $derived(ZOOM[zoom]);
+  const ZOOM = { Ajustar: 0, Mes: 2, Semana: 5, Día: 14 } as const;
+  const LABEL_W = 288; // w-72 de la columna fija
+  let zoom = $state<keyof typeof ZOOM>('Ajustar');
+  let avail = $state(0); // ancho visible del contenedor (Ajustar = toda la obra en pantalla)
   const t = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 
   // Rango fijo sobre todas las faenas (no cambia al filtrar), con margen al inicio y al final.
   const start = $derived(t(all.reduce((m, a) => (a.inicio_iso < m ? a.inicio_iso : m), today)) - 7 * DAY);
   const end = $derived(t(all.reduce((m, a) => (a.fin_iso > m ? a.fin_iso : m), today)) + 21 * DAY);
+  const px = $derived(zoom === 'Ajustar' ? Math.max(0.5, (avail - LABEL_W - 2) / ((end - start) / DAY)) : ZOOM[zoom]);
   const width = $derived(Math.round(((end - start) / DAY) * px));
   const x = (iso: string) => Math.round(((t(iso) - start) / DAY) * px);
 
@@ -58,11 +60,16 @@
 
   // Al cargar (y al cambiar el zoom) la vista parte unas semanas antes de hoy.
   const scrollToToday = (el: HTMLElement) => {
-    el.scrollLeft = Math.max(0, x(today) - 21 * px);
+    el.scrollLeft = zoom === 'Ajustar' ? 0 : Math.max(0, x(today) - 21 * px);
+  };
+  const measure = (el: HTMLElement) => {
+    const ro = new ResizeObserver(() => (avail = el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
   };
 </script>
 
-<div class="flex flex-col gap-3">
+<div class="flex min-w-0 flex-col gap-3">
   <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
     <ul class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Leyenda">
       <li class="flex items-center gap-1.5"><span class="bg-risk h-2.5 w-5 rounded-sm"></span>Ruido alto</li>
@@ -70,7 +77,7 @@
       <li class="flex items-center gap-1.5"><span class="bg-graphite/45 h-2.5 w-5 rounded-sm"></span>Bajo</li>
       <li class="flex items-center gap-1.5"><span class="ring-graphite h-2.5 w-5 rounded-sm ring-2"></span>Ruta crítica</li>
       <li class="flex items-center gap-1.5"><span class="bg-graphite size-2.5 rotate-45"></span>Hito</li>
-      <li class="flex items-center gap-1.5"><span class="bg-risk h-3 w-1 rounded-full"></span>Plazo de aviso</li>
+      <li class="flex items-center gap-1.5"><span class="bg-graphite h-3 w-1 rounded-full"></span>Plazo de aviso (verde enviado, rojo atrasado)</li>
       <li class="flex items-center gap-1.5"><span class="bg-info h-3 w-0.5"></span>Hoy</li>
     </ul>
     <div class="flex items-center gap-1" role="group" aria-label="Zoom">
@@ -85,7 +92,7 @@
     </div>
   </div>
 
-  <div {@attach scrollToToday} class="max-h-[70vh] overflow-auto rounded-lg border">
+  <div {@attach measure} {@attach scrollToToday} class="max-h-[70vh] w-full overflow-auto rounded-lg border">
     <div class="relative" style="width: calc(18rem + {width}px)">
       <!-- Encabezado: años y meses -->
       <div class="bg-muted sticky top-0 z-20 flex border-b">
@@ -103,12 +110,13 @@
 
       <!-- Filas -->
       {#each acts as a (a.id)}
-        <div class={['group flex border-b last:border-b-0', a.estado === 'terminada' && 'opacity-55']}>
+        <!-- opacity en los hijos, no en la fila: en la fila crearía un contexto de apilamiento y la línea de hoy taparía la columna fija -->
+        <div class="group flex border-b last:border-b-0">
           <div class="bg-background group-hover:bg-muted sticky left-0 z-10 flex w-72 shrink-0 flex-col justify-center border-r px-3 py-1">
-            <span class="truncate text-sm font-medium" title={a.nombre}><span class="text-muted-foreground mr-1.5 tabular-nums">{a.edt}</span>{a.nombre}</span>
-            <span class="text-muted-foreground truncate text-[11px]">{a.hito ? a.inicio : `${a.inicio} → ${a.fin} · ${a.dur} dh`} · {a.responsable}</span>
+            <span class={['truncate text-sm font-medium', a.estado === 'terminada' && 'opacity-55']} title={a.nombre}><span class="text-muted-foreground mr-1.5 tabular-nums">{a.edt}</span>{a.nombre}</span>
+            <span class={['text-muted-foreground truncate text-[11px]', a.estado === 'terminada' && 'opacity-55']}>{a.hito ? a.inicio : `${a.inicio} → ${a.fin} · ${a.dur} dh`} · {a.responsable}</span>
           </div>
-          <div class="group-hover:bg-muted/50 relative h-11" style="width: {width}px">
+          <div class={['group-hover:bg-muted/50 relative h-10', a.estado === 'terminada' && 'opacity-55']} style="width: {width}px">
             {#each months as m (`${m.year}-${m.label}`)}
               <span class="border-border/50 absolute inset-y-0 border-l" style="left: {m.left}px"></span>
             {/each}
