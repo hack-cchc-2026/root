@@ -20,6 +20,7 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | Anthropic Claude API | Agente con herramientas |
 | Gmail API (OAuth; respaldo SMTP) | Avisos a vecinos y municipio, respuestas, avisos y reporte diario al jefe de terreno, escalamiento al jefe de obra |
 | WhatsApp Cloud API (Meta) | Instrucciones del agente al capataz. Sin credenciales queda en modo prueba (bitácora) |
+| Telegram Bot API | Solo pruebas, mientras se configura WhatsApp: si `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` existen, los mensajes al capataz van a un chat de prueba |
 | Web Audio API y getUserMedia (API del navegador, no servicio externo) | Medición de nivel sonoro en el celular (sensor plan B); no se graba audio |
 | Cloudflare Workers + D1 | App y base de datos |
 | Red móvil 4G (SIM Claro) | Conectividad del sensor fijo en obra (P1) |

@@ -337,8 +337,8 @@ export async function notifyCapataz(db: D1Database, wa: SendWhatsApp, whatsappOf
   if (!sent.ok) return sent;
   const today = (await db.prepare('SELECT today FROM demo_state WHERE id = 1').first<{ today: string }>())?.today ?? '';
   await db.prepare('INSERT INTO tasks (fecha, ts, agente, responsable, texto) VALUES (?, ?, ?, ?, ?)').bind(today, now, input.agente, nombre, input.mensaje).run();
-  await logEvent(db, now, 'agent', 'notify_capataz', { a: nombre, rol: input.rol, canal: 'whatsapp', prueba: sent.dryRun, alert_id: input.alert_id ?? null, mensaje: input.mensaje, message_id: sent.messageId });
-  return { ok: true as const, message_id: sent.messageId, canal: 'whatsapp' };
+  await logEvent(db, now, 'agent', 'notify_capataz', { a: nombre, rol: input.rol, canal: sent.canal, prueba: sent.dryRun, alert_id: input.alert_id ?? null, mensaje: input.mensaje, message_id: sent.messageId });
+  return { ok: true as const, message_id: sent.messageId, canal: sent.canal };
 }
 
 /** escalar_jefe_obra: solo si el código ya marcó la alerta como escalada (excedencia continua ≥ escalate_min). */

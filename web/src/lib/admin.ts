@@ -61,7 +61,7 @@ export function describeEvent(e: { type: string; detail: Record<string, unknown>
     case 'noise_alert_closed':
       return `Alerta cerrada tras ${s(d.minutos)} min`;
     case 'notify_capataz':
-      return `WhatsApp a ${s(d.a)}${d.prueba ? ' (modo prueba)' : ''}: ${s(d.mensaje)}`;
+      return `${d.canal === 'telegram' ? 'Telegram' : 'WhatsApp'} a ${s(d.a)}${d.prueba ? ' (modo prueba)' : ''}: ${s(d.mensaje)}`;
     case 'task_updated':
       return `Tarea de ${s(d.responsable)}: ${s(d.estado).replace('_', ' ')}${d.nota ? ` («${s(d.nota)}»)` : ''}`;
     case 'contact_changed':

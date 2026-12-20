@@ -19,6 +19,9 @@ MAIL_TO_OVERRIDE=
 WHATSAPP_TOKEN=
 WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_API_VERSION=
+# Solo pruebas: si están, los mensajes al capataz van a este chat de Telegram en vez de WhatsApp
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
 # Respaldo: lo que se cargue en Bitácora y config → Contactos tiene prioridad
 DEMO_WHATSAPP_CAPATAZ=
 # Correos por rol de la demo, respaldo de Contactos (nunca en el código ni en el seed)
