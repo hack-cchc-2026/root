@@ -10,10 +10,12 @@ Propósito: contratos del Worker (`api/src/index.ts`). Todas las respuestas son 
 | `POST /api/noise` | `NOISE_TOKEN` | Muestra del sensor `{sensor_id, ts, leq_10s, lmax?}` (leq_10s 0–140 dB, ts a ±1 h). Devuelve `{minute_leq, over, action, alert_id}`; al abrir o escalar una alerta dispara al agente |
 | `GET /api/vecino/:token` | token del enlace | Calendario de faenas ruidosas y avisos del receptor |
 | `POST /api/vecino/:token/reclamo` | token del enlace | `{texto?, minutos_atras?}`. Crea el reclamo y dispara al agente |
+| `GET /api/comunidad` | público | Página del QR: fase, avance según programa, término, horario, medidas de hoy y avisos enviados. Sin datos personales ni tokens |
+| `POST /api/comunidad/reclamo` | público | `{categoria: ruido\|polvo\|camiones\|horario\|seguridad\|otro, texto (5–500), contacto?}` → `{folio}`; dispara `complaint`. 429 sobre 20 reportes en 10 min |
 | `GET /api/proposals/:token` | token del enlace | Vista de la propuesta (aviso, respuesta con expediente, o reclasificación) |
 | `POST /api/proposals/:token` | token del enlace | `{decision: approve\|reject, comment?}`. 409 si ya se decidió. Al aprobar un aviso o una respuesta, el agente la envía |
 | `POST /api/reset` | `ADMIN_TOKEN` | Recarga la Gantt (seed), clasifica y planifica los avisos |
-| `POST /api/admin/run/:job` | `ADMIN_TOKEN` | `weekly` (avisos que vencen), `daily` (medidas del día a cada capataz) o `trends` (tendencias de ruido → insights) |
+| `POST /api/admin/run/:job` | `ADMIN_TOKEN` | `weekly` (avisos que vencen), `daily` (medidas del día a cada capataz) `trends` (tendencias de ruido → insights) o `clima` (pronóstico × faenas → insights) |
 | `POST /api/admin/day/advance` | `ADMIN_TOKEN` | Avanza un día hábil el reloj de la demo |
 | `POST /api/admin/config` | `ADMIN_TOKEN` | Ajusta umbrales, offset de calibración y tiempos |
 | `POST /api/admin/alerts/:id/false` | `ADMIN_TOKEN` | Marca una alerta como falsa alarma |

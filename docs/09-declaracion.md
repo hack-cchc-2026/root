@@ -37,6 +37,10 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | Leaflet | Mapa de la obra, el sensor y los receptores en el panel |
 | Svelte, Vite, TypeScript, Wrangler | Herramientas de desarrollo y despliegue |
 | openpyxl (Python) | Importador de la Carta Gantt (`scripts/import_gantt.py`) |
+| qrcode (npm, CLI vía `npx`, una sola vez) | Generar `web/static/qr-comunidad.svg`, el QR de la página pública `/comunidad`; no es dependencia de la app |
+
+## Trabajo del equipo reutilizado
+- Página pública `/comunidad` (QR, categorías de reclamo, avance y medidas): diseño tomado de la rama `feat/comunidades-antiparalisis` (gabmarinh) y conectado al flujo de reclamos con expediente y aprobación.
 
 ## Agentes de IA para programar
 Claude Code (Anthropic). Completar si el equipo usó otros.

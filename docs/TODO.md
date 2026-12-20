@@ -27,6 +27,7 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 | — | ✅ | Desplegar en `root-ruido`: D1 migrada, 12 secretos, deploy y reset (https://root-ruido.mmoraga-m3.workers.dev) | `/api/noise` responde con token y 401 sin él |
 | — | ✅ | Flujo completo en producción con correos reales (sáb 19-dic 17:30): revisión semanal → aprobación → vecinos y municipio; excedencia → capataz → escalamiento a los 15 min → cierre; reclamo → expediente → respuesta → vecino la ve; plan del día. 0 errores del agente | Sensor simulado con curl (mismo contrato) |
 | — | ✅ | Dashboard con login de admin (usuario + contraseña, cookie HttpOnly 8 h): Resumen, Avisos y Gantt, Alertas y reclamos, Bitácora y config (modo demo) | Desplegado; `/api/ruido` y `/api/admin/*` piden sesión o Bearer |
+| — | ✅ | Comunidad y equipo anti-paralización (reutiliza la página `/comunidad` de `feat/comunidades-antiparalisis`): QR público con reclamo por categoría → expediente + respuesta aprobada + mitigación al capataz; jefa de terreno informada (3 roles); agente de clima con escenario sintético → insights | Probado en local con Claude real (correos en modo prueba). Falta desplegar (migración 0003, secreto `DEMO_EMAIL_JEFE_TERRENO`, reinicio) |
 | — | ⬜ | Repetir el paso del sensor con el ESP32 real | Alerta abierta por el hardware |
 
 ## P1 — sensor físico y reprogramación
@@ -39,7 +40,7 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 ## P2
 | # | Estado | Tarea |
 |---|---|---|
-| 15 | ⬜ | Calor/UV con el mismo motor (lámina de roadmap si no alcanza) |
+| 15 | ✅ | Calor/UV/viento/PM10 con el mismo motor (`climate_review`, escenario sintético); falta conectar una API de pronóstico real (declararla) |
 
 ## Docs que faltan
 - `02-hardware.md`: pinout I2S del micrófono (P1).

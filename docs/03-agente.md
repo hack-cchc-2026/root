@@ -10,8 +10,9 @@ Regla de oro: **todos los números (dB, Leq, fechas, días hábiles, duraciones)
 | `weekly_lookahead` | Una vez por semana (y a pedido del operador) | Revisa las faenas ruidosas de los próximos 15 días hábiles y propone los avisos a vecinos que vencen |
 | `daily_plan` | 07:30 | Plan del día de faenas ruidosas por capataz, con medidas concretas |
 | `noise_exceedance` | Cuando el código detecta una excedencia (umbral o fuera de horario) | Avisa al capataz de la faena; escala al jefe si sigue después de 15 min |
-| `complaint` | Cuando un vecino reporta ruido | Arma el expediente y propone la respuesta |
+| `complaint` | Cuando un vecino reporta desde su enlace o desde el QR público (`/comunidad`, con categoría: ruido, polvo, camiones, horario, seguridad, otro) | Arma el expediente y propone la respuesta; si no es ruido, pide la mitigación al capataz e informa al jefe de terreno |
 | `trend_review` | A pedido (Acciones de demo → Analizar tendencias) | Busca franjas horarias que se repiten sobre el límite en los últimos días y publica insights con el cambio de programa recomendado |
+| `climate_review` | A pedido (Acciones de demo → Revisar clima); en producción 07:30 | Cruza el pronóstico por hora con las faenas de hoy, publica insights con el ajuste del plan, avisa al capataz e informa al jefe de terreno |
 | `decision` | Cuando el jefe de obra aprueba | Envía lo aprobado (aviso a vecinos, respuesta, informe al municipio) |
 
 La detección de excedencias es código, no agente (`noise_rules.ts`): Leq de 1 min sobre el umbral (60 dB(A) indicativo + offset de calibración) durante ≥ 3 min seguidos, o cualquier Leq > 55 dB(A) fuera del horario de faenas.
@@ -31,10 +32,14 @@ La detección de excedencias es código, no agente (`noise_rules.ts`): Leq de 1 
 | `proponer_reclasificacion(activity_id, nivel, motivo)` | weekly_lookahead | Sugiere cambiar el nivel de ruido de una faena dudosa; el jefe confirma | Claude propone |
 | `tendencias_ruido()` | trend_review | Por hora y día: minutos sobre el límite y Leq; patrones (misma hora con ≥ 15 min sobre el límite en ≥ 2 días, horas contiguas juntas) y faena en curso con holgura, ruta crítica y capataz (`trends.ts`) | Código |
 | `registrar_insight(titulo, hallazgo, recomendacion)` | trend_review | Publica el hallazgo en la tarjeta Insights del Resumen (interno) | Claude redacta |
+| `pronostico_clima()` | climate_review | Pronóstico por hora (escenario sintético en la demo), franjas sobre los umbrales y faenas de hoy con capataz, ruta crítica y holgura (`climate.ts`) | Código |
+| `notificar_jefe_terreno(asunto, mensaje)` | complaint, trend_review, climate_review | Aviso interno al jefe de terreno (informado, sin aprobación) | Claude redacta |
 | `notificar_vecinos(proposal_id, mensaje)` | decision | Envía el aviso o la respuesta aprobada | Bloqueado sin aprobación |
 | `notificar_municipio(proposal_id, mensaje)` | decision | Envía al municipio lo aprobado | Bloqueado sin aprobación |
 
 Cada trigger solo ve sus herramientas. Además, `notificar_vecinos` y `notificar_municipio` fallan en código si la propuesta no está `approved`, y leen destinatario y datos de la propuesta aprobada, no del modelo.
+
+Roles: el **jefe de obra** (administrador de obra) aprueba lo que sale, el **jefe de terreno** queda informado y el **capataz** ejecuta. Los insights llevan el agente que los generó (ruido o clima); el equipo anti-paralización es un solo loop con herramientas por evento.
 
 ## Reglas de autonomía
 - **Puede solo**: clasificar faenas, medir, detectar excedencias, avisar al capataz, escalar al jefe de obra, redactar avisos, respuestas y expedientes.
