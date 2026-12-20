@@ -29,6 +29,9 @@
   let saved = $state<string | null>(null);
   let busy = $state(false);
   let technical = $state(false);
+  type Contact = { rol: string; nombre: string; canal: 'email' | 'whatsapp'; valor: string; respaldo: boolean };
+  let contacts = $state<Contact[] | null>(null);
+  let contactMsg = $state<string | null>(null);
 
   const hm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
@@ -40,10 +43,38 @@
         form = { threshold_db: r.config.threshold_db, offhours_db: r.config.offhours_db, calibration_offset: r.config.calibration_offset, min_minutes: r.config.min_minutes, escalate_min: r.config.escalate_min };
       })
       .catch((e) => (error = String(e)));
+    adminJson<{ contacts: Contact[] }>('/api/admin/contacts')
+      .then((r) => {
+        if (r) contacts = r.contacts;
+      })
+      .catch((e) => (error = String(e)));
     return poll(async () => {
       events = (await adminJson<{ events: Events }>('/api/admin/events'))?.events ?? events;
     }, 5000);
   });
+
+  async function toggleAuto() {
+    if (!config) return;
+    const on = !config.auto_mode;
+    const r = await adminPost<{ config: Config }>('/api/admin/config', { auto_mode: on }).catch((e) => ((error = String(e)), null));
+    if (r) {
+      config = r.config;
+      saved = on ? 'Modo automático activado: los agentes programados corren solos (07:30, 18:00 y lunes 08:00)' : 'Modo automático apagado: los agentes programados se ejecutan con los botones';
+    }
+  }
+
+  async function saveContact(c: Contact) {
+    contactMsg = null;
+    try {
+      const r = await adminPost<{ contacts: Contact[] }>('/api/admin/contacts', { rol: c.rol, [c.canal]: c.valor });
+      if (r) {
+        contacts = r.contacts;
+        contactMsg = `Guardado: ${c.nombre}`;
+      }
+    } catch (e) {
+      contactMsg = e instanceof Error ? e.message : String(e);
+    }
+  }
 
   async function save(patch: Partial<Editable>, msg: string) {
     busy = true;
@@ -102,11 +133,44 @@
             <Button type="button" variant="ghost" disabled={busy} onclick={() => save({ min_minutes: 3, escalate_min: 15 }, 'Tiempos normales restaurados')}>Restaurar tiempos</Button>
           </div>
         </form>
+        <div class="mt-4 flex flex-col gap-2 rounded-lg border p-3">
+          <div class="flex items-center justify-between gap-2">
+            <p class="font-semibold">Modo automático</p>
+            <Button size="sm" variant={config.auto_mode ? 'default' : 'outline'} aria-pressed={config.auto_mode} onclick={toggleAuto}>{config.auto_mode ? 'Activado' : 'Apagado'}</Button>
+          </div>
+          <p class="text-muted-foreground text-xs">Activado, los agentes programados corren solos: plan del día y clima a las 07:30, tendencias y reporte al jefe de terreno a las 18:00, revisión de avisos los lunes 08:00. Las alertas del sensor y los reclamos siempre son automáticos. En la demo queda apagado porque el reloj de la obra es simulado.</p>
+        </div>
       {/if}
     </Card.Content>
   </Card.Root>
 
   <Card.Root class="xl:col-span-2">
+    <Card.Header>
+      <Card.Title class="font-display text-lg">Contactos</Card.Title>
+      <Card.Description>A quién escriben los agentes: correo para jefaturas, vecinos y municipio; WhatsApp para capataces (con código de país, ej. 56912345678). Vacío = se usa el respaldo configurado en el servidor. Los valores no quedan en la bitácora.</Card.Description>
+    </Card.Header>
+    <Card.Content>
+      {#if !contacts}
+        <Skeleton class="h-48" />
+      {:else}
+        <div class="grid gap-3 md:grid-cols-2">
+          {#each contacts as c (c.rol)}
+            <form class="grid gap-1.5" onsubmit={(e) => { e.preventDefault(); saveContact(c); }}>
+              <Label for={'c-' + c.rol}>{c.nombre}</Label>
+              <div class="flex gap-2">
+                <Input id={'c-' + c.rol} type={c.canal === 'email' ? 'email' : 'tel'} inputmode={c.canal === 'email' ? 'email' : 'numeric'} placeholder={c.respaldo ? 'Usando respaldo del servidor' : c.canal === 'email' ? 'correo@ejemplo.cl' : '569XXXXXXXX'} bind:value={c.valor} />
+                <Button type="submit" size="sm" variant="outline">Guardar</Button>
+              </div>
+              <p class="text-muted-foreground text-xs">{c.canal === 'email' ? 'Correo' : 'WhatsApp'}{!c.valor && !c.respaldo ? ' · sin destinatario: queda en modo prueba' : ''}</p>
+            </form>
+          {/each}
+        </div>
+        {#if contactMsg}<p class="mt-3 text-sm font-semibold" role="status">{contactMsg}</p>{/if}
+      {/if}
+    </Card.Content>
+  </Card.Root>
+
+  <Card.Root class="xl:col-span-3">
     <Card.Header>
       <Card.Title class="font-display text-lg">Bitácora</Card.Title>
       <Card.Description>Todo lo que hacen el agente, el sensor, el sistema y las personas. Últimos 200 eventos.</Card.Description>

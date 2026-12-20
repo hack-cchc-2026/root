@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { page } from '$app/state';
+  import { adminJson, poll } from '#lib/admin.ts';
   import * as Sidebar from '#lib/components/ui/sidebar/index.js';
   import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
   import LayoutDashboardIcon from '@lucide/svelte/icons/layout-dashboard';
@@ -7,6 +9,9 @@
   import SirenIcon from '@lucide/svelte/icons/siren';
   import ScrollTextIcon from '@lucide/svelte/icons/scroll-text';
   import BotIcon from '@lucide/svelte/icons/bot';
+  import CheckCheckIcon from '@lucide/svelte/icons/check-check';
+  import ListChecksIcon from '@lucide/svelte/icons/list-checks';
+  import FileTextIcon from '@lucide/svelte/icons/file-text';
   import Volume2Icon from '@lucide/svelte/icons/volume-2';
   import UserIcon from '@lucide/svelte/icons/user-round';
   import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
@@ -16,11 +21,22 @@
 
   const NAV = [
     { href: '/', label: 'Resumen', icon: LayoutDashboardIcon },
+    { href: '/aprobaciones', label: 'Aprobaciones', icon: CheckCheckIcon },
+    { href: '/tareas', label: 'Tareas del día', icon: ListChecksIcon },
     { href: '/avisos', label: 'Avisos y Gantt', icon: CalendarRangeIcon },
     { href: '/alertas', label: 'Alertas y reclamos', icon: SirenIcon },
     { href: '/agentes', label: 'Agentes', icon: BotIcon },
+    { href: '/reportes', label: 'Reportes', icon: FileTextIcon },
     { href: '/bitacora', label: 'Bitácora y config', icon: ScrollTextIcon },
   ];
+  // Pendientes del jefe de obra, visibles desde cualquier pestaña (no hay correo de aprobación).
+  let pending = $state(0);
+  onMount(() =>
+    poll(async () => {
+      const r = await adminJson<{ proposals: unknown[] }>('/api/admin/proposals').catch(() => null);
+      if (r) pending = r.proposals.length;
+    }, 10000),
+  );
   const active = (href: string) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
 </script>
 
@@ -58,6 +74,7 @@
                   </a>
                 {/snippet}
               </Sidebar.MenuButton>
+              {#if item.href === '/aprobaciones' && pending}<Sidebar.MenuBadge class="bg-warn text-graphite" aria-label="{pending} por aprobar">{pending}</Sidebar.MenuBadge>{/if}
             </Sidebar.MenuItem>
           {/each}
         </Sidebar.Menu>

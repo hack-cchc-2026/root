@@ -16,12 +16,18 @@ Propósito: contratos del Worker (`api/src/index.ts`). Todas las respuestas son 
 | `GET /api/proposals/:token` | token del enlace | Vista de la propuesta (aviso, respuesta con expediente, o reclasificación) |
 | `POST /api/proposals/:token` | token del enlace | `{decision: approve\|reject, comment?}`. 409 si ya se decidió. Al aprobar un aviso o una respuesta, el agente la envía |
 | `POST /api/reset` | `ADMIN_TOKEN` | Recarga la Gantt (seed), clasifica y planifica los avisos |
-| `POST /api/admin/run/:job` | `ADMIN_TOKEN` | `weekly` (avisos que vencen), `daily` (medidas del día a cada capataz) `trends` (tendencias de ruido → insights) o `clima` (pronóstico × faenas → insights) |
+| `POST /api/admin/run/:job` | `ADMIN_TOKEN` | `weekly` (avisos que vencen), `daily` (medidas del día a cada capataz) `trends` (tendencias de ruido → insights) `clima` (pronóstico × faenas → insights) o `reporte` (reporte del día al jefe de terreno) |
 | `POST /api/admin/day/advance` | `ADMIN_TOKEN` | Avanza un día hábil el reloj de la demo |
 | `POST /api/admin/config` | `ADMIN_TOKEN` | Ajusta umbrales, offset de calibración y tiempos |
 | `POST /api/admin/alerts/:id/false` | `ADMIN_TOKEN` | Marca una alerta como falsa alarma |
 | `GET /api/admin/links` | `ADMIN_TOKEN` | Enlaces de vecinos y del sensor |
-| `GET /api/admin/proposals` | `ADMIN_TOKEN` | Enlaces de aprobación pendientes (demo sin Gmail) |
+| `GET /api/admin/proposals` | sesión o `ADMIN_TOKEN` | Pendientes del jefe de obra con todo para decidir (texto, fechas, expediente) |
+| `POST /api/admin/proposals/:id` | sesión o `ADMIN_TOKEN` | `{decision: approve\|reject, comment?}`. Aprobado → el agente envía (`noise_decision`). 409 si ya se decidió |
+| `GET /api/admin/contacts` | sesión o `ADMIN_TOKEN` | Contactos por rol (correo o WhatsApp) y si hay respaldo en variables de entorno (sin mostrar su valor) |
+| `POST /api/admin/contacts` | sesión o `ADMIN_TOKEN` | `{rol, email?}` o `{rol, whatsapp?}` (capataces, solo dígitos con código de país). Vacío = vuelve al respaldo. En la bitácora queda el rol, no el valor |
+| `GET /api/admin/tasks?fecha=` | sesión o `ADMIN_TOKEN` | Tareas del día (por defecto, el día de la obra) |
+| `POST /api/admin/tasks/:id` | sesión o `ADMIN_TOKEN` | `{estado: pendiente\|cumplida\|no_cumplida, nota?}` |
+| `GET /api/admin/reports` | sesión o `ADMIN_TOKEN` | Reportes diarios con resumen y datos |
 
 Si falta el secreto de un endpoint con token, responde 503 (fail closed).
 

@@ -14,10 +14,11 @@
   import PlayIcon from '@lucide/svelte/icons/play';
   import ChevronDownIcon from '@lucide/svelte/icons/chevron-down';
   import ShieldCheckIcon from '@lucide/svelte/icons/shield-check';
+  import FileTextIcon from '@lucide/svelte/icons/file-text';
 
   type Data = Extract<InferResponseType<typeof api.api.admin.agents.$get>, { ok: true }>;
 
-  const ICON = { ruido: Volume2Icon, comunidad: UsersIcon, clima: CloudSunIcon } as const;
+  const ICON = { ruido: Volume2Icon, comunidad: UsersIcon, clima: CloudSunIcon, reportes: FileTextIcon } as const;
   const ESTADO: Record<string, string> = { ok: 'bg-safe text-white', error: 'bg-risk text-white', omitido: 'bg-muted text-muted-foreground' };
 
   let data = $state<Data | null>(null);
@@ -59,9 +60,9 @@
 </Card.Root>
 
 {#if !data}
-  <div class="grid gap-4 xl:grid-cols-3">{#each [1, 2, 3] as k (k)}<Skeleton class="h-80 rounded-xl" />{/each}</div>
+  <div class="grid gap-4 lg:grid-cols-2">{#each [1, 2, 3, 4] as k (k)}<Skeleton class="h-80 rounded-xl" />{/each}</div>
 {:else}
-  <div class="grid gap-4 xl:grid-cols-3">
+  <div class="grid gap-4 lg:grid-cols-2">
     {#each data.agentes as a (a.id)}
       {@const Icon = ICON[a.id]}
       {@const last = runsOf(a.id)[0]}
@@ -142,7 +143,7 @@
   <Card.Root>
     <Card.Header>
       <Card.Title class="font-display text-lg">Insights</Card.Title>
-      <Card.Description>Hallazgos de los agentes de ruido y clima, con el cambio recomendado.</Card.Description>
+      <Card.Description>Hallazgos de los agentes, con el cambio recomendado.</Card.Description>
     </Card.Header>
     <Card.Content class="grid gap-4 lg:grid-cols-2">
       {#each data.insights as i (i.id)}

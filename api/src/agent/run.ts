@@ -1,8 +1,10 @@
 // runAgent (docs/03-agente.md): one manual tool loop per event. Runs in waitUntil; every step lands in `events`.
 import Anthropic from '@anthropic-ai/sdk';
 import { mailer, type MailEnv } from '../mail/send.ts';
-import { NOISE_PROMPT, NOISE_TOOLS_BY_TRIGGER, noiseToolDefs, runNoiseTool, type NoiseTrigger } from './noise-tools.ts';
-import { emailFor, fmtDate, type NoiseEnv } from '../lib/noise.ts';
+import { whatsapper, type WhatsAppEnv } from '../mail/whatsapp.ts';
+import { agentOf, NOISE_PROMPT, NOISE_TOOLS_BY_TRIGGER, noiseToolDefs, runNoiseTool, type NoiseTrigger } from './noise-tools.ts';
+import { fmtDate } from '../lib/noise.ts';
+import { loadContacts, type ContactsEnv } from '../lib/contacts.ts';
 
 export type AgentEvent =
   | { trigger: 'weekly_lookahead' }
@@ -11,9 +13,10 @@ export type AgentEvent =
   | { trigger: 'complaint'; complaint_id: number }
   | { trigger: 'noise_decision'; proposal_id: number }
   | { trigger: 'trend_review' }
-  | { trigger: 'climate_review' };
+  | { trigger: 'climate_review' }
+  | { trigger: 'daily_report' };
 
-export type AgentEnv = MailEnv & NoiseEnv & { ANTHROPIC_API_KEY?: string; APP_URL?: string };
+export type AgentEnv = MailEnv & WhatsAppEnv & ContactsEnv & { ANTHROPIC_API_KEY?: string; APP_URL?: string };
 
 const MODEL = 'claude-opus-5-5';
 const MAX_TURNS = 8; // a full alert needs ~5 tool calls; stop runaway loops
@@ -44,6 +47,8 @@ async function describeEvent(db: D1Database, e: AgentEvent): Promise<string | nu
       return `Evento trend_review. ${hoy} Analiza el ruido de los últimos días, busca franjas que se repiten sobre el límite y recomienda cambios al programa.`;
     case 'climate_review':
       return `Evento climate_review, 07:30. ${hoy} Cruza el pronóstico de hoy con las faenas y ajusta el plan del día.`;
+    case 'daily_report':
+      return `Evento daily_report, cierre del día. ${hoy} Arma el reporte del día y mándalo al jefe de terreno.`;
     case 'noise_decision': {
       const p = await db.prepare("SELECT id, kind, status FROM proposals WHERE id = ?").bind(e.proposal_id).first<{ id: number; kind: string; status: string }>();
       if (!p || p.status !== 'approved') return null;
@@ -65,7 +70,8 @@ export async function runAgent(env: AgentEnv & { DB: D1Database }, event: AgentE
 
   const names = NOISE_TOOLS_BY_TRIGGER[event.trigger as NoiseTrigger];
   const allowed = new Set<string>(names);
-  const ctx = { db, send: mailer(env, () => now), now, appUrl: env.APP_URL ?? '', emails: emailFor(env), agente: event.trigger === 'climate_review' ? ('clima' as const) : ('ruido' as const) };
+  const contacts = await loadContacts(db, env);
+  const ctx = { db, send: mailer(env, () => now), wa: whatsapper(env, () => now), whatsappOf: contacts.whatsapp, now, appUrl: env.APP_URL ?? '', emails: contacts.emails, agente: agentOf(event.trigger) };
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: facts }];
 

@@ -13,7 +13,8 @@ Regla de oro: **todos los números (dB, Leq, fechas, días hábiles, duraciones)
 | `complaint` | Cuando un vecino reporta desde su enlace o desde el QR público (`/comunidad`, con categoría: ruido, polvo, camiones, horario, seguridad, otro) | Arma el expediente y propone la respuesta; si no es ruido, pide la mitigación al capataz e informa al jefe de terreno |
 | `trend_review` | A pedido (Acciones de demo → Analizar tendencias) | Busca franjas horarias que se repiten sobre el límite en los últimos días y publica insights con el cambio de programa recomendado |
 | `climate_review` | A pedido (Acciones de demo → Revisar clima); en producción 07:30 | Cruza el pronóstico por hora con las faenas de hoy, publica insights con el ajuste del plan, avisa al capataz e informa al jefe de terreno |
-| `decision` | Cuando el jefe de obra aprueba | Envía lo aprobado (aviso a vecinos, respuesta, informe al municipio) |
+| `daily_report` | Cierre del día (botón "Reporte del día" o modo automático 18:00) | Reporte completo al jefe de terreno |
+| `decision` | Cuando el jefe de obra aprueba en la pestaña Aprobaciones | Envía lo aprobado (aviso a vecinos, respuesta, informe al municipio) |
 
 La detección de excedencias es código, no agente (`noise_rules.ts`): Leq de 1 min sobre el umbral (60 dB(A) indicativo + offset de calibración) durante ≥ 3 min seguidos, o cualquier Leq > 55 dB(A) fuera del horario de faenas.
 
@@ -22,9 +23,8 @@ La detección de excedencias es código, no agente (`noise_rules.ts`): Leq de 1 
 |---|---|---|---|
 | `listar_faenas_ruidosas(dias_habiles=15)` | weekly_lookahead | Faenas ruidosas por venir con nivel, dB esperado y fecha límite de aviso (inicio − 10 dh) | Código |
 | `proponer_aviso_vecinos(activity_id, texto)` | weekly_lookahead | Guarda el aviso (qué, cuándo, horario, medidas, contacto) como propuesta | Claude redacta |
-| `enviar_correo_aprobacion(proposal_id)` | weekly_lookahead, complaint | Correo al jefe de obra con enlace para aprobar o rechazar | — |
 | `faenas_ruidosas_hoy()` | daily_plan | Faenas ruidosas en curso hoy, con capataz y medidas sugeridas | Código |
-| `notificar_capataz(capataz, mensaje)` | daily_plan, noise_exceedance, trend_review | Aviso interno al capataz (permitido sin aprobación) | Claude redacta |
+| `notificar_capataz(capataz, mensaje)` | daily_plan, noise_exceedance, complaint, trend_review, climate_review | Instrucción al capataz por **WhatsApp** (Meta Cloud API; sin aprobación). Queda como tarea del día que el jefe marca cumplida | Claude redacta |
 | `contexto_alerta(alert_id)` | noise_exceedance | Serie de dB, faena activa, capataz y minutos sobre el umbral | Código |
 | `escalar_jefe_obra(alert_id, mensaje)` | noise_exceedance | Aviso al jefe de obra (falla si la excedencia dura menos de 15 min) | Claude redacta |
 | `armar_expediente(complaint_id)` | complaint | Serie de dB ±30 min de la hora reportada, faena activa, aviso enviado y su fecha, alertas y medidas | Código |
@@ -34,12 +34,18 @@ La detección de excedencias es código, no agente (`noise_rules.ts`): Leq de 1 
 | `registrar_insight(titulo, hallazgo, recomendacion)` | trend_review | Publica el hallazgo en la tarjeta Insights del Resumen (interno) | Claude redacta |
 | `pronostico_clima()` | climate_review | Pronóstico por hora (escenario sintético en la demo), franjas sobre los umbrales y faenas de hoy con capataz, ruta crítica y holgura (`climate.ts`) | Código |
 | `notificar_jefe_terreno(asunto, mensaje)` | complaint, trend_review, climate_review | Aviso interno al jefe de terreno (informado, sin aprobación) | Claude redacta |
+| `datos_reporte_dia()` | daily_report | Alertas, reclamos por categoría, avisos enviados, tareas con su estado, insights y aprobaciones pendientes del día (`ops.ts`) | Código |
+| `enviar_reporte_jefe_terreno(resumen)` | daily_report | Guarda el reporte (pestaña Reportes) y lo manda completo por correo al jefe de terreno | Claude redacta el resumen |
 | `notificar_vecinos(proposal_id, mensaje)` | decision | Envía el aviso o la respuesta aprobada | Bloqueado sin aprobación |
 | `notificar_municipio(proposal_id, mensaje)` | decision | Envía al municipio lo aprobado | Bloqueado sin aprobación |
 
 Cada trigger solo ve sus herramientas. Además, `notificar_vecinos` y `notificar_municipio` fallan en código si la propuesta no está `approved`, y leen destinatario y datos de la propuesta aprobada, no del modelo.
 
-Roles: el **jefe de obra** (administrador de obra) aprueba lo que sale, el **jefe de terreno** queda informado y el **capataz** ejecuta. Los insights llevan el agente que los generó (ruido o clima); el equipo anti-paralización es un solo loop con herramientas por evento.
+Roles: el **jefe de obra** (administrador de obra) aprueba lo que sale **en la app** (pestaña Aprobaciones, sin correo), el **jefe de terreno** queda informado y el **capataz** ejecuta. Los insights llevan el agente que los generó (ruido o clima); el equipo anti-paralización es un solo loop con herramientas por evento.
+
+## Automáticos y programados
+- **Siempre automáticos**: `noise_exceedance` (sensor), `complaint` (QR o enlace) y `noise_decision` (aprobación).
+- **Programados**: `daily_plan` y `climate_review` a las 07:30, `trend_review` y `daily_report` a las 18:00, `weekly_lookahead` los lunes 08:00. Corren solos solo con el **modo automático** activo (Bitácora y config; cron del Worker). Apagado, se ejecutan con los botones. En la demo queda apagado porque el reloj de la obra es simulado.
 
 ## Reglas de autonomía
 - **Puede solo**: clasificar faenas, medir, detectar excedencias, avisar al capataz, escalar al jefe de obra, redactar avisos, respuestas y expedientes.

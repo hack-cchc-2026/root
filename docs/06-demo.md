@@ -11,7 +11,8 @@ El día de la semana sale del reloj simulado (jueves) y la hora es la real. Entr
 
 ## Roles
 - **Presentador**: habla y maneja el panel en el proyector (logueado como admin).
-- **Jefe de obra**: celular con la bandeja de prueba (`MAIL_TO_OVERRIDE`); aprueba desde el correo. Puede ser un jurado.
+- **Jefe de obra**: aprueba en la app (pestaña Aprobaciones), en el notebook o en su celular con login. Puede ser un jurado.
+- **Capataz**: celular con WhatsApp en el número de prueba de Meta; antes de la demo le escribe al número para abrir la ventana de 24 h.
 - **Sensor**: el ESP32 con micrófono en el escenario, enviando a `/api/noise` cada 10 s.
 - **Vecino**: celular que escanea el QR del cierro (`/qr-comunidad.svg`, impreso o en pantalla) y abre `/comunidad`.
 
@@ -35,18 +36,18 @@ gantt
     Problema y panel (aviso de la excavación en rojo)      :a1, 00:00, 30s
   section Aviso a vecinos
     Clic Revisión semanal                                   :a2, 00:30, 10s
-    Agente redacta el aviso y escribe al jefe               :crit, g1, 00:30, 50s
-    Jefe aprueba en el celular → vecinos y municipio        :a3, 01:20, 30s
+    Agente redacta el aviso (queda en Aprobaciones)         :crit, g1, 00:30, 50s
+    Jefe aprueba en la app → vecinos y municipio            :a3, 01:20, 30s
   section Sensor en vivo
     Ruido junto al ESP32 (modo demo, 1 min)                 :a4, 00:40, 70s
     Agente avisa a Luis (capataz)                           :crit, g2, 01:50, 30s
-    Alerta roja y correo al capataz                         :a5, 01:50, 30s
+    Alerta roja y WhatsApp al capataz                       :a5, 01:50, 30s
   section Comunidad y equipo de agentes
     Vecino escanea el QR y reporta polvo                    :a6, 02:20, 50s
     Clic Analizar tendencias y Revisar clima                :a7, 02:20, 10s
     Agentes de comunidad, ruido y clima trabajando          :crit, g3, 02:20, 60s
     Tarjeta Insights (tendencia 8–10 h + clima)             :a8, 03:10, 40s
-    Jefe aprueba la respuesta con el expediente             :a9, 03:50, 30s
+    Tareas del día y aprobar la respuesta con expediente    :a9, 03:50, 30s
   section Cierre
     Cómo funciona (pestaña Agentes)                         :a10, 04:20, 25s
     Cierre y pitch                                          :a11, 04:45, 15s
@@ -55,13 +56,13 @@ gantt
 | Tiempo | Acción | Qué ve el jurado |
 |---|---|---|
 | 0:00–0:30 | "Esta es la Gantt real de la obra tipo de la CChC, en Ñuñoa. El 70% de las denuncias contra obras ante la SMA son por ruido." | Resumen: tarjetas, faena ruidosa de hoy y la tabla de avisos con la excavación en rojo |
-| 0:30–0:40 | "La excavación masiva parte en 10 días hábiles; hoy vence el aviso." **Acciones de demo → Revisión semanal** | La bitácora muestra al agente revisando |
+| 0:30–0:40 | "La excavación masiva parte en 10 días hábiles; hoy vence el aviso." **Acciones de demo → Revisión semanal** | La pestaña Agentes muestra al agente revisando |
 | 0:40–1:20 | Mientras el agente redacta, un compañero empieza a hacer ruido junto al ESP32 | El medidor sube y cruza la línea del límite |
-| 1:20–1:50 | El jefe de obra abre el correo y **aprueba** | El aviso pasa a "Enviado"; la bitácora muestra el envío a 3 receptores y al municipio |
-| 1:50–2:20 | El ruido sigue | Se abre la alerta "pilas de socalzado, Luis Morales" y llega el correo al capataz con una medida concreta |
+| 1:20–1:50 | En la pestaña **Aprobaciones** (contador en el menú), el jefe de obra lee el aviso y **aprueba** | El aviso pasa a "Enviado"; la bitácora muestra el envío a 3 receptores y al municipio |
+| 1:50–2:20 | El ruido sigue | Se abre la alerta "pilas de socalzado, Luis Morales" y llega el WhatsApp al capataz con una medida concreta (sin credenciales de Meta queda en modo prueba, visible en la bitácora) |
 | 2:20–3:10 | Un vecino escanea el QR del cierro y reporta **polvo**. El presentador lanza **Analizar tendencias** y **Revisar clima** | El vecino recibe un folio; en la bitácora, el agente pide humectar y lavar ruedas al capataz e informa a la jefa de terreno |
 | 3:10–3:50 | "Y el equipo aprende y se anticipa." | Tarjeta Insights: "3 días seguidos 8–10 h sobre el límite en pilas" (ruta crítica sin holgura → lo ruidoso después de las 10) y los riesgos de clima del día (PM10, UV, viento) con el plan ajustado |
-| 3:50–4:20 | El jefe abre el correo del reclamo y **aprueba** la respuesta | Ve el expediente (dB, faena, aviso previo a tiempo, medidas); la respuesta sale al vecino |
+| 3:50–4:20 | **Tareas del día**: las instrucciones de hoy a Luis; marcar una como cumplida. Luego **Aprobaciones** → aprobar la respuesta al vecino | El checklist del jefe y el expediente (dB, faena, aviso previo, medidas); la respuesta sale al vecino. Si sobra tiempo: **Reporte del día** → pestaña Reportes y correo a la jefa de terreno |
 | 4:20–4:45 | "Son tres agentes, un solo loop. Lo que sale de la obra lo aprueba el jefe, y eso está bloqueado en código." Abrir la pestaña **Agentes** | Los 3 agentes con sus eventos y herramientas, y las ejecuciones de esta demo paso a paso. Respaldo: diagrama "Vista general" de [10-flujo.md](10-flujo.md) |
 | 4:45–5:00 | Cierre | "Hoy la obra se entera del problema cuando llega el fiscalizador. Con nuestro agente, el vecino ya fue avisado, el capataz corrigió en el minuto y la defensa está lista." |
 
@@ -76,7 +77,8 @@ Tiempos medidos en producción (19-dic): el agente responde en 20–60 s por eve
 - [ ] Modo demo activo (alerta en 1 min; escalamiento en 2 si se va a mostrar)
 - [ ] ESP32 encendido, con red y enviando (hora actual en "Ruido ahora")
 - [ ] Sensor calibrado contra una referencia en la sala
-- [ ] Celular del jefe de obra con la bandeja de prueba
+- [ ] Celular del capataz le escribió al número de WhatsApp de prueba (ventana de 24 h)
+- [ ] Modo automático **apagado** (Bitácora y config)
 - [ ] QR (`/qr-comunidad.svg`) impreso o en pantalla, probado con el celular del vecino
 - [ ] Ensayo cronometrado y video de respaldo
 - [ ] Después de la demo: **Restaurar tiempos** (3 min y 15 min)
@@ -87,7 +89,7 @@ Tiempos medidos en producción (19-dic): el agente responde en 20–60 s por eve
   for i in $(seq 1 12); do curl -s -X POST -H "Authorization: Bearer $NOISE_TOKEN" -H 'content-type: application/json' \
     -d '{"sensor_id":"cierro-norte","leq_10s":72}' https://root-ruido.mmoraga-m3.workers.dev/api/noise; sleep 10; done
   ```
-- **No llega el correo**: **Acciones de demo → Abrir aprobación pendiente** abre el enlace de aprobación en el notebook.
+- **No llega el WhatsApp**: el mensaje igual queda en Tareas del día y en la bitácora (`whatsapp_dry_run` si faltan credenciales).
 - **El agente tarda o falla**: la alerta y el expediente igual aparecen en el panel (son código); seguir con el guion y mostrar el texto en la bitácora o en el video.
 - **Sin internet en la sala** (el piso -1 no tiene señal LTE): hotspot del celular; si no, video.
 

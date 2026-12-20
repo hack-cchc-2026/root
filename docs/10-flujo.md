@@ -70,13 +70,14 @@ sequenceDiagram
 
 | Evento | Agente | Lo dispara | Herramientas |
 |---|---|---|---|
-| `weekly_lookahead` | Ruido | Botón "Revisión semanal" | listar_faenas_ruidosas, proponer_aviso_vecinos, proponer_reclasificacion, enviar_correo_aprobacion |
+| `weekly_lookahead` | Ruido | Botón "Revisión semanal" | listar_faenas_ruidosas, proponer_aviso_vecinos, proponer_reclasificacion |
 | `daily_plan` | Ruido | Botón "Plan del día" | faenas_ruidosas_hoy, notificar_capataz |
 | `noise_exceedance` | Ruido | El código abre o escala una alerta | contexto_alerta, notificar_capataz, escalar_jefe_obra |
 | `trend_review` | Ruido | Botón "Analizar tendencias" | tendencias_ruido, registrar_insight, notificar_capataz, notificar_jefe_terreno |
-| `complaint` | Comunidad | Reclamo desde el QR o desde el enlace del vecino | armar_expediente, proponer_respuesta_vecino, enviar_correo_aprobacion, notificar_capataz, notificar_jefe_terreno |
+| `complaint` | Comunidad | Reclamo desde el QR o desde el enlace del vecino | armar_expediente, proponer_respuesta_vecino, notificar_capataz, notificar_jefe_terreno |
 | `climate_review` | Clima | Botón "Revisar clima" | pronostico_clima, registrar_insight, notificar_capataz, notificar_jefe_terreno |
-| `noise_decision` | Ruido / comunidad | El jefe de obra aprueba | notificar_vecinos, notificar_municipio |
+| `daily_report` | Reportes | Botón "Reporte del día" o 18:00 en modo automático | datos_reporte_dia, enviar_reporte_jefe_terreno |
+| `noise_decision` | Comunidad | El jefe de obra aprueba en la pestaña Aprobaciones | notificar_vecinos, notificar_municipio |
 
 Roles:
 - El **jefe de obra** (administrador de obra) aprueba lo que sale.
@@ -106,8 +107,8 @@ sequenceDiagram
   Ag->>DB: listar_faenas_ruidosas
   DB-->>Ag: faenas, fechas límite, estado del aviso
   Ag->>DB: proponer_aviso_vecinos (texto)
-  Ag->>JO: enviar_correo_aprobacion (enlace /approve)
-  JO->>DB: Aprobar
+  Note over DB: queda en la pestaña Aprobaciones (contador en el menú)
+  JO->>DB: Aprobar en la app
   DB->>Ag: noise_decision
   Ag->>Vec: notificar_vecinos y notificar_municipio (texto aprobado tal cual)
   Note over DB: aviso → enviado (también aparece en /comunidad)
@@ -157,11 +158,11 @@ sequenceDiagram
   W->>Ag: complaint
   Ag->>W: armar_expediente
   W-->>Ag: medición ±30 min, faena, aviso previo, alertas, medidas
-  Ag->>Cap: notificar_capataz (mitigación según categoría)
+  Ag->>Cap: notificar_capataz por WhatsApp (mitigación según categoría) → tarea del día
   Ag->>JT: notificar_jefe_terreno
   Ag->>W: proponer_respuesta_vecino
-  Ag->>JO: enviar_correo_aprobacion (con expediente)
-  JO->>W: Aprobar
+  Note over W: queda en Aprobaciones con el expediente
+  JO->>W: Aprobar en la app
   W->>Ag: noise_decision
   Ag->>Vec: notificar_vecinos (respuesta aprobada)
 ```
@@ -203,6 +204,24 @@ flowchart LR
 - La demo corre en 2027, así que el pronóstico es un **escenario sintético** y la herramienta lo dice. En producción vendría de una API de pronóstico, que habría que declarar.
 - Los umbrales son indicativos y están por verificar ([fuentes.md](fuentes.md)).
 
+## 6. Tareas del día y reporte al jefe de terreno
+
+```mermaid
+flowchart LR
+  A[Agentes<br/>ruido · comunidad · clima] -->|notificar_capataz| W[WhatsApp al capataz]
+  A -->|mismo mensaje| T[Tarea del día<br/>pestaña Tareas]
+  JO[Jefe de obra recorre la obra] -->|cumplida / no cumplida + nota| T
+  T --> R[datos_reporte_dia<br/>código]
+  AL[Alertas, reclamos,<br/>avisos, insights] --> R
+  R --> AR[Agente de reportes<br/>escribe el resumen]
+  AR -->|correo completo| JT[Jefe de terreno]
+  AR --> P[Pestaña Reportes]
+```
+
+- Cada `notificar_capataz` manda el WhatsApp y crea la tarea en el mismo paso, en código.
+- Sin credenciales de Meta, el WhatsApp queda en la bitácora como `whatsapp_dry_run`. La tarea se crea igual.
+- Meta solo permite texto libre dentro de las 24 h desde que el capataz le escribió al número de la obra; fuera de esa ventana hace falta una plantilla aprobada.
+
 ## Bloqueos en código
 
 | Acción | Requisito | Si no se cumple |
@@ -213,6 +232,7 @@ flowchart LR
 | `escalar_jefe_obra` | Alerta abierta y ya escalada por el código | Error |
 | Herramientas por evento | Cada evento solo ve las suyas, y el código lo revisa de nuevo | `tool not allowed` |
 | `POST /api/noise` | `NOISE_TOKEN` | 401, o 503 si falta el secreto |
+| Decidir una propuesta | Sesión de admin; una sola decisión por propuesta | 409 si ya se decidió |
 | Panel y botones | Sesión de admin o `ADMIN_TOKEN` | 401, o 503 si falta el secreto |
 | `POST /api/comunidad/reclamo` | Categoría válida, texto de 5 a 500 caracteres, tope de 20 cada 10 min | 400 o 429 |
 

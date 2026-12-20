@@ -29,6 +29,9 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 | — | ✅ | Dashboard con login de admin (usuario + contraseña, cookie HttpOnly 8 h): Resumen, Avisos y Gantt, Alertas y reclamos, Bitácora y config (modo demo) | Desplegado; `/api/ruido` y `/api/admin/*` piden sesión o Bearer |
 | — | ✅ | Comunidad y equipo anti-paralización (reutiliza la página `/comunidad` de `feat/comunidades-antiparalisis`): QR público con reclamo por categoría → expediente + respuesta aprobada + mitigación al capataz; jefa de terreno informada (3 roles); agente de clima con escenario sintético → insights | Desplegado y probado en producción (19-dic) con Claude y correos reales: QR de polvo → expediente, respuesta por aprobar, capataz y jefa de terreno; clima → 3 insights. 0 errores. Demo reiniciada limpia |
 | — | ✅ | Pestaña Agentes: catálogo de los 3 agentes (eventos, herramientas, botón Ejecutar), ejecuciones paso a paso y insights | Probado en local con 2 agentes en el mismo segundo (pasos separados por `run`) |
+| — | ✅ | Aprobaciones en la app (sin correo), tareas del día con cumplimiento, WhatsApp al capataz (Meta Cloud API, modo prueba sin credenciales), reporte diario al jefe de terreno (pestaña Reportes + correo), modo automático (cron, apagado por defecto) | Probado en local con Claude real: aviso aprobado en la app → vecinos y municipio; QR → WhatsApp + tarea → marcada → reporte |
+| — | ✅ | Contactos editables en Bitácora y config (correo por rol, WhatsApp por capataz), respaldo en variables de entorno | Probado en local: guardar, validación, WhatsApp al número del rol |
+| — | ⬜ | Credenciales de WhatsApp (app en Meta, número de prueba, token) y probar con el celular del capataz | Mensaje real recibido |
 | — | ⬜ | Repetir el paso del sensor con el ESP32 real | Alerta abierta por el hardware |
 
 ## P1 — sensor físico y reprogramación

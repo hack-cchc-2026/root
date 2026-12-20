@@ -17,7 +17,7 @@ Propósito: de dónde salen los datos de la demo. Todo es ficticio.
 | Capataz de obra gruesa | Juan Carrasco |
 | Jefa de terminaciones | Marcela Rojas |
 
-Los correos vienen de `DEMO_EMAIL_JEFE_OBRA`, `DEMO_EMAIL_JEFE_TERRENO`, `DEMO_EMAIL_CAPATAZ`, `DEMO_EMAIL_VECINOS` y `DEMO_EMAIL_MUNICIPIO`, nunca del código ni del seed.
+Los destinatarios se cargan en **Bitácora y config → Contactos** (tabla `contacts` en D1, no se borra al reiniciar la demo); si un rol está vacío se usa `DEMO_EMAIL_JEFE_OBRA`, `DEMO_EMAIL_JEFE_TERRENO`, `DEMO_EMAIL_VECINOS`, `DEMO_EMAIL_MUNICIPIO` o `DEMO_WHATSAPP_CAPATAZ`. Nunca en el código ni en el seed.
 
 ## Receptores y sensor
 - Comunidad Edificio Los Aromos 1180 (vecinos colindantes), Colegio Los Aromos, Junta de Vecinos N° 12 y la Dirección de Medio Ambiente de la municipalidad. Todos ficticios; el token de cada enlace se genera al cargar el seed.

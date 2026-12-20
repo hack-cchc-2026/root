@@ -1,6 +1,7 @@
 // Agente de ruido y vecinos: D1 <-> reglas puras (noise_rules, noise_classify, workdays). docs/03-agente.md.
 // Todos los números salen de aquí; Claude solo decide y redacta. Lo externo (vecinos, municipio) exige aprobación.
 import type { SendMail } from '../mail/send.ts';
+import type { SendWhatsApp } from '../mail/whatsapp.ts';
 import type { MailContent } from '../mail/template.ts';
 import { classify, DEFAULT_PROFILES, type NoiseLevel, type NoiseProfile } from './noise_classify.ts';
 import { activeNoisyActivity, DEFAULT_CONFIG, evaluate, isWorkHour, localMinuteOfDay, minuteLeqs, type Minute, type NoiseConfig, type NoisyActivity, type Sample } from './noise_rules.ts';
@@ -14,8 +15,6 @@ import { addWorkdays, buildCalendar, noticeDeadline, workdaysBetween, type Calen
 export type NoiseEnv = { DEMO_EMAIL_JEFE_OBRA?: string; DEMO_EMAIL_JEFE_TERRENO?: string; DEMO_EMAIL_CAPATAZ?: string; DEMO_EMAIL_VECINOS?: string; DEMO_EMAIL_MUNICIPIO?: string };
 export type Recipient = 'jefe_obra' | 'jefe_terreno' | 'capataz' | 'vecinos' | 'municipio';
 export type EmailFor = (r: Recipient) => string | null;
-export const emailFor = (env: NoiseEnv): EmailFor => (r) =>
-  ({ jefe_obra: env.DEMO_EMAIL_JEFE_OBRA, jefe_terreno: env.DEMO_EMAIL_JEFE_TERRENO, capataz: env.DEMO_EMAIL_CAPATAZ, vecinos: env.DEMO_EMAIL_VECINOS, municipio: env.DEMO_EMAIL_MUNICIPIO })[r]?.trim() || null;
 
 export const CAPATACES = ['capataz_tierras', 'capataz_og', 'jefe_terminaciones'] as const;
 
@@ -328,16 +327,18 @@ export async function buildDossier(db: D1Database, complaint_id: number) {
 // ---------- Avisos internos (sin aprobación) ----------
 
 /** notificar_capataz: aviso interno con medidas. Permitido sin aprobación (no sale de la obra). */
-export async function notifyCapataz(db: D1Database, send: SendMail, emails: EmailFor, input: { rol: string; mensaje: string; alert_id?: number | null }, now: number) {
+/** notificar_capataz: instrucción interna por WhatsApp (sin aprobación). Queda como tarea del día para que el jefe la marque. */
+export async function notifyCapataz(db: D1Database, wa: SendWhatsApp, whatsappOf: (rol: string) => string | null, input: { rol: string; mensaje: string; alert_id?: number | null; agente: string }, now: number) {
   if (!CAPATACES.includes(input.rol as never)) return { ok: false as const, error: `rol ${input.rol} no es capataz (${CAPATACES.join(', ')})` };
   if (!input.mensaje.trim()) return { ok: false as const, error: 'mensaje vacío' };
-  const to = emails('capataz');
-  if (!to) return { ok: false as const, error: 'DEMO_EMAIL_CAPATAZ no configurado' };
   const p = await db.prepare('SELECT nombre FROM people WHERE rol = ?').bind(input.rol).first<{ nombre: string }>();
-  const subject = input.alert_id ? 'Ruido sobre el límite en tu faena' : 'Indicaciones para hoy';
-  const { messageId } = await send({ to, subject: `${subject} (${p?.nombre ?? input.rol})`, textBody: input.mensaje, html: { title: subject, paragraphs: input.mensaje.split(/\n+/) } });
-  await logEvent(db, now, 'agent', 'notify_capataz', { a: p?.nombre ?? input.rol, rol: input.rol, alert_id: input.alert_id ?? null, mensaje: input.mensaje, message_id: messageId });
-  return { ok: true as const, message_id: messageId };
+  const nombre = p?.nombre ?? input.rol;
+  const sent = await wa({ to: whatsappOf(input.rol), a: nombre, body: input.mensaje });
+  if (!sent.ok) return sent;
+  const today = (await db.prepare('SELECT today FROM demo_state WHERE id = 1').first<{ today: string }>())?.today ?? '';
+  await db.prepare('INSERT INTO tasks (fecha, ts, agente, responsable, texto) VALUES (?, ?, ?, ?, ?)').bind(today, now, input.agente, nombre, input.mensaje).run();
+  await logEvent(db, now, 'agent', 'notify_capataz', { a: nombre, rol: input.rol, canal: 'whatsapp', prueba: sent.dryRun, alert_id: input.alert_id ?? null, mensaje: input.mensaje, message_id: sent.messageId });
+  return { ok: true as const, message_id: sent.messageId, canal: 'whatsapp' };
 }
 
 /** escalar_jefe_obra: solo si el código ya marcó la alerta como escalada (excedencia continua ≥ escalate_min). */
@@ -445,8 +446,8 @@ async function loadProposal(db: D1Database, key: 'token' | 'id', value: string |
 }
 
 /** Vista para /approve/<token>; incluye el expediente si es una respuesta. null si el token no es de ruido. */
-export async function getNoiseProposal(db: D1Database, token: string) {
-  const p = await loadProposal(db, 'token', token);
+export async function getNoiseProposal(db: D1Database, key: 'token' | 'id', value: string | number) {
+  const p = await loadProposal(db, key, value);
   if (!p) return null;
   let expediente: Dossier | null = null;
   if (p.view.kind === 'complaint_reply') {
@@ -458,34 +459,6 @@ export async function getNoiseProposal(db: D1Database, token: string) {
   return { ...p.view, labels, expediente };
 }
 
-export async function sendNoiseApprovalEmail(db: D1Database, send: SendMail, emails: EmailFor, proposal_id: number, appUrl: string, now: number) {
-  const p = await loadProposal(db, 'id', proposal_id);
-  if (!p) return { ok: false as const, error: 'proposal not found' };
-  if (p.view.status !== 'pending') return { ok: false as const, error: `proposal ${proposal_id} is ${p.view.status}` };
-  const to = emails('jefe_obra');
-  if (!to) return { ok: false as const, error: 'DEMO_EMAIL_JEFE_OBRA no configurado' };
-  const url = `${appUrl.replace(/\/$/, '')}/approve/${p.token}`;
-  const plan = p.view.plan;
-  let subject: string;
-  let html: MailContent;
-  if (p.view.kind === 'neighbor_notice') {
-    const n = plan as NoticePlan;
-    subject = `Aprobar aviso a vecinos: ${n.faena} (vence ${fmtDate(n.fecha_limite)})`;
-    html = { title: 'Aviso a vecinos para aprobar', alert: `Plazo: ${fmtDate(n.fecha_limite)}`, facts: [['Faena', n.faena], ['Parte', fmtDate(n.inicio)]], list: { heading: 'Texto que recibirán', items: [n.texto] }, cta: { label: 'Revisar y decidir', href: url }, note: 'No se envía a nadie hasta que apruebes.' };
-  } else if (p.view.kind === 'complaint_reply') {
-    const r = plan as ReplyPlan;
-    subject = `Aprobar respuesta a reclamo de las ${r.hora}`;
-    html = { title: 'Respuesta a un reclamo de ruido', facts: [['Vecino', r.receptor], ['Hora reportada', r.hora]], list: { heading: 'Respuesta propuesta', items: [r.texto] }, cta: { label: 'Ver expediente y decidir', href: url }, note: 'El expediente (medición, faena, aviso previo y medidas) está en el enlace.' };
-  } else {
-    const c = plan as ReclassifyPlan;
-    subject = `Aprobar cambio de nivel de ruido: ${c.faena}`;
-    html = { title: 'Reclasificar faena', facts: [['Faena', c.faena], ['Nivel actual', c.nivel_actual ?? '—'], ['Nivel propuesto', c.nivel]], paragraphs: [c.motivo], cta: { label: 'Revisar y decidir', href: url } };
-  }
-  const textBody = [html.title, ...(html.facts ?? []).map(([k, v]) => `${k}: ${v}`), ...(html.list?.items ?? []), ...(html.paragraphs ?? []), '', `Aprobar o rechazar: ${url}`].join('\n');
-  const { messageId } = await send({ to, subject, textBody, html });
-  await logEvent(db, now, 'agent', 'approval_mail_sent', { proposal_id, kind: p.view.kind, message_id: messageId });
-  return { ok: true as const, message_id: messageId };
-}
 
 export type Decision = { decision: 'approve' | 'reject'; comment: string | null };
 
@@ -498,8 +471,14 @@ export function parseDecision(body: unknown): Decision | string {
 }
 
 /** Decide una vez. Aprobar no envía nada: lo envía el agente (decision) con notificar_vecinos / notificar_municipio. */
-export async function decideNoiseProposal(db: D1Database, token: string, d: Decision, now: number) {
-  const p = await loadProposal(db, 'token', token);
+/** Pendientes del jefe de obra, con todo lo necesario para decidir en la app. */
+export async function pendingProposals(db: D1Database) {
+  const ids = (await db.prepare("SELECT id FROM proposals WHERE status = 'pending' ORDER BY id").all<{ id: number }>()).results;
+  return (await Promise.all(ids.map((r) => getNoiseProposal(db, 'id', r.id)))).filter((p) => p !== null);
+}
+
+export async function decideNoiseProposal(db: D1Database, key: 'token' | 'id', value: string | number, d: Decision, now: number) {
+  const p = await loadProposal(db, key, value);
   if (!p) return { kind: 'not_found' as const };
   if (p.view.status !== 'pending') return { kind: 'already_decided' as const, status: p.view.status };
   const status = d.decision === 'approve' ? 'approved' : 'rejected';
@@ -660,6 +639,10 @@ export function parseConfigPatch(body: unknown): Partial<NoiseConfig> | string {
     out[k] = b[k] as number;
     return null;
   };
+  if (b.auto_mode != null) {
+    if (typeof b.auto_mode !== 'boolean') return 'auto_mode: boolean';
+    out.auto_mode = b.auto_mode;
+  }
   return num('threshold_db', 30, 100) ?? num('offhours_db', 30, 100) ?? num('calibration_offset', -40, 40) ?? num('min_minutes', 1, 30) ?? num('escalate_min', 1, 120) ?? out;
 }
 
@@ -740,7 +723,7 @@ const fmtTs = (ts: number) => new Date(ts * 1000).toLocaleDateString('es-CL', { 
 // ---------- Tendencias e insights ----------
 
 /** Inicio (ts) del día local de `now`. */
-const startOfLocalDay = (now: number) => now - (now % 60) - localMinuteOfDay(now) * 60;
+export const localDayStart = (now: number) => now - (now % 60) - localMinuteOfDay(now) * 60;
 
 /**
  * Historia sintética para la demo: los 3 días reales anteriores, una muestra por minuto de 08:00 a 18:00, base bajo el
@@ -752,7 +735,7 @@ export async function seedTrendHistory(db: D1Database, now: number) {
   const off = DEFAULT_CONFIG.calibration_offset;
   const writes: D1PreparedStatement[] = [];
   for (let k = 1; k <= 3; k++) {
-    const start = startOfLocalDay(now) - k * 86400 + 8 * 3600;
+    const start = localDayStart(now) - k * 86400 + 8 * 3600;
     writes.push(
       db
         .prepare(
@@ -773,7 +756,7 @@ export async function seedTrendHistory(db: D1Database, now: number) {
 /** tendencias_ruido: franjas horarias que se repiten sobre el límite en los últimos días, con la faena y su holgura. */
 export async function trendReview(db: D1Database, now: number) {
   const site = await loadSite(db);
-  const today0 = startOfLocalDay(now);
+  const today0 = localDayStart(now);
   const samples = (await db.prepare('SELECT ts, leq_10s, lmax FROM noise_samples WHERE ts BETWEEN ? AND ? ORDER BY ts').bind(today0 - 4 * 86400, today0 - 1).all<Sample>()).results;
   const minutes = minuteLeqs(samples, site.cfg.calibration_offset);
   const [h0, h1] = site.cfg.horario.lv.map((m) => Math.floor(m / 60));
@@ -809,7 +792,7 @@ const hourlyMeans = (stats: HourStat[]) =>
     return { hora: `${h}:00`, leq_db: Math.round(10 * Math.log10(rs.reduce((e, r) => e + 10 ** (r.leq / 10), 0) / rs.length) * 10) / 10, minutos_sobre_limite_sumando_dias: rs.reduce((n, r) => n + r.over, 0) };
   });
 
-export async function recordInsight(db: D1Database, input: { agente: 'ruido' | 'clima'; titulo: string; hallazgo: string; recomendacion: string }, now: number) {
+export async function recordInsight(db: D1Database, input: { agente: string; titulo: string; hallazgo: string; recomendacion: string }, now: number) {
   const t = input.titulo.trim().slice(0, 120);
   if (!t || !input.hallazgo.trim() || !input.recomendacion.trim()) return { ok: false, error: 'titulo, hallazgo y recomendacion son obligatorios' };
   const r = await db.prepare('INSERT INTO insights (ts, agente, titulo, hallazgo, recomendacion) VALUES (?, ?, ?, ?, ?) RETURNING id').bind(now, input.agente, t, input.hallazgo.trim().slice(0, 800), input.recomendacion.trim().slice(0, 800)).first<{ id: number }>();

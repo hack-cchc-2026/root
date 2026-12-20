@@ -15,6 +15,7 @@ export type NoiseConfig = {
   escalate_min: number; // minutos de excedencia continua para escalar al jefe de obra
   notice_lead_dh: number;
   horario: Horario;
+  auto_mode: boolean; // cron del Worker dispara los agentes programados (apagado en la demo: el reloj es simulado)
 };
 
 export const DEFAULT_CONFIG: NoiseConfig = {
@@ -24,6 +25,7 @@ export const DEFAULT_CONFIG: NoiseConfig = {
   min_minutes: 3,
   escalate_min: 15,
   notice_lead_dh: 10,
+  auto_mode: false,
   horario: { lv: [8 * 60, 17 * 60], sab: [9 * 60, 14 * 60] }, // Ordenanza 45 Ñuñoa art. 146 (por verificar)
 };
 
