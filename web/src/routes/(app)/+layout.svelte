@@ -15,6 +15,8 @@
   import CalendarSearchIcon from '@lucide/svelte/icons/calendar-search';
   import CheckCheckIcon from '@lucide/svelte/icons/check-check';
   import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
+  import CloudSunIcon from '@lucide/svelte/icons/cloud-sun';
+  import QrCodeIcon from '@lucide/svelte/icons/qr-code';
 
   let { children } = $props();
 
@@ -85,6 +87,8 @@
               <DropdownMenu.Item onclick={() => act('/api/admin/run/weekly', 'Agente revisando avisos de la semana')}><CalendarSearchIcon />Revisión semanal</DropdownMenu.Item>
               <DropdownMenu.Item onclick={() => act('/api/admin/run/daily', 'Agente enviando medidas del día')}><SunriseIcon />Plan del día</DropdownMenu.Item>
               <DropdownMenu.Item onclick={() => act('/api/admin/run/trends', 'Agente analizando tendencias de ruido')}><TrendingUpIcon />Analizar tendencias</DropdownMenu.Item>
+              <DropdownMenu.Item onclick={() => act('/api/admin/run/clima', 'Agente de clima ajustando el plan del día')}><CloudSunIcon /><span>Revisar clima</span></DropdownMenu.Item>
+              <DropdownMenu.Item onclick={() => window.open('/qr-comunidad.svg', '_blank')}><QrCodeIcon /><span>QR para vecinos</span></DropdownMenu.Item>
               <DropdownMenu.Item onclick={openApproval}><CheckCheckIcon />Abrir aprobación pendiente</DropdownMenu.Item>
               <DropdownMenu.Separator />
               <DropdownMenu.Label>Reloj de la obra</DropdownMenu.Label>

@@ -65,7 +65,9 @@ export function describeEvent(e: { type: string; detail: Record<string, unknown>
     case 'escalate_manager':
       return `Al jefe de obra: ${s(d.mensaje)}`;
     case 'complaint_received':
-      return `Reclamo de ${s(d.receptor)} (${s(d.hora)})${d.texto ? `: «${s(d.texto)}»` : ''}`;
+      return `Reclamo${d.categoria ? ` de ${s(d.categoria)}` : ''} de ${s(d.receptor)} (${s(d.hora)})${d.texto ? `: «${s(d.texto)}»` : ''}`;
+    case 'notify_jefe_terreno':
+      return `Aviso a ${s(d.a)} (jefe de terreno): ${s(d.mensaje)}`;
     case 'proposal_created':
       return `Propuesta: ${KIND[s(d.kind)] ?? s(d.kind)}`;
     case 'proposal_approved':
@@ -91,7 +93,7 @@ export function describeEvent(e: { type: string; detail: Record<string, unknown>
     case 'login_failed':
       return 'Intento de login fallido';
     case 'insight_recorded':
-      return `Insight: ${s(d.titulo)}`;
+      return `Insight${d.agente ? ` (${s(d.agente)})` : ''}: ${s(d.titulo)}`;
     case 'agent_done':
       return d.summary ? `Agente: ${s(d.summary)}` : null;
     case 'agent_error':
