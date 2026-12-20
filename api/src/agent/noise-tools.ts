@@ -11,6 +11,7 @@ import {
   noisyToday,
   notifyCapataz,
   notifyExternal,
+  notifyFieldManager,
   proposeNotice,
   proposeReclassify,
   proposeReply,
@@ -20,8 +21,9 @@ import {
   type EmailFor,
 } from '../lib/noise.ts';
 import type { SendMail } from '../mail/send.ts';
+import { climateReview } from '../lib/climate.ts';
 
-export type NoiseToolContext = { db: D1Database; send: SendMail; now: number; appUrl: string; emails: EmailFor };
+export type NoiseToolContext = { db: D1Database; send: SendMail; now: number; appUrl: string; emails: EmailFor; agente: 'ruido' | 'clima' };
 
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object' as const, properties, required, additionalProperties: false });
 const text = (what: string) => ({ type: 'string', description: `${what} Máximo 5 líneas, español de Chile, texto plano. No inventes cifras, horas ni fechas: usa solo las de las herramientas.` });
@@ -34,6 +36,14 @@ export const NOISE_TOOLS = {
   tendencias_ruido: {
     description: 'Ruido de los últimos días hábiles por hora: franjas que se repiten sobre el límite (patrones), Leq por hora y la faena en curso con su holgura en la Gantt y su capataz.',
     input_schema: obj({}, []),
+  },
+  pronostico_clima: {
+    description: 'Pronóstico por hora de hoy (temperatura, UV, viento, lluvia, PM10), franjas que pasan los umbrales indicativos y faenas en curso con capataz, ruta crítica y holgura.',
+    input_schema: obj({}, []),
+  },
+  notificar_jefe_terreno: {
+    description: 'Aviso interno al jefe de terreno, que queda informado de lo que se pidió al capataz o del cambio recomendado (no requiere aprobación).',
+    input_schema: obj({ asunto: { type: 'string', description: 'Máximo 80 caracteres.' }, mensaje: text('Qué pasa, qué se pidió y a quién.') }, ['asunto', 'mensaje']),
   },
   registrar_insight: {
     description: 'Publica un hallazgo en el panel del jefe de obra (interno, no envía correos).',
@@ -96,16 +106,17 @@ export const NOISE_TOOLS = {
 } satisfies Record<string, Omit<Anthropic.Tool, 'name'>>;
 
 export type NoiseToolName = keyof typeof NOISE_TOOLS;
-export type NoiseTrigger = 'weekly_lookahead' | 'daily_plan' | 'noise_exceedance' | 'complaint' | 'noise_decision' | 'trend_review';
+export type NoiseTrigger = 'weekly_lookahead' | 'daily_plan' | 'noise_exceedance' | 'complaint' | 'noise_decision' | 'trend_review' | 'climate_review';
 
 /** Cada trigger ve solo sus herramientas: solo una decisión del jefe puede escribir afuera. */
 export const NOISE_TOOLS_BY_TRIGGER: Record<NoiseTrigger, NoiseToolName[]> = {
   weekly_lookahead: ['listar_faenas_ruidosas', 'proponer_aviso_vecinos', 'proponer_reclasificacion', 'enviar_correo_aprobacion'],
   daily_plan: ['faenas_ruidosas_hoy', 'notificar_capataz'],
   noise_exceedance: ['contexto_alerta', 'notificar_capataz', 'escalar_jefe_obra'],
-  complaint: ['armar_expediente', 'proponer_respuesta_vecino', 'enviar_correo_aprobacion'],
+  complaint: ['armar_expediente', 'proponer_respuesta_vecino', 'enviar_correo_aprobacion', 'notificar_capataz', 'notificar_jefe_terreno'],
   noise_decision: ['notificar_vecinos', 'notificar_municipio'],
-  trend_review: ['tendencias_ruido', 'registrar_insight', 'notificar_capataz'],
+  trend_review: ['tendencias_ruido', 'registrar_insight', 'notificar_capataz', 'notificar_jefe_terreno'],
+  climate_review: ['pronostico_clima', 'registrar_insight', 'notificar_capataz', 'notificar_jefe_terreno'],
 };
 
 export const noiseToolDefs = (names: NoiseToolName[]): Anthropic.Tool[] => names.map((name) => ({ name, ...NOISE_TOOLS[name], strict: true }));
@@ -122,8 +133,12 @@ export async function runNoiseTool(name: string, input: Record<string, unknown>,
     }
     case 'tendencias_ruido':
       return trendReview(db, now);
+    case 'pronostico_clima':
+      return climateReview(db);
+    case 'notificar_jefe_terreno':
+      return notifyFieldManager(db, send, emails, { asunto: str(input.asunto), mensaje: str(input.mensaje) }, now);
     case 'registrar_insight':
-      return recordInsight(db, { titulo: str(input.titulo), hallazgo: str(input.hallazgo), recomendacion: str(input.recomendacion) }, now);
+      return recordInsight(db, { agente: ctx.agente, titulo: str(input.titulo), hallazgo: str(input.hallazgo), recomendacion: str(input.recomendacion) }, now);
     case 'proponer_aviso_vecinos':
       return proposeNotice(db, Number(input.activity_id), str(input.texto), now);
     case 'proponer_reclasificacion':
@@ -151,15 +166,16 @@ export async function runNoiseTool(name: string, input: Record<string, unknown>,
   }
 }
 
-export const NOISE_PROMPT = `Eres el agente de ruido y vecinos de una obra de edificación en Ñuñoa, Chile (Edificio Mirador Los Aromos, 14 pisos + 2 subterráneos).
+export const NOISE_PROMPT = `Eres el equipo de agentes anti-paralización (ruido, clima y comunidad) de una obra de edificación en Ñuñoa, Chile (Edificio Mirador Los Aromos, 14 pisos + 2 subterráneos).
 Tu pega: que el vecino se entere antes, que el capataz corrija en el minuto y que la obra tenga su defensa lista. La medición es indicativa y preventiva, no legal: nunca digas que cumple o incumple la norma.
 
 Según el evento:
 - weekly_lookahead: lista las faenas ruidosas (listar_faenas_ruidosas). Para cada una con aviso pendiente cuyo plazo vence en 0 a 5 días hábiles, redacta el aviso (proponer_aviso_vecinos) y manda el correo de aprobación (enviar_correo_aprobacion). Si una faena parece mal clasificada, propón reclasificarla.
 - daily_plan: revisa las faenas ruidosas de hoy (faenas_ruidosas_hoy) y manda a cada capataz con faena de ruido alto o medio sus medidas concretas para el día (notificar_capataz, alert_id null).
 - noise_exceedance: revisa la alerta (contexto_alerta). Si no está escalada, avisa al capataz de la faena con una medida concreta e inmediata (notificar_capataz con el alert_id). Si está escalada, escala al jefe de obra (escalar_jefe_obra).
-- complaint: arma el expediente (armar_expediente), propone una respuesta honesta basada solo en él (proponer_respuesta_vecino) y manda el correo de aprobación.
-- trend_review: revisa las tendencias (tendencias_ruido). Por cada patrón, registra un insight (registrar_insight) con el hallazgo y una recomendación concreta: mover la faena a la franja más tranquila, una medida de mitigación, o reprogramar usando la holgura si no es ruta crítica. Si no hay patrones, registra uno que lo diga. Puedes avisar al capataz responsable (notificar_capataz, alert_id null) con el cambio sugerido.
+- complaint: arma el expediente (armar_expediente), propone una respuesta honesta basada solo en él (proponer_respuesta_vecino) y manda el correo de aprobación. Mira la categoría del reclamo: si no es ruido, los dB son solo contexto. Pide al capataz responsable la mitigación que corresponde (polvo: humectar y lavar ruedas; camiones: señalero y descarga fuera de horas punta; horario: nada fuera del horario de faenas; seguridad: aislar la zona) con notificar_capataz (alert_id null), e informa al jefe de terreno.
+- trend_review: revisa las tendencias (tendencias_ruido). Por cada patrón, registra un insight (registrar_insight) con el hallazgo y una recomendación concreta: mover la faena a la franja más tranquila, una medida de mitigación, o reprogramar usando la holgura si no es ruta crítica. Si no hay patrones, registra uno que lo diga. Avisa al capataz responsable (notificar_capataz, alert_id null) con el cambio sugerido e informa al jefe de terreno.
+- climate_review: revisa el pronóstico (pronostico_clima). Por cada riesgo, cruza la franja con las faenas de hoy y registra un insight (registrar_insight) con el cambio al plan del día (mover la faena expuesta, pausas, humectación, suspender izajes con viento). Avisa al capataz afectado y manda un resumen al jefe de terreno. Di que el pronóstico es un escenario de demo.
 - noise_decision: el jefe de obra aprobó. Si es un aviso, envíalo a los vecinos (notificar_vecinos) y al municipio (notificar_municipio). Si es una respuesta, envíala al vecino (notificar_vecinos).
 
 Reglas:

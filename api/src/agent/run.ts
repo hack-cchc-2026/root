@@ -10,7 +10,8 @@ export type AgentEvent =
   | { trigger: 'noise_exceedance'; alert_id: number; escalated: boolean }
   | { trigger: 'complaint'; complaint_id: number }
   | { trigger: 'noise_decision'; proposal_id: number }
-  | { trigger: 'trend_review' };
+  | { trigger: 'trend_review' }
+  | { trigger: 'climate_review' };
 
 export type AgentEnv = MailEnv & NoiseEnv & { ANTHROPIC_API_KEY?: string; APP_URL?: string };
 
@@ -35,10 +36,14 @@ async function describeEvent(db: D1Database, e: AgentEvent): Promise<string | nu
       return e.escalated
         ? `Evento noise_exceedance. ${hoy} La alerta ${e.alert_id} sigue sobre el límite y ya cumplió el tiempo para escalar al jefe de obra.`
         : `Evento noise_exceedance. ${hoy} Se abrió la alerta de ruido ${e.alert_id}. Avisa al capataz de la faena con una medida concreta.`;
-    case 'complaint':
-      return `Evento complaint. ${hoy} Llegó el reclamo ${e.complaint_id} de un vecino. Arma el expediente y propone la respuesta.`;
+    case 'complaint': {
+      const c = await db.prepare('SELECT categoria FROM complaints WHERE id = ?').bind(e.complaint_id).first<{ categoria: string }>();
+      return `Evento complaint. ${hoy} Llegó el reclamo ${e.complaint_id} de un vecino (categoría: ${c?.categoria ?? 'ruido'}). Arma el expediente y propone la respuesta.`;
+    }
     case 'trend_review':
       return `Evento trend_review. ${hoy} Analiza el ruido de los últimos días, busca franjas que se repiten sobre el límite y recomienda cambios al programa.`;
+    case 'climate_review':
+      return `Evento climate_review, 07:30. ${hoy} Cruza el pronóstico de hoy con las faenas y ajusta el plan del día.`;
     case 'noise_decision': {
       const p = await db.prepare("SELECT id, kind, status FROM proposals WHERE id = ?").bind(e.proposal_id).first<{ id: number; kind: string; status: string }>();
       if (!p || p.status !== 'approved') return null;
@@ -59,7 +64,7 @@ export async function runAgent(env: AgentEnv & { DB: D1Database }, event: AgentE
 
   const names = NOISE_TOOLS_BY_TRIGGER[event.trigger as NoiseTrigger];
   const allowed = new Set<string>(names);
-  const ctx = { db, send: mailer(env, () => now), now, appUrl: env.APP_URL ?? '', emails: emailFor(env) };
+  const ctx = { db, send: mailer(env, () => now), now, appUrl: env.APP_URL ?? '', emails: emailFor(env), agente: event.trigger === 'climate_review' ? ('clima' as const) : ('ruido' as const) };
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: facts }];
 

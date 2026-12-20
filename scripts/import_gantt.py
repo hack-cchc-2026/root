@@ -121,6 +121,7 @@ def values(rows):
 # Todo ficticio. Los correos NO van al repo: el Worker los toma de DEMO_EMAIL_* según el rol o tipo.
 PEOPLE = [
     ("jefe_obra", "Patricio Lagos", "Jefe de obra"),
+    ("jefe_terreno", "Andrea Soto", "Jefa de terreno"),
     ("capataz_tierras", "Luis Morales", "Capataz de excavaciones"),
     ("capataz_og", "Juan Carrasco", "Capataz de obra gruesa"),
     ("jefe_terminaciones", "Marcela Rojas", "Jefa de terminaciones"),
@@ -132,6 +133,8 @@ RECEPTORS = [
     ("Junta de Vecinos N° 12 (ficticia)", "junta", -33.4560, -70.5962),
     ("Municipalidad: Dirección de Medio Ambiente", "municipio", -33.4545, -70.6005),
 ]
+# Reclamos del QR público: sin token (no tiene página propia), así nadie ve los reportes de otros.
+QR_RECEPTOR = ("Vecino vía QR público", "vecino", -33.4569, -70.5975)
 SENSORS = [("cierro-norte", "Cierro norte (hacia vecinos)", -33.4567, -70.5976)]
 
 
@@ -166,6 +169,7 @@ def build_sql(acts, holidays, today):
         # Token aleatorio al cargar (no en el repo): es la credencial del enlace /vecino/<token>.
         "INSERT INTO receptors (nombre, tipo, lat, lng, token) VALUES\n  "
         + ",\n  ".join(f"({sql_str(n)}, {sql_str(t)}, {lat}, {lng}, lower(hex(randomblob(16))))" for n, t, lat, lng in RECEPTORS)
+        + ",\n  " + "({}, {}, {}, {}, NULL)".format(sql_str(QR_RECEPTOR[0]), sql_str(QR_RECEPTOR[1]), QR_RECEPTOR[2], QR_RECEPTOR[3])
         + ";",
         "INSERT INTO sensors (id, nombre, lat, lng) VALUES\n  " + values(SENSORS) + ";",
     ]

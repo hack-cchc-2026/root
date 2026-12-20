@@ -7,6 +7,7 @@ import {
   neighborLinks, parseComplaint, parseConfigPatch, parseDecision, parseNoise, patchConfig,
 } from './lib/noise.ts';
 import { resetNoise } from './lib/noise-reset.ts';
+import { createPublicComplaint, getCommunityView, parsePublicComplaint } from './lib/community.ts';
 import { adminAuth, checkCredentials, endSession, hasSession, parseLogin, startSession } from './lib/auth.ts';
 
 export type Bindings = AgentEnv & {
@@ -99,13 +100,24 @@ const routes = app
     agentLater(c.env, c.executionCtx, { trigger: 'complaint', complaint_id: r.complaint_id });
     return c.json({ ok: true as const, ...r });
   })
+  // QR público del cierro: cualquiera puede leer y reportar; el reclamo sigue el mismo flujo con aprobación.
+  .get('/api/comunidad', async (c) => c.json({ ok: true as const, ...(await getCommunityView(c.env.DB)) }))
+  .post('/api/comunidad/reclamo', async (c) => {
+    const input = parsePublicComplaint(await c.req.json().catch(() => null));
+    if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
+    const r = await createPublicComplaint(c.env.DB, input, now());
+    if (!r) return c.json({ ok: false as const, error: 'obra sin cargar' }, 503);
+    if (r === 'rate') return c.json({ ok: false as const, error: 'Recibimos muchos reportes en pocos minutos; intente de nuevo más tarde.' }, 429);
+    agentLater(c.env, c.executionCtx, { trigger: 'complaint', complaint_id: r.complaint_id });
+    return c.json({ ok: true as const, folio: r.folio });
+  })
   // Operador de la demo y jefe de obra (ADMIN_TOKEN).
   .post('/api/admin/day/advance', admin, async (c) => c.json({ ok: true as const, ...(await advanceDay(c.env.DB, now())) }))
   .post('/api/admin/run/:job', admin, async (c) => {
     const job = c.req.param('job');
-    const jobs = { weekly: 'weekly_lookahead', daily: 'daily_plan', trends: 'trend_review' } as const;
+    const jobs = { weekly: 'weekly_lookahead', daily: 'daily_plan', trends: 'trend_review', clima: 'climate_review' } as const;
     const trigger = Object.hasOwn(jobs, job) ? jobs[job as keyof typeof jobs] : null;
-    if (!trigger) return c.json({ ok: false as const, error: 'job: weekly | daily | trends' }, 400);
+    if (!trigger) return c.json({ ok: false as const, error: 'job: weekly | daily | trends | clima' }, 400);
     agentLater(c.env, c.executionCtx, { trigger });
     return c.json({ ok: true as const, job });
   })
