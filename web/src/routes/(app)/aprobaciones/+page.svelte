@@ -28,7 +28,7 @@
     }
   }
 
-  onMount(() => poll(load, 5000));
+  onMount(() => poll(load, 10000));
 
   async function decide(p: Proposal, decision: 'approve' | 'reject') {
     busy = p.id;

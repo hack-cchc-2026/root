@@ -25,7 +25,7 @@
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
       }
-    }, 5000),
+    }, 10000),
   );
 
   async function generate() {

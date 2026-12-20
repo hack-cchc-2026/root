@@ -35,7 +35,8 @@ export function poll(fn: () => Promise<void>, ms: number): () => void {
   let stop = false;
   let timer: ReturnType<typeof setTimeout>;
   const tick = async () => {
-    await fn().catch(() => {});
+    // Pestaña oculta = no consultar: cada refresco lee filas de D1 y el plan gratis tiene tope diario.
+    if (document.visibilityState === 'visible') await fn().catch(() => {});
     if (!stop) timer = setTimeout(tick, ms);
   };
   tick();

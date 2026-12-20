@@ -24,7 +24,7 @@
       error = e instanceof Error ? e.message : String(e);
     }
   }
-  onMount(() => poll(load, 5000));
+  onMount(() => poll(load, 10000));
 
   async function falseAlarm(id: number) {
     try {

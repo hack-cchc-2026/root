@@ -50,7 +50,7 @@
       .catch((e) => (error = String(e)));
     return poll(async () => {
       events = (await adminJson<{ events: Events }>('/api/admin/events'))?.events ?? events;
-    }, 5000);
+    }, 10000);
   });
 
   async function toggleAuto() {

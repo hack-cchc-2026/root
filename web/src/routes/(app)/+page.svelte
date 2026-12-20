@@ -29,7 +29,7 @@
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
       }
-    }, 3000),
+    }, 10000),
   );
 
   const limit = $derived(data ? (data.config.en_horario ? data.config.threshold_db : data.config.offhours_db) : 60);

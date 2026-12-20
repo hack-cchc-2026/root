@@ -37,7 +37,7 @@
     }
   }
 
-  onMount(() => poll(load, 5000));
+  onMount(() => poll(load, 10000));
 
   async function mark(t: Task, estado: Estado) {
     await adminPost(`/api/admin/tasks/${t.id}`, { estado, nota: notes[t.id]?.trim() || null }).catch((e) => (error = String(e)));

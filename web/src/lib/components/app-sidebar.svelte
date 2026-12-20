@@ -46,7 +46,7 @@
     poll(async () => {
       const r = await adminJson<{ proposals: unknown[] }>('/api/admin/proposals').catch(() => null);
       if (r) pending = r.proposals.length;
-    }, 10000),
+    }, 30000),
   );
   const active = (href: string) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
 </script>

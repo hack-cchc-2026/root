@@ -40,7 +40,7 @@
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
       }
-    }, 4000);
+    }, 10000);
   });
 
   async function toggle(id: string, on: boolean) {
