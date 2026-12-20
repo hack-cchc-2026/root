@@ -185,9 +185,9 @@
       {:else}
         <ol class="flex max-h-[70vh] flex-col divide-y overflow-y-auto text-sm">
           {#each rows as e (e.id)}
-            <li class="grid grid-cols-[5.5rem_5.5rem_1fr] items-start gap-3 py-2">
+            <li class="grid grid-cols-[4.5rem_1fr] items-start gap-3 py-2 sm:grid-cols-[5.5rem_5.5rem_1fr]">
               <span class="text-muted-foreground tabular-nums">{e.fecha} {e.hora}</span>
-              <Badge variant="outline" class="justify-center">{ACTOR[e.actor] ?? e.actor}</Badge>
+              <Badge variant="outline" class="hidden justify-center sm:inline-flex">{ACTOR[e.actor] ?? e.actor}</Badge>
               <span class={e.raw ? 'text-muted-foreground font-mono text-xs break-all' : 'whitespace-pre-line'}>{e.text}</span>
             </li>
           {:else}

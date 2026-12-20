@@ -148,7 +148,7 @@
 </script>
 
 {#if visible}
-  <Card.Root class="fixed right-4 bottom-4 z-50 w-[22rem] shadow-lg" role="region" aria-label="Simulación de demo">
+  <Card.Root class="fixed right-4 bottom-4 z-50 w-[22rem] max-w-[calc(100vw-2rem)] shadow-lg" role="region" aria-label="Simulación de demo">
     <Card.Header>
       <Card.Title class="font-display text-base">Simulación de demo</Card.Title>
       <Card.Description>{running ? 'Corriendo el guion; puedes navegar por el panel.' : 'Terminada.'}</Card.Description>

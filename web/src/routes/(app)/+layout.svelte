@@ -68,10 +68,10 @@
       <header class="sticky top-0 z-10 flex h-(--header-height) shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur lg:px-6">
         <Sidebar.Trigger class="-ml-1" />
         <Separator orientation="vertical" class="mx-2 data-[orientation=vertical]:h-4" />
-        <h1 class="font-display text-lg font-semibold">{title}</h1>
-        {#if status}<p class="text-muted-foreground ml-2 truncate text-sm" role="status">{status}</p>{/if}
-        <div class="ml-auto flex items-center gap-2">
-          <Button size="sm" onclick={() => sim?.start()}><PlayIcon />Simular demo</Button>
+        <h1 class="font-display truncate text-lg font-semibold">{title}</h1>
+        {#if status}<p class="text-muted-foreground ml-2 hidden truncate text-sm sm:block" role="status">{status}</p>{/if}
+        <div class="ml-auto flex shrink-0 items-center gap-2">
+          <Button size="sm" onclick={() => sim?.start()} aria-label="Simular demo"><PlayIcon /><span class="hidden sm:inline">Simular demo</span></Button>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger>
               {#snippet child({ props })}

@@ -24,15 +24,15 @@
   const DAY = 86_400_000;
   const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   const ZOOM = { Ajustar: 0, Mes: 2, Semana: 5, Día: 14 } as const;
-  const LABEL_W = 288; // w-72 de la columna fija
   let zoom = $state<keyof typeof ZOOM>('Ajustar');
   let avail = $state(0); // ancho visible del contenedor (Ajustar = toda la obra en pantalla)
+  const labelW = $derived(avail && avail < 640 ? 144 : 288); // columna fija más angosta en celular
   const t = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 
   // Rango fijo sobre todas las faenas (no cambia al filtrar), con margen al inicio y al final.
   const start = $derived(t(all.reduce((m, a) => (a.inicio_iso < m ? a.inicio_iso : m), today)) - 7 * DAY);
   const end = $derived(t(all.reduce((m, a) => (a.fin_iso > m ? a.fin_iso : m), today)) + 21 * DAY);
-  const px = $derived(zoom === 'Ajustar' ? Math.max(0.5, (avail - LABEL_W - 2) / ((end - start) / DAY)) : ZOOM[zoom]);
+  const px = $derived(zoom === 'Ajustar' ? Math.max(0.5, (avail - labelW - 2) / ((end - start) / DAY)) : ZOOM[zoom]);
   const width = $derived(Math.round(((end - start) / DAY) * px));
   const x = (iso: string) => Math.round(((t(iso) - start) / DAY) * px);
 
@@ -93,10 +93,10 @@
   </div>
 
   <div {@attach measure} {@attach scrollToToday} class="max-h-[70vh] w-full overflow-auto rounded-lg border">
-    <div class="relative" style="width: calc(18rem + {width}px)">
+    <div class="relative" style="width: {labelW + width}px">
       <!-- Encabezado: años y meses -->
       <div class="bg-muted sticky top-0 z-20 flex border-b">
-        <div class="bg-muted sticky left-0 z-30 flex w-72 shrink-0 items-end border-r px-3 pb-1.5 text-xs font-semibold">Faena</div>
+        <div style="width: {labelW}px" class="bg-muted sticky left-0 z-30 flex shrink-0 items-end border-r px-3 pb-1.5 text-xs font-semibold">Faena</div>
         <div class="relative h-12" style="width: {width}px">
           {#each years as y (y.year)}
             <span class="text-muted-foreground absolute top-1 truncate border-l pl-1.5 text-xs font-semibold" style="left: {y.left}px; width: {y.width}px">{y.year}</span>
@@ -112,7 +112,7 @@
       {#each acts as a (a.id)}
         <!-- opacity en los hijos, no en la fila: en la fila crearía un contexto de apilamiento y la línea de hoy taparía la columna fija -->
         <div class="group flex border-b last:border-b-0">
-          <div class="bg-background group-hover:bg-muted sticky left-0 z-10 flex w-72 shrink-0 flex-col justify-center border-r px-3 py-1">
+          <div style="width: {labelW}px" class="bg-background group-hover:bg-muted sticky left-0 z-10 flex shrink-0 flex-col justify-center border-r px-3 py-1">
             <span class={['truncate text-sm font-medium', a.estado === 'terminada' && 'opacity-55']} title={a.nombre}><span class="text-muted-foreground mr-1.5 tabular-nums">{a.edt}</span>{a.nombre}</span>
             <span class={['text-muted-foreground truncate text-[11px]', a.estado === 'terminada' && 'opacity-55']}>{a.hito ? a.inicio : `${a.inicio} → ${a.fin} · ${a.dur} dh`} · {a.responsable}</span>
           </div>
@@ -150,7 +150,7 @@
       {/each}
 
       <!-- Línea de hoy: bajo la columna fija (z-10) y el encabezado (z-20), sobre las barras -->
-      <div class="bg-info pointer-events-none absolute top-0 bottom-0 z-[5] w-0.5" style="left: calc(18rem + {x(today)}px)"></div>
+      <div class="bg-info pointer-events-none absolute top-0 bottom-0 z-[5] w-0.5" style="left: {labelW + x(today)}px"></div>
     </div>
   </div>
 </div>

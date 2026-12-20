@@ -37,7 +37,7 @@
 
   async function check() {
     // Primera vuelta: solo toma el último id, para no anunciar lo que ya pasó.
-    const r = await adminJson<{ events: Ev[] }>(since == null ? '/api/admin/events?limit=1' : `/api/admin/events?since=${since}&limit=20`);
+    const r = await adminJson<{ events: Ev[] }>(since == null ? '/api/admin/events?limit=1' : `/api/admin/events?since=${since}`);
     if (!r) return;
     const fresh = since == null ? [] : r.events;
     since = Math.max(since ?? 0, ...r.events.map((e) => e.id));
