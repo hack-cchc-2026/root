@@ -8,3 +8,4 @@ web/.svelte-kit/
 api/worker-configuration.d.ts
 data/obra-tipo/
 __pycache__/
+firmware/**/secrets.h

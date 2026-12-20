@@ -6,6 +6,7 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 - Hardware comprado antes del evento (LILYGO y lector RFID), sin integrar.
 - Stack definido antes del evento. La idea cambió durante el evento: despachos (ObraPulse), planner desde la Gantt y finalmente agente de ruido y vecinos (ver [decisiones.md](decisiones.md)).
 - **Todo el software se construye desde cero durante el evento**, incluido todo el código de la idea de ruido.
+- El firmware de los sensores (`firmware/`) se escribió en el evento (19–20 dic). Reutiliza pines y APN validados en un proyecto anterior de un integrante, y la definición de pines de la LILYGO (`utilities.h`) viene de los ejemplos oficiales de LILYGO.
 
 ## Hardware
 | Componente | Uso |
@@ -13,6 +14,10 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | LILYGO T-SIM7670G-S3 (ESP32-S3 + 4G + GNSS) + 18650 + SIM con datos + antena GPS | Sensor de ruido fijo (P1). Se usó en la idea anterior (despachos); ese firmware se eliminó |
 | Celulares | Sensor de ruido plan B (micrófono del celular vía navegador), aprobación del jefe de obra y página del vecino |
 | Micrófono I2S INMP441 (o MAX4466) | Sensor de ruido fijo con la LILYGO (P1). TODO: indicar si se compró durante la hackathon |
+| ESP32 DevKit V1 + micrófono MAX9814 | Segundo sensor, solo de referencia para comparar micrófonos (su ganancia automática comprime sobre ~74 dB(A)) |
+| Sensor Sensirion SGP41 | Índices de VOC y NOx en la LILYGO (opcional) |
+| BME280 | Temperatura, humedad y presión en la DevKit (opcional) |
+| LED azul, amarillo y rojo | Semáforo local de la DevKit según el dB(A) que calcula la placa |
 
 ## APIs y servicios externos
 | Servicio | Uso |
@@ -24,6 +29,7 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | Web Audio API y getUserMedia (API del navegador, no servicio externo) | Medición de nivel sonoro en el celular (sensor plan B); no se graba audio |
 | Cloudflare Workers + D1 | App y base de datos |
 | Red móvil 4G (SIM Claro) | Conectividad del sensor fijo en obra (P1) |
+| Broker MQTT público EMQX (`broker.emqx.io`) | Transporte del audio de las placas al analizador del PC, cifrado con AES-128-GCM |
 | WiFi (hotspot de celular) | Conectividad en la sala: el piso -1 no tiene señal LTE |
 | Mosaicos de OpenStreetMap (tile.openstreetmap.org) | Mapa del panel, con atribución |
 | OSRM, servidor de demostración (router.project-osrm.org) | Solo en la idea anterior (despachos), para generar una ruta ficticia; ya no está en el repo |
@@ -31,7 +37,11 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 ## Librerías open source
 | Librería | Uso |
 |---|---|
-| TinyGSM (fork de LILYGO, `lewisxhe/TinyGSM-fork`) | Módem SIM7670G por 4G (firmware P1, por escribir) |
+| TinyGSM (fork de LILYGO, `lewisxhe/TinyGSM-fork`) | Módem SIM7670G por 4G (`firmware/lilygo-inmp441`) |
+| Arduino-ESP32 (core 3.x, incluye mbedTLS) | Base del firmware de las dos placas; AES-GCM para cifrar el audio |
+| PubSubClient | Cliente MQTT de las placas |
+| Adafruit BME280, Adafruit BusIO, Adafruit Unified Sensor | BME280 de la DevKit |
+| Sensirion I2C SGP41, Sensirion Core, Sensirion Gas Index Algorithm | SGP41 y cálculo de los índices VOC/NOx en la LILYGO |
 | Hono | API en Cloudflare Workers |
 | @anthropic-ai/sdk | Cliente oficial de la API de Claude para el agente |
 | SvelteKit + adapter-static | Panel, sensor del celular, página del vecino y aprobación |
