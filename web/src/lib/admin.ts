@@ -54,6 +54,8 @@ const s = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v
 export function describeEvent(e: { type: string; detail: Record<string, unknown> }): string | null {
   const d = e.detail;
   switch (e.type) {
+    case 'noise_simulated':
+      return `Simulación: ruido de ${s(d.db)} dB por ${s(d.minutos)} min en el sensor (no es una medición)`;
     case 'noise_alert_opened':
       return `Alerta de ruido: ${s(d.leq_max)} dB${d.faena ? `, ${s(d.faena)}` : ''}${d.fuera_horario ? ' (fuera de horario)' : ''}`;
     case 'noise_alert_escalated':
@@ -61,11 +63,21 @@ export function describeEvent(e: { type: string; detail: Record<string, unknown>
     case 'noise_alert_closed':
       return `Alerta cerrada tras ${s(d.minutos)} min`;
     case 'notify_capataz':
-      return `Aviso a ${s(d.a)}: ${s(d.mensaje)}`;
+      return `${d.canal === 'telegram' ? 'Telegram' : 'WhatsApp'} a ${s(d.a)}${d.prueba ? ' (modo prueba)' : ''}: ${s(d.mensaje)}`;
+    case 'task_updated':
+      return `Tarea de ${s(d.responsable)}: ${s(d.estado).replace('_', ' ')}${d.nota ? ` («${s(d.nota)}»)` : ''}`;
+    case 'contact_changed':
+      return `Contacto actualizado: ${s(d.rol).replace('_', ' ')}${d.vacio ? ' (vuelve al respaldo)' : ''}`;
+    case 'report_sent':
+      return 'Reporte del día enviado al jefe de terreno';
+    case 'auto_run':
+      return `Modo automático: ${s(d.trigger)}`;
     case 'escalate_manager':
       return `Al jefe de obra: ${s(d.mensaje)}`;
     case 'complaint_received':
-      return `Reclamo de ${s(d.receptor)} (${s(d.hora)})${d.texto ? `: «${s(d.texto)}»` : ''}`;
+      return `Reclamo${d.categoria ? ` de ${s(d.categoria)}` : ''} de ${s(d.receptor)} (${s(d.hora)})${d.texto ? `: «${s(d.texto)}»` : ''}`;
+    case 'notify_jefe_terreno':
+      return `Aviso a ${s(d.a)} (jefe de terreno): ${s(d.mensaje)}`;
     case 'proposal_created':
       return `Propuesta: ${KIND[s(d.kind)] ?? s(d.kind)}`;
     case 'proposal_approved':
@@ -91,7 +103,7 @@ export function describeEvent(e: { type: string; detail: Record<string, unknown>
     case 'login_failed':
       return 'Intento de login fallido';
     case 'insight_recorded':
-      return `Insight: ${s(d.titulo)}`;
+      return `Insight${d.agente ? ` (${s(d.agente)})` : ''}: ${s(d.titulo)}`;
     case 'agent_done':
       return d.summary ? `Agente: ${s(d.summary)}` : null;
     case 'agent_error':

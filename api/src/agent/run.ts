@@ -1,8 +1,10 @@
 // runAgent (docs/03-agente.md): one manual tool loop per event. Runs in waitUntil; every step lands in `events`.
 import Anthropic from '@anthropic-ai/sdk';
 import { mailer, type MailEnv } from '../mail/send.ts';
-import { NOISE_PROMPT, NOISE_TOOLS_BY_TRIGGER, noiseToolDefs, runNoiseTool, type NoiseTrigger } from './noise-tools.ts';
-import { emailFor, fmtDate, type NoiseEnv } from '../lib/noise.ts';
+import { whatsapper, type WhatsAppEnv } from '../mail/whatsapp.ts';
+import { agentOf, NOISE_PROMPT, NOISE_TOOLS_BY_TRIGGER, noiseToolDefs, runNoiseTool, type NoiseTrigger } from './noise-tools.ts';
+import { fmtDate } from '../lib/noise.ts';
+import { loadContacts, type ContactsEnv } from '../lib/contacts.ts';
 
 export type AgentEvent =
   | { trigger: 'weekly_lookahead' }
@@ -10,9 +12,11 @@ export type AgentEvent =
   | { trigger: 'noise_exceedance'; alert_id: number; escalated: boolean }
   | { trigger: 'complaint'; complaint_id: number }
   | { trigger: 'noise_decision'; proposal_id: number }
-  | { trigger: 'trend_review' };
+  | { trigger: 'trend_review' }
+  | { trigger: 'climate_review' }
+  | { trigger: 'daily_report' };
 
-export type AgentEnv = MailEnv & NoiseEnv & { ANTHROPIC_API_KEY?: string; APP_URL?: string };
+export type AgentEnv = MailEnv & WhatsAppEnv & ContactsEnv & { ANTHROPIC_API_KEY?: string; APP_URL?: string };
 
 const MODEL = 'claude-opus-5-5';
 const MAX_TURNS = 8; // a full alert needs ~5 tool calls; stop runaway loops
@@ -35,10 +39,16 @@ async function describeEvent(db: D1Database, e: AgentEvent): Promise<string | nu
       return e.escalated
         ? `Evento noise_exceedance. ${hoy} La alerta ${e.alert_id} sigue sobre el límite y ya cumplió el tiempo para escalar al jefe de obra.`
         : `Evento noise_exceedance. ${hoy} Se abrió la alerta de ruido ${e.alert_id}. Avisa al capataz de la faena con una medida concreta.`;
-    case 'complaint':
-      return `Evento complaint. ${hoy} Llegó el reclamo ${e.complaint_id} de un vecino. Arma el expediente y propone la respuesta.`;
+    case 'complaint': {
+      const c = await db.prepare('SELECT categoria FROM complaints WHERE id = ?').bind(e.complaint_id).first<{ categoria: string }>();
+      return `Evento complaint. ${hoy} Llegó el reclamo ${e.complaint_id} de un vecino (categoría: ${c?.categoria ?? 'ruido'}). Arma el expediente y propone la respuesta.`;
+    }
     case 'trend_review':
       return `Evento trend_review. ${hoy} Analiza el ruido de los últimos días, busca franjas que se repiten sobre el límite y recomienda cambios al programa.`;
+    case 'climate_review':
+      return `Evento climate_review, 07:30. ${hoy} Cruza el pronóstico de hoy con las faenas y ajusta el plan del día.`;
+    case 'daily_report':
+      return `Evento daily_report, cierre del día. ${hoy} Arma el reporte del día y mándalo al jefe de terreno.`;
     case 'noise_decision': {
       const p = await db.prepare("SELECT id, kind, status FROM proposals WHERE id = ?").bind(e.proposal_id).first<{ id: number; kind: string; status: string }>();
       if (!p || p.status !== 'approved') return null;
@@ -50,8 +60,9 @@ async function describeEvent(db: D1Database, e: AgentEvent): Promise<string | nu
 export async function runAgent(env: AgentEnv & { DB: D1Database }, event: AgentEvent, now: number): Promise<{ actions: string[] }> {
   const db = env.DB;
   const actions: string[] = [];
+  const run = crypto.randomUUID().slice(0, 8); // agrupa los pasos de esta ejecución en la bitácora
   if (!env.ANTHROPIC_API_KEY) {
-    await log(db, now, 'agent_skipped', { event, reason: 'ANTHROPIC_API_KEY not configured' });
+    await log(db, now, 'agent_skipped', { run, event, reason: 'ANTHROPIC_API_KEY not configured' });
     return { actions };
   }
   const facts = await describeEvent(db, event);
@@ -59,7 +70,8 @@ export async function runAgent(env: AgentEnv & { DB: D1Database }, event: AgentE
 
   const names = NOISE_TOOLS_BY_TRIGGER[event.trigger as NoiseTrigger];
   const allowed = new Set<string>(names);
-  const ctx = { db, send: mailer(env, () => now), now, appUrl: env.APP_URL ?? '', emails: emailFor(env) };
+  const contacts = await loadContacts(db, env);
+  const ctx = { db, send: mailer(env, () => now), wa: whatsapper(env, () => now), whatsappOf: contacts.whatsapp, now, appUrl: env.APP_URL ?? '', emails: contacts.emails, agente: agentOf(event.trigger) };
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: 'user', content: facts }];
 
@@ -79,14 +91,14 @@ export async function runAgent(env: AgentEnv & { DB: D1Database }, event: AgentE
       messages.push({ role: 'assistant', content: response.content });
 
       if (response.stop_reason === 'refusal') {
-        await log(db, now, 'agent_error', { event, error: 'refusal', category: response.stop_details?.category ?? null });
+        await log(db, now, 'agent_error', { run, event, error: 'refusal', category: response.stop_details?.category ?? null });
         finished = true;
         break;
       }
       const calls = response.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
       if (response.stop_reason !== 'tool_use' || calls.length === 0) {
         const text = response.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n').trim();
-        await log(db, now, 'agent_done', { event, summary: text.slice(0, 500), actions });
+        await log(db, now, 'agent_done', { run, event, summary: text.slice(0, 500), actions });
         finished = true;
         break;
       }
@@ -99,15 +111,15 @@ export async function runAgent(env: AgentEnv & { DB: D1Database }, event: AgentE
           : { error: `tool ${call.name} not allowed for ${event.trigger}` };
         const failed = 'error' in result || result.ok === false;
         actions.push(`${call.name}:${failed ? 'error' : 'ok'}`);
-        await log(db, now, 'agent_tool', { tool: call.name, input: call.input, result });
+        await log(db, now, 'agent_tool', { run, tool: call.name, input: call.input, result });
         results.push({ type: 'tool_result', tool_use_id: call.id, content: JSON.stringify(result), is_error: failed });
       }
       messages.push({ role: 'user', content: results });
     }
-    if (!finished) await log(db, now, 'agent_error', { event, error: `stopped after ${MAX_TURNS} turns`, actions });
+    if (!finished) await log(db, now, 'agent_error', { run, event, error: `stopped after ${MAX_TURNS} turns`, actions });
   } catch (err) {
     const error = err instanceof Anthropic.APIError ? `API ${err.status}: ${err.message}` : err instanceof Error ? err.message : String(err);
-    await log(db, now, 'agent_error', { event, error: error.slice(0, 500) });
+    await log(db, now, 'agent_error', { run, event, error: error.slice(0, 500) });
   }
   return { actions };
 }

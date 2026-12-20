@@ -27,19 +27,26 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 | — | ✅ | Desplegar en `root-ruido`: D1 migrada, 12 secretos, deploy y reset (https://root-ruido.mmoraga-m3.workers.dev) | `/api/noise` responde con token y 401 sin él |
 | — | ✅ | Flujo completo en producción con correos reales (sáb 19-dic 17:30): revisión semanal → aprobación → vecinos y municipio; excedencia → capataz → escalamiento a los 15 min → cierre; reclamo → expediente → respuesta → vecino la ve; plan del día. 0 errores del agente | Sensor simulado con curl (mismo contrato) |
 | — | ✅ | Dashboard con login de admin (usuario + contraseña, cookie HttpOnly 8 h): Resumen, Avisos y Gantt, Alertas y reclamos, Bitácora y config (modo demo) | Desplegado; `/api/ruido` y `/api/admin/*` piden sesión o Bearer |
+| — | ✅ | Comunidad y equipo anti-paralización (reutiliza la página `/comunidad` de `feat/comunidades-antiparalisis`): QR público con reclamo por categoría → expediente + respuesta aprobada + mitigación al capataz; jefa de terreno informada (3 roles); agente de clima con escenario sintético → insights | Desplegado y probado en producción (19-dic) con Claude y correos reales: QR de polvo → expediente, respuesta por aprobar, capataz y jefa de terreno; clima → 3 insights. 0 errores. Demo reiniciada limpia |
+| — | ✅ | Pestaña Agentes: catálogo de los 3 agentes (eventos, herramientas, botón Ejecutar), ejecuciones paso a paso y insights | Probado en local con 2 agentes en el mismo segundo (pasos separados por `run`) |
+| — | ✅ | Aprobaciones en la app (sin correo), tareas del día con cumplimiento, WhatsApp al capataz (Meta Cloud API, modo prueba sin credenciales), reporte diario al jefe de terreno (pestaña Reportes + correo), modo automático (cron, apagado por defecto) | Probado en local con Claude real: aviso aprobado en la app → vecinos y municipio; QR → WhatsApp + tarea → marcada → reporte |
+| — | ✅ | Contactos editables en Bitácora y config (correo por rol, WhatsApp por capataz), respaldo en variables de entorno | Probado en local: guardar, validación, WhatsApp al número del rol |
+| — | ✅ | Botón **Simular demo**: corre el guion completo (aviso, aprobación humana, ruido simulado, QR, tendencias, clima, reporte) | Probado en local el ruido simulado → alerta → agente |
+| — | 🟡 | Telegram como canal de prueba del capataz (desplegado; falta crear el bot y cargar los secretos) | Mensaje recibido en Telegram |
+| — | ⬜ | Credenciales de WhatsApp (app en Meta, número de prueba, token) y probar con el celular del capataz | Mensaje real recibido |
 | — | ⬜ | Repetir el paso del sensor con el ESP32 real | Alerta abierta por el hardware |
 
 ## P1 — sensor físico y reprogramación
 | # | Estado | Tarea |
 |---|---|---|
 | 12 | 🟡 | Firmware del sensor desde cero (otra parte del equipo) (INMP441 I2S, Leq 10 s, ponderación A IIR, LTE/WiFi, buffer) |
-| 13 | ✅ | Insights de tendencia: `trends.ts` detecta franjas repetidas sobre el límite; evento `trend_review` publica insights (tarjeta en Resumen) y avisa al capataz; usa holgura y ruta crítica de la Gantt. Historia sintética de 3 días en el reinicio. Probado en local con Claude real. Falta: desplegar (migración 0002) y propuesta formal de cambio de Gantt con aprobación |
+| 13 | ✅ | Insights de tendencia: `trends.ts` detecta franjas repetidas sobre el límite; evento `trend_review` publica insights (tarjeta en Resumen) y avisa al capataz; usa holgura y ruta crítica de la Gantt. Historia sintética de 3 días en el reinicio. Desplegado (migración 0002). Falta probarlo en producción y la propuesta formal de cambio de Gantt con aprobación |
 | 14 | ⬜ | Informe mensual imprimible (avisos, excedencias, reclamos y respuestas) |
 
 ## P2
 | # | Estado | Tarea |
 |---|---|---|
-| 15 | ⬜ | Calor/UV con el mismo motor (lámina de roadmap si no alcanza) |
+| 15 | ✅ | Calor/UV/viento/PM10 con el mismo motor (`climate_review`, escenario sintético); falta conectar una API de pronóstico real (declararla) |
 
 ## Docs que faltan
 - `02-hardware.md`: pinout I2S del micrófono (P1).

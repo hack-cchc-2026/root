@@ -7,6 +7,8 @@
   import { Separator } from '#lib/components/ui/separator/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import AppSidebar from '#lib/components/app-sidebar.svelte';
+  import DemoSimulation from '#lib/components/demo-simulation.svelte';
+  import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
   import { adminJson, adminPost } from '#lib/admin.ts';
   import PlayIcon from '@lucide/svelte/icons/play';
   import RotateCcwIcon from '@lucide/svelte/icons/rotate-ccw';
@@ -14,15 +16,19 @@
   import SunriseIcon from '@lucide/svelte/icons/sunrise';
   import CalendarSearchIcon from '@lucide/svelte/icons/calendar-search';
   import CheckCheckIcon from '@lucide/svelte/icons/check-check';
+  import FileTextIcon from '@lucide/svelte/icons/file-text';
   import TrendingUpIcon from '@lucide/svelte/icons/trending-up';
+  import CloudSunIcon from '@lucide/svelte/icons/cloud-sun';
+  import QrCodeIcon from '@lucide/svelte/icons/qr-code';
 
   let { children } = $props();
 
   let usuario = $state<string | null>(null);
   let status = $state<string | null>(null);
   let busy = $state(false);
+  let sim = $state<ReturnType<typeof DemoSimulation>>();
 
-  const TITLES: Record<string, string> = { '/': 'Resumen', '/avisos': 'Avisos y Gantt', '/alertas': 'Alertas y reclamos', '/bitacora': 'Bitácora y configuración' };
+  const TITLES: Record<string, string> = { '/': 'Resumen', '/avisos': 'Avisos y Gantt', '/alertas': 'Alertas y reclamos', '/agentes': 'Equipo de agentes', '/aprobaciones': 'Aprobaciones', '/tareas': 'Tareas del día', '/reportes': 'Reportes', '/bitacora': 'Bitácora y configuración' };
   const title = $derived(TITLES[page.url.pathname] ?? 'Panel');
 
   // Guard: nothing of the dashboard renders until the server confirms the session cookie.
@@ -52,16 +58,6 @@
       busy = false;
     }
   }
-
-  async function openApproval() {
-    try {
-      const r = await adminJson<{ proposals: { approve_url: string }[] }>('/api/admin/proposals');
-      if (r?.proposals[0]) window.open(r.proposals[0].approve_url, '_blank');
-      else if (r) status = 'No hay propuestas pendientes';
-    } catch (e) {
-      status = `Error: ${e instanceof Error ? e.message : String(e)}`;
-    }
-  }
 </script>
 
 {#if usuario}
@@ -73,11 +69,12 @@
         <Separator orientation="vertical" class="mx-2 data-[orientation=vertical]:h-4" />
         <h1 class="font-display text-lg font-semibold">{title}</h1>
         {#if status}<p class="text-muted-foreground ml-2 truncate text-sm" role="status">{status}</p>{/if}
-        <div class="ml-auto">
+        <div class="ml-auto flex items-center gap-2">
+          <Button size="sm" onclick={() => sim?.start()}><PlayIcon />Simular demo</Button>
           <DropdownMenu.Root>
             <DropdownMenu.Trigger>
               {#snippet child({ props })}
-                <Button {...props} size="sm" disabled={busy}><PlayIcon />Acciones de demo</Button>
+                <Button {...props} size="icon-sm" variant="outline" disabled={busy} aria-label="Acciones manuales de la demo"><EllipsisVerticalIcon /></Button>
               {/snippet}
             </DropdownMenu.Trigger>
             <DropdownMenu.Content align="end" class="w-60">
@@ -85,7 +82,10 @@
               <DropdownMenu.Item onclick={() => act('/api/admin/run/weekly', 'Agente revisando avisos de la semana')}><CalendarSearchIcon />Revisión semanal</DropdownMenu.Item>
               <DropdownMenu.Item onclick={() => act('/api/admin/run/daily', 'Agente enviando medidas del día')}><SunriseIcon />Plan del día</DropdownMenu.Item>
               <DropdownMenu.Item onclick={() => act('/api/admin/run/trends', 'Agente analizando tendencias de ruido')}><TrendingUpIcon />Analizar tendencias</DropdownMenu.Item>
-              <DropdownMenu.Item onclick={openApproval}><CheckCheckIcon />Abrir aprobación pendiente</DropdownMenu.Item>
+              <DropdownMenu.Item onclick={() => act('/api/admin/run/clima', 'Agente de clima ajustando el plan del día')}><CloudSunIcon /><span>Revisar clima</span></DropdownMenu.Item>
+              <DropdownMenu.Item onclick={() => window.open('/qr-comunidad.svg', '_blank')}><QrCodeIcon /><span>QR para vecinos</span></DropdownMenu.Item>
+              <DropdownMenu.Item onclick={() => act('/api/admin/run/reporte', 'Agente armando el reporte del día')}><FileTextIcon /><span>Reporte del día</span></DropdownMenu.Item>
+              <DropdownMenu.Item onclick={() => goto('/aprobaciones')}><CheckCheckIcon />Ir a aprobaciones</DropdownMenu.Item>
               <DropdownMenu.Separator />
               <DropdownMenu.Label>Reloj de la obra</DropdownMenu.Label>
               <DropdownMenu.Item onclick={() => act('/api/admin/day/advance', 'Avanzó un día hábil')}><CalendarPlusIcon />Avanzar un día hábil</DropdownMenu.Item>
@@ -100,5 +100,6 @@
         {@render children()}
       </div>
     </Sidebar.Inset>
+    <DemoSimulation bind:this={sim} />
   </Sidebar.Provider>
 {/if}

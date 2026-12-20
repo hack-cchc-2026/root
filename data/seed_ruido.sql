@@ -306,6 +306,7 @@ INSERT INTO gantt_deps (pred, succ, lag) VALUES
   (112, 113, 0);
 INSERT INTO people (rol, nombre, cargo) VALUES
   ('jefe_obra', 'Patricio Lagos', 'Jefe de obra'),
+  ('jefe_terreno', 'Andrea Soto', 'Jefa de terreno'),
   ('capataz_tierras', 'Luis Morales', 'Capataz de excavaciones'),
   ('capataz_og', 'Juan Carrasco', 'Capataz de obra gruesa'),
   ('jefe_terminaciones', 'Marcela Rojas', 'Jefa de terminaciones');
@@ -313,6 +314,7 @@ INSERT INTO receptors (nombre, tipo, lat, lng, token) VALUES
   ('Comunidad Edificio Los Aromos 1180 (vecinos colindantes)', 'vecino', -33.4566, -70.598, lower(hex(randomblob(16)))),
   ('Colegio Los Aromos (ficticio)', 'colegio', -33.4578, -70.5966, lower(hex(randomblob(16)))),
   ('Junta de Vecinos N° 12 (ficticia)', 'junta', -33.456, -70.5962, lower(hex(randomblob(16)))),
-  ('Municipalidad: Dirección de Medio Ambiente', 'municipio', -33.4545, -70.6005, lower(hex(randomblob(16))));
+  ('Municipalidad: Dirección de Medio Ambiente', 'municipio', -33.4545, -70.6005, lower(hex(randomblob(16)))),
+  ('Vecino vía QR público', 'vecino', -33.4569, -70.5975, NULL);
 INSERT INTO sensors (id, nombre, lat, lng) VALUES
   ('cierro-norte', 'Cierro norte (hacia vecinos)', -33.4567, -70.5976);

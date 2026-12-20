@@ -24,5 +24,11 @@ Constructora Paz SpA, obra Edificio Bartolo Soto II, San Miguel. Corte Suprema, 
 - **DS 38/2011 MMA**, norma de emisión de ruidos para fuentes fijas (Zona II: 60 dB(A) de 07 a 21 h, 45 dB(A) de 21 a 07 h). Ley Fácil (BCN): https://www.bcn.cl/portal/leyfacil/recurso/ruidos-molestos. Texto en LeyChile: https://www.bcn.cl/leychile/navegar?idNorma=1040928 (verificar que el idNorma corresponda).
 - **DS 14/2024 MMA**, nueva norma de ruido para fuentes fijas, publicada en el Diario Oficial el 27-feb-2026. Reemplaza al DS 38 cuando entra en vigencia; las fuentes secundarias hablan de ago-2028 en general. PDF: https://planesynormas.mma.gob.cl/archivos/2026/proyectos/490-496._D.S._N_14_2024_MMA_Norma_Emision_Ruido_Fuentes_Fijas_DO.pdf
 
+## Clima (umbrales del agente de clima, por verificar)
+Indicativos y configurables en `api/src/lib/climate.ts`; ninguno está verificado todavía y no se presentan como norma.
+- UV ≥ 8: rango «muy alto» de la escala del índice UV de la OMS. **Verificar** (y la Ley 20.096 sobre protección de trabajadores al aire libre).
+- PM10 ≥ 130 µg/m³: valor de referencia diario de la norma primaria de PM10 en Chile. **Verificar** el decreto vigente y el valor.
+- Calor ≥ 30 °C, viento ≥ 30 km/h, lluvia ≥ 60%: criterio del equipo para la demo, sin fuente. En obra, el límite de viento para izajes lo fija el fabricante de la grúa.
+
 ## Datos de la obra
 Paquete de documentación tipo de la CChC para la Hack 2026 (ficticio), obra A: Edificio Mirador Los Aromos, Ñuñoa. No se sube al repo (`data/obra-tipo/` está en `.gitignore`).

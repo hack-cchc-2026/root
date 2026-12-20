@@ -13,6 +13,10 @@ run_worker_first = ["/api/*"]
 # Base de los enlaces de aprobación en los correos (pública; en local: --var APP_URL:http://localhost:5173)
 APP_URL = "https://root-ruido.mmoraga-m3.workers.dev"
 
+# Modo automático: los agentes programados corren solo si auto_mode está activo (Bitácora y config).
+[triggers]
+crons = ["0,30 10-21 * * 1-6"] # uno solo: el handler elige qué agente corre según la hora (src/index.ts)
+
 [[d1_databases]]
 binding = "DB"
 database_name = "root-ruido"

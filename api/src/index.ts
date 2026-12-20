@@ -2,11 +2,16 @@ import { Hono } from 'hono';
 import { bearerAuth } from 'hono/bearer-auth';
 import { createMiddleware } from 'hono/factory';
 import { runAgent, type AgentEnv, type AgentEvent } from './agent/run.ts';
+import { agentCatalog, agentRuns } from './agent/noise-tools.ts';
 import {
-  advanceDay, createComplaint, decideNoiseProposal, getConfig, getEventLog, getGanttView, getHistory, getNeighborView, getNoiseDashboard, getNoiseProposal, ingestNoise, markFalseAlarm,
+  advanceDay, createComplaint, decideNoiseProposal, getConfig, getEventLog, getGanttView, getHistory, getNeighborView, getNoiseDashboard, getNoiseProposal, ingestNoise, simulateNoise, pendingProposals, markFalseAlarm,
   neighborLinks, parseComplaint, parseConfigPatch, parseDecision, parseNoise, patchConfig,
 } from './lib/noise.ts';
 import { resetNoise } from './lib/noise-reset.ts';
+import { cronEvents } from './cron.ts';
+import { listContacts, parseContactPatch, saveContact } from './lib/contacts.ts';
+import { listReports, listTasks, parseTaskPatch, patchTask } from './lib/ops.ts';
+import { createPublicComplaint, getCommunityView, parsePublicComplaint } from './lib/community.ts';
 import { adminAuth, checkCredentials, endSession, hasSession, parseLogin, startSession } from './lib/auth.ts';
 
 export type Bindings = AgentEnv & {
@@ -74,6 +79,10 @@ const routes = app
   .get('/api/ruido', admin, async (c) => c.json(await getNoiseDashboard(c.env.DB, now())))
   .get('/api/admin/gantt', admin, async (c) => c.json({ ok: true as const, ...(await getGanttView(c.env.DB)) }))
   .get('/api/admin/history', admin, async (c) => c.json({ ok: true as const, ...(await getHistory(c.env.DB)) }))
+  .get('/api/admin/agents', admin, async (c) => {
+    const [runs, insights] = await Promise.all([agentRuns(c.env.DB), c.env.DB.prepare('SELECT id, ts, agente, titulo, hallazgo, recomendacion FROM insights ORDER BY id DESC LIMIT 20').all<{ id: number; ts: number; agente: string; titulo: string; hallazgo: string; recomendacion: string }>()]);
+    return c.json({ ok: true as const, agentes: agentCatalog(), runs, insights: insights.results });
+  })
   .get('/api/admin/events', admin, async (c) => c.json({ ok: true as const, events: await getEventLog(c.env.DB) }))
   .get('/api/admin/config', admin, async (c) => c.json({ ok: true as const, config: await getConfig(c.env.DB) }))
   .post('/api/noise', tokenAuth('NOISE_TOKEN'), async (c) => {
@@ -99,13 +108,24 @@ const routes = app
     agentLater(c.env, c.executionCtx, { trigger: 'complaint', complaint_id: r.complaint_id });
     return c.json({ ok: true as const, ...r });
   })
+  // QR público del cierro: cualquiera puede leer y reportar; el reclamo sigue el mismo flujo con aprobación.
+  .get('/api/comunidad', async (c) => c.json({ ok: true as const, ...(await getCommunityView(c.env.DB)) }))
+  .post('/api/comunidad/reclamo', async (c) => {
+    const input = parsePublicComplaint(await c.req.json().catch(() => null));
+    if (typeof input === 'string') return c.json({ ok: false as const, error: input }, 400);
+    const r = await createPublicComplaint(c.env.DB, input, now());
+    if (!r) return c.json({ ok: false as const, error: 'obra sin cargar' }, 503);
+    if (r === 'rate') return c.json({ ok: false as const, error: 'Recibimos muchos reportes en pocos minutos; intente de nuevo más tarde.' }, 429);
+    agentLater(c.env, c.executionCtx, { trigger: 'complaint', complaint_id: r.complaint_id });
+    return c.json({ ok: true as const, folio: r.folio });
+  })
   // Operador de la demo y jefe de obra (ADMIN_TOKEN).
   .post('/api/admin/day/advance', admin, async (c) => c.json({ ok: true as const, ...(await advanceDay(c.env.DB, now())) }))
   .post('/api/admin/run/:job', admin, async (c) => {
     const job = c.req.param('job');
-    const jobs = { weekly: 'weekly_lookahead', daily: 'daily_plan', trends: 'trend_review' } as const;
+    const jobs = { weekly: 'weekly_lookahead', daily: 'daily_plan', trends: 'trend_review', clima: 'climate_review', reporte: 'daily_report' } as const;
     const trigger = Object.hasOwn(jobs, job) ? jobs[job as keyof typeof jobs] : null;
-    if (!trigger) return c.json({ ok: false as const, error: 'job: weekly | daily | trends' }, 400);
+    if (!trigger) return c.json({ ok: false as const, error: 'job: weekly | daily | trends | clima | reporte' }, 400);
     agentLater(c.env, c.executionCtx, { trigger });
     return c.json({ ok: true as const, job });
   })
@@ -122,21 +142,46 @@ const routes = app
     const base = c.env.APP_URL || new URL(c.req.url).origin;
     return c.json({ ok: true as const, vecinos: await neighborLinks(c.env.DB, base), sensor: `${base.replace(/\/$/, '')}/sensor/cierro-norte` });
   })
+  .post('/api/admin/simulate/noise', admin, async (c) => {
+    const t = await simulateNoise(c.env.DB, now());
+    if (t) agentLater(c.env, c.executionCtx, { trigger: 'noise_exceedance', alert_id: t.alert_id, escalated: t.escalated });
+    return c.json({ ok: true as const, alert_id: t?.alert_id ?? null });
+  })
   .post('/api/reset', admin, async (c) => {
     const statements = await resetNoise(c.env.DB, now());
     return c.json({ ok: true as const, statements });
   })
-  // Demo operator without Gmail (dry run): the approval links of pending proposals.
-  .get('/api/admin/proposals', admin, async (c) => {
-    const base = (c.env.APP_URL || new URL(c.req.url).origin).replace(/\/$/, '');
-    const { results } = await c.env.DB.prepare("SELECT id, kind, token FROM proposals WHERE status = 'pending' ORDER BY id DESC").all<{
-      id: number; kind: string; token: string;
-    }>();
-    return c.json({ ok: true as const, proposals: results.map(({ token, ...p }) => ({ ...p, approve_url: `${base}/approve/${token}` })) });
+  // Contactos (correos y WhatsApp por rol) editables por el jefe de obra.
+  .get('/api/admin/contacts', admin, async (c) => c.json({ ok: true as const, contacts: await listContacts(c.env.DB, c.env) }))
+  .post('/api/admin/contacts', admin, async (c) => {
+    const patch = parseContactPatch(await c.req.json().catch(() => null));
+    if (typeof patch === 'string') return c.json({ ok: false as const, error: patch }, 400);
+    await saveContact(c.env.DB, patch, now());
+    return c.json({ ok: true as const, contacts: await listContacts(c.env.DB, c.env) });
   })
-  // The token (random UUID in the mail link) is the credential: GET only shows, POST decides (mail scanners open links).
+  // Tareas del día (lo que los agentes pidieron al capataz) y reportes diarios.
+  .get('/api/admin/tasks', admin, async (c) => c.json({ ok: true as const, ...(await listTasks(c.env.DB, c.req.query('fecha'))) }))
+  .post('/api/admin/tasks/:id', admin, async (c) => {
+    const patch = parseTaskPatch(await c.req.json().catch(() => null));
+    if (typeof patch === 'string') return c.json({ ok: false as const, error: patch }, 400);
+    const t = await patchTask(c.env.DB, Number(c.req.param('id')), patch, now());
+    return t ? c.json({ ok: true as const, task: t }) : c.json({ ok: false as const, error: 'not found' }, 404);
+  })
+  .get('/api/admin/reports', admin, async (c) => c.json({ ok: true as const, reports: await listReports(c.env.DB) }))
+  // Aprobaciones en la app: el jefe de obra decide con su sesión.
+  .get('/api/admin/proposals', admin, async (c) => c.json({ ok: true as const, proposals: await pendingProposals(c.env.DB) }))
+  .post('/api/admin/proposals/:id', admin, async (c) => {
+    const decision = parseDecision(await c.req.json().catch(() => null));
+    if (typeof decision === 'string') return c.json({ ok: false as const, error: decision }, 400);
+    const n = await decideNoiseProposal(c.env.DB, 'id', Number(c.req.param('id')), decision, now());
+    if (n.kind === 'not_found') return c.json({ ok: false as const, error: 'not found' }, 404);
+    if (n.kind === 'already_decided') return c.json({ ok: false as const, error: `already ${n.status}` }, 409);
+    if (n.needs_sending) agentLater(c.env, c.executionCtx, { trigger: 'noise_decision', proposal_id: n.proposal_id });
+    return c.json({ ok: true as const, status: n.status, proposal_id: n.proposal_id });
+  })
+  // Enlaces /approve/<token> antiguos: el token es la credencial: GET only shows, POST decides (mail scanners open links).
   .get('/api/proposals/:token', async (c) => {
-    const proposal = await getNoiseProposal(c.env.DB, c.req.param('token'));
+    const proposal = await getNoiseProposal(c.env.DB, 'token', c.req.param('token'));
     if (!proposal) return c.json({ ok: false as const, error: 'not found' }, 404);
     return c.json({ ok: true as const, proposal });
   })
@@ -144,7 +189,7 @@ const routes = app
     const body = await c.req.json().catch(() => null);
     const decision = parseDecision(body);
     if (typeof decision === 'string') return c.json({ ok: false as const, error: decision }, 400);
-    const n = await decideNoiseProposal(c.env.DB, c.req.param('token'), decision, now());
+    const n = await decideNoiseProposal(c.env.DB, 'token', c.req.param('token'), decision, now());
     if (n.kind === 'not_found') return c.json({ ok: false as const, error: 'not found' }, 404);
     if (n.kind === 'already_decided') return c.json({ ok: false as const, error: `already ${n.status}` }, 409);
     if (n.needs_sending) agentLater(c.env, c.executionCtx, { trigger: 'noise_decision', proposal_id: n.proposal_id });
@@ -153,4 +198,15 @@ const routes = app
 
 export type AppType = typeof routes;
 
-export default app;
+/** Modo automático (cron de wrangler.toml, horas UTC). Solo corre si auto_mode está activo en la configuración. */
+export default {
+  fetch: app.fetch,
+  async scheduled(controller: ScheduledController, env: Bindings, ctx: ExecutionContext) {
+    const cfg = await getConfig(env.DB);
+    if (!cfg.auto_mode) return;
+    for (const event of cronEvents(controller.scheduledTime)) {
+      await env.DB.prepare("INSERT INTO events (ts, actor, type, detail_json) VALUES (?, 'system', 'auto_run', ?)").bind(now(), JSON.stringify({ trigger: event.trigger })).run();
+      agentLater(env, ctx, event);
+    }
+  },
+} satisfies ExportedHandler<Bindings>;

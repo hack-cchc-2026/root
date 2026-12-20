@@ -11,6 +11,7 @@
   import { ACTOR, adminJson, adminPost, describeEvent, poll } from '#lib/admin.ts';
   import Volume2Icon from '@lucide/svelte/icons/volume-2';
   import LightbulbIcon from '@lucide/svelte/icons/lightbulb';
+  import CloudSunIcon from '@lucide/svelte/icons/cloud-sun';
   import SirenIcon from '@lucide/svelte/icons/siren';
   import MegaphoneIcon from '@lucide/svelte/icons/megaphone';
   import MessageSquareWarningIcon from '@lucide/svelte/icons/message-square-warning';
@@ -70,6 +71,7 @@
     };
   });
 
+  const RIESGO: Record<string, string> = { calor: 'Calor', uv: 'Radiación UV', viento: 'Viento', lluvia: 'Lluvia', pm10: 'PM10 (polvo)' };
   const ESTADO_AVISO: Record<string, string> = { pendiente: 'Pendiente', propuesto: 'Por aprobar', aprobado: 'Aprobado', enviado: 'Enviado' };
   const feed = $derived(
     (data?.events ?? []).flatMap((e) => {
@@ -100,12 +102,13 @@
   {#if data.insights.length}
     <Card.Root class="border-primary/40">
       <Card.Header>
-        <Card.Title class="font-display flex items-center gap-2 text-lg"><LightbulbIcon class="size-5" />Insights del agente</Card.Title>
-        <Card.Description>Patrones de ruido de los últimos días y qué cambiar en el programa</Card.Description>
+        <Card.Title class="font-display flex items-center gap-2 text-lg"><LightbulbIcon class="size-5" />Insights de los agentes</Card.Title>
+        <Card.Description>Patrones de ruido y riesgos de clima, con el cambio recomendado al programa</Card.Description>
       </Card.Header>
       <Card.Content class="grid gap-4 lg:grid-cols-3">
         {#each data.insights as i (i.id)}
           <div class="space-y-2">
+            <Badge variant="outline" class={i.agente === 'clima' ? 'bg-info border-transparent text-white' : 'bg-graphite border-transparent text-white'}>Agente de {i.agente}</Badge>
             <p class="font-semibold">{i.titulo}</p>
             <p class="text-muted-foreground text-sm whitespace-pre-line">{i.hallazgo}</p>
             <p class="text-sm whitespace-pre-line"><strong>Recomendación:</strong> {i.recomendacion}</p>
@@ -252,6 +255,23 @@
       </Card.Content>
     </Card.Root>
 
+    <!-- Weather -->
+    <Card.Root>
+      <Card.Header>
+        <Card.Title class="font-display flex items-center gap-2 text-lg"><CloudSunIcon class="size-5" />Clima de hoy</Card.Title>
+        <Card.Description>{data.clima.fuente} · máx {data.clima.max.temp_c} °C, UV {data.clima.max.uv}, viento {data.clima.max.viento_kmh} km/h, PM10 {data.clima.max.pm10} µg/m³</Card.Description>
+      </Card.Header>
+      <Card.Content>
+        <ul class="flex flex-col gap-1.5 text-sm">
+          {#each data.clima.riesgos as r (r.riesgo + r.franja)}
+            <li class="flex justify-between gap-2"><span class="font-medium">{RIESGO[r.riesgo] ?? r.riesgo}</span><span class="text-muted-foreground tabular-nums">{r.franja} · {r.max}</span></li>
+          {:else}
+            <li class="text-muted-foreground">Sin riesgos sobre los umbrales.</li>
+          {/each}
+        </ul>
+      </Card.Content>
+    </Card.Root>
+
     <!-- Active activity -->
     <Card.Root>
       <Card.Header>
@@ -286,7 +306,7 @@
     </Card.Root>
 
     <!-- Feed -->
-    <Card.Root>
+    <Card.Root class="xl:col-span-3">
       <Card.Header>
         <Card.Title class="font-display text-lg">Bitácora del agente</Card.Title>
         <Card.Action><Button href="/bitacora" variant="outline" size="sm">Ver toda</Button></Card.Action>

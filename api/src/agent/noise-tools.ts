@@ -7,21 +7,25 @@ import {
   CAPATACES,
   escalateToManager,
   fmtDate,
+  hhmm,
   noisyLookahead,
   noisyToday,
   notifyCapataz,
   notifyExternal,
+  notifyFieldManager,
   proposeNotice,
   proposeReclassify,
   proposeReply,
   recordInsight,
   trendReview,
-  sendNoiseApprovalEmail,
   type EmailFor,
 } from '../lib/noise.ts';
 import type { SendMail } from '../mail/send.ts';
+import type { SendWhatsApp } from '../mail/whatsapp.ts';
+import { climateReview } from '../lib/climate.ts';
+import { buildDayReport, sendDayReport } from '../lib/ops.ts';
 
-export type NoiseToolContext = { db: D1Database; send: SendMail; now: number; appUrl: string; emails: EmailFor };
+export type NoiseToolContext = { db: D1Database; send: SendMail; wa: SendWhatsApp; whatsappOf: (rol: string) => string | null; now: number; appUrl: string; emails: EmailFor; agente: string };
 
 const obj = (properties: Record<string, unknown>, required: string[]) => ({ type: 'object' as const, properties, required, additionalProperties: false });
 const text = (what: string) => ({ type: 'string', description: `${what} Máximo 5 líneas, español de Chile, texto plano. No inventes cifras, horas ni fechas: usa solo las de las herramientas.` });
@@ -34,6 +38,22 @@ export const NOISE_TOOLS = {
   tendencias_ruido: {
     description: 'Ruido de los últimos días hábiles por hora: franjas que se repiten sobre el límite (patrones), Leq por hora y la faena en curso con su holgura en la Gantt y su capataz.',
     input_schema: obj({}, []),
+  },
+  pronostico_clima: {
+    description: 'Pronóstico por hora de hoy (temperatura, UV, viento, lluvia, PM10), franjas que pasan los umbrales indicativos y faenas en curso con capataz, ruta crítica y holgura.',
+    input_schema: obj({}, []),
+  },
+  notificar_jefe_terreno: {
+    description: 'Aviso interno al jefe de terreno, que queda informado de lo que se pidió al capataz o del cambio recomendado (no requiere aprobación).',
+    input_schema: obj({ asunto: { type: 'string', description: 'Máximo 80 caracteres.' }, mensaje: text('Qué pasa, qué se pidió y a quién.') }, ['asunto', 'mensaje']),
+  },
+  datos_reporte_dia: {
+    description: 'Lo que pasó hoy, calculado en código: alertas, reclamos por categoría, avisos enviados, tareas del día con su estado (cumplida, no cumplida, sin marcar), insights y aprobaciones pendientes.',
+    input_schema: obj({}, []),
+  },
+  enviar_reporte_jefe_terreno: {
+    description: 'Guarda el reporte del día (los datos los agrega el sistema) y lo manda completo por correo al jefe de terreno. Tú escribes solo el resumen.',
+    input_schema: obj({ resumen: text('Resumen del día para el jefe de terreno: lo importante, lo que quedó pendiente y qué mirar mañana.') }, ['resumen']),
   },
   registrar_insight: {
     description: 'Publica un hallazgo en el panel del jefe de obra (interno, no envía correos).',
@@ -54,16 +74,12 @@ export const NOISE_TOOLS = {
     description: 'Propone cambiar el nivel de ruido de una faena mal clasificada por las reglas. El jefe de obra confirma.',
     input_schema: obj({ activity_id: { type: 'integer' }, nivel: { type: 'string', enum: ['alto', 'medio', 'bajo'] }, motivo: text('Por qué.') }, ['activity_id', 'nivel', 'motivo']),
   },
-  enviar_correo_aprobacion: {
-    description: 'Envía al jefe de obra el correo de una propuesta con el enlace para aprobar o rechazar.',
-    input_schema: obj({ proposal_id: { type: 'integer' } }, ['proposal_id']),
-  },
   faenas_ruidosas_hoy: {
     description: 'Faenas con ruido medio o alto en curso hoy, con capataz, dB esperado, medidas sugeridas y horario de faenas.',
     input_schema: obj({}, []),
   },
   notificar_capataz: {
-    description: 'Aviso interno a un capataz (permitido sin aprobación). Úsalo para el plan del día o para una alerta de ruido.',
+    description: 'Instrucción interna a un capataz por WhatsApp (sin aprobación); queda como tarea del día que el jefe de obra marca cumplida. Úsalo para el plan del día, una alerta, un reclamo o un cambio por tendencia o clima.',
     input_schema: obj(
       { rol: { type: 'string', enum: [...CAPATACES] }, alert_id: { type: ['integer', 'null'], description: 'id de la alerta si es por una excedencia, o null' }, mensaje: text('Medida concreta: qué hacer ahora (biombo, mover el equipo, pausa, horario).') },
       ['rol', 'alert_id', 'mensaje'],
@@ -96,16 +112,18 @@ export const NOISE_TOOLS = {
 } satisfies Record<string, Omit<Anthropic.Tool, 'name'>>;
 
 export type NoiseToolName = keyof typeof NOISE_TOOLS;
-export type NoiseTrigger = 'weekly_lookahead' | 'daily_plan' | 'noise_exceedance' | 'complaint' | 'noise_decision' | 'trend_review';
+export type NoiseTrigger = 'weekly_lookahead' | 'daily_plan' | 'noise_exceedance' | 'complaint' | 'noise_decision' | 'trend_review' | 'climate_review' | 'daily_report';
 
 /** Cada trigger ve solo sus herramientas: solo una decisión del jefe puede escribir afuera. */
 export const NOISE_TOOLS_BY_TRIGGER: Record<NoiseTrigger, NoiseToolName[]> = {
-  weekly_lookahead: ['listar_faenas_ruidosas', 'proponer_aviso_vecinos', 'proponer_reclasificacion', 'enviar_correo_aprobacion'],
+  weekly_lookahead: ['listar_faenas_ruidosas', 'proponer_aviso_vecinos', 'proponer_reclasificacion'],
   daily_plan: ['faenas_ruidosas_hoy', 'notificar_capataz'],
   noise_exceedance: ['contexto_alerta', 'notificar_capataz', 'escalar_jefe_obra'],
-  complaint: ['armar_expediente', 'proponer_respuesta_vecino', 'enviar_correo_aprobacion'],
+  complaint: ['armar_expediente', 'proponer_respuesta_vecino', 'notificar_capataz', 'notificar_jefe_terreno'],
   noise_decision: ['notificar_vecinos', 'notificar_municipio'],
-  trend_review: ['tendencias_ruido', 'registrar_insight', 'notificar_capataz'],
+  trend_review: ['tendencias_ruido', 'registrar_insight', 'notificar_capataz', 'notificar_jefe_terreno'],
+  climate_review: ['pronostico_clima', 'registrar_insight', 'notificar_capataz', 'notificar_jefe_terreno'],
+  daily_report: ['datos_reporte_dia', 'enviar_reporte_jefe_terreno'],
 };
 
 export const noiseToolDefs = (names: NoiseToolName[]): Anthropic.Tool[] => names.map((name) => ({ name, ...NOISE_TOOLS[name], strict: true }));
@@ -122,18 +140,24 @@ export async function runNoiseTool(name: string, input: Record<string, unknown>,
     }
     case 'tendencias_ruido':
       return trendReview(db, now);
+    case 'pronostico_clima':
+      return climateReview(db);
+    case 'notificar_jefe_terreno':
+      return notifyFieldManager(db, send, emails, { asunto: str(input.asunto), mensaje: str(input.mensaje) }, now);
+    case 'datos_reporte_dia':
+      return buildDayReport(db, now);
+    case 'enviar_reporte_jefe_terreno':
+      return sendDayReport(db, send, emails, str(input.resumen), now);
     case 'registrar_insight':
-      return recordInsight(db, { titulo: str(input.titulo), hallazgo: str(input.hallazgo), recomendacion: str(input.recomendacion) }, now);
+      return recordInsight(db, { agente: ctx.agente, titulo: str(input.titulo), hallazgo: str(input.hallazgo), recomendacion: str(input.recomendacion) }, now);
     case 'proponer_aviso_vecinos':
       return proposeNotice(db, Number(input.activity_id), str(input.texto), now);
     case 'proponer_reclasificacion':
       return proposeReclassify(db, { activity_id: Number(input.activity_id), nivel: str(input.nivel), motivo: str(input.motivo) }, now);
-    case 'enviar_correo_aprobacion':
-      return sendNoiseApprovalEmail(db, send, emails, Number(input.proposal_id), appUrl, now);
     case 'faenas_ruidosas_hoy':
       return noisyToday(db);
     case 'notificar_capataz':
-      return notifyCapataz(db, send, emails, { rol: str(input.rol), mensaje: str(input.mensaje), alert_id: typeof input.alert_id === 'number' ? input.alert_id : null }, now);
+      return notifyCapataz(db, ctx.wa, ctx.whatsappOf, { rol: str(input.rol), mensaje: str(input.mensaje), alert_id: typeof input.alert_id === 'number' ? input.alert_id : null, agente: ctx.agente }, now);
     case 'contexto_alerta':
       return alertContext(db, Number(input.alert_id));
     case 'escalar_jefe_obra':
@@ -151,15 +175,17 @@ export async function runNoiseTool(name: string, input: Record<string, unknown>,
   }
 }
 
-export const NOISE_PROMPT = `Eres el agente de ruido y vecinos de una obra de edificación en Ñuñoa, Chile (Edificio Mirador Los Aromos, 14 pisos + 2 subterráneos).
+export const NOISE_PROMPT = `Eres el equipo de agentes anti-paralización (ruido, clima y comunidad) de una obra de edificación en Ñuñoa, Chile (Edificio Mirador Los Aromos, 14 pisos + 2 subterráneos).
 Tu pega: que el vecino se entere antes, que el capataz corrija en el minuto y que la obra tenga su defensa lista. La medición es indicativa y preventiva, no legal: nunca digas que cumple o incumple la norma.
 
 Según el evento:
-- weekly_lookahead: lista las faenas ruidosas (listar_faenas_ruidosas). Para cada una con aviso pendiente cuyo plazo vence en 0 a 5 días hábiles, redacta el aviso (proponer_aviso_vecinos) y manda el correo de aprobación (enviar_correo_aprobacion). Si una faena parece mal clasificada, propón reclasificarla.
+- weekly_lookahead: lista las faenas ruidosas (listar_faenas_ruidosas). Para cada una con aviso pendiente cuyo plazo vence en 0 a 5 días hábiles, redacta el aviso (proponer_aviso_vecinos); queda pendiente en la pestaña Aprobaciones del jefe de obra. Si una faena parece mal clasificada, propón reclasificarla.
 - daily_plan: revisa las faenas ruidosas de hoy (faenas_ruidosas_hoy) y manda a cada capataz con faena de ruido alto o medio sus medidas concretas para el día (notificar_capataz, alert_id null).
 - noise_exceedance: revisa la alerta (contexto_alerta). Si no está escalada, avisa al capataz de la faena con una medida concreta e inmediata (notificar_capataz con el alert_id). Si está escalada, escala al jefe de obra (escalar_jefe_obra).
-- complaint: arma el expediente (armar_expediente), propone una respuesta honesta basada solo en él (proponer_respuesta_vecino) y manda el correo de aprobación.
-- trend_review: revisa las tendencias (tendencias_ruido). Por cada patrón, registra un insight (registrar_insight) con el hallazgo y una recomendación concreta: mover la faena a la franja más tranquila, una medida de mitigación, o reprogramar usando la holgura si no es ruta crítica. Si no hay patrones, registra uno que lo diga. Puedes avisar al capataz responsable (notificar_capataz, alert_id null) con el cambio sugerido.
+- complaint: arma el expediente (armar_expediente), propone una respuesta honesta basada solo en él (proponer_respuesta_vecino); el jefe de obra la aprueba en la app. Mira la categoría del reclamo: si no es ruido, los dB son solo contexto. Pide al capataz responsable la mitigación que corresponde (polvo: humectar y lavar ruedas; camiones: señalero y descarga fuera de horas punta; horario: nada fuera del horario de faenas; seguridad: aislar la zona) con notificar_capataz (alert_id null), e informa al jefe de terreno.
+- trend_review: revisa las tendencias (tendencias_ruido). Por cada patrón, registra un insight (registrar_insight) con el hallazgo y una recomendación concreta: mover la faena a la franja más tranquila, una medida de mitigación, o reprogramar usando la holgura si no es ruta crítica. Si no hay patrones, registra uno que lo diga. Avisa al capataz responsable (notificar_capataz, alert_id null) con el cambio sugerido e informa al jefe de terreno.
+- climate_review: revisa el pronóstico (pronostico_clima). Por cada riesgo, cruza la franja con las faenas de hoy y registra un insight (registrar_insight) con el cambio al plan del día (mover la faena expuesta, pausas, humectación, suspender izajes con viento). Avisa al capataz afectado y manda un resumen al jefe de terreno. Di que el pronóstico es un escenario de demo.
+- daily_report: revisa el día (datos_reporte_dia) y manda el reporte al jefe de terreno (enviar_reporte_jefe_terreno) con un resumen: qué pasó, qué tareas no se cumplieron o quedaron sin marcar y qué mirar mañana.
 - noise_decision: el jefe de obra aprobó. Si es un aviso, envíalo a los vecinos (notificar_vecinos) y al municipio (notificar_municipio). Si es una respuesta, envíala al vecino (notificar_vecinos).
 
 Reglas:
@@ -168,3 +194,71 @@ Reglas:
 - Si una herramienta devuelve error, no insistas: sigue con lo demás o termina.
 - Tono de obra chilena: directo, cordial, sin jerga técnica de software. Máximo 5 líneas por mensaje. Texto plano, sin markdown.
 - Al terminar, responde con una sola frase de máximo 200 caracteres que resuma lo que hiciste.`;
+
+// ---------- Catálogo del equipo de agentes (pestaña Agentes del panel) ----------
+
+type AgentId = 'ruido' | 'comunidad' | 'clima' | 'reportes';
+const AGENTS: { id: AgentId; nombre: string; mision: string; eventos: { trigger: NoiseTrigger; label: string; job: string | null }[] }[] = [
+  {
+    id: 'ruido',
+    nombre: 'Agente de ruido',
+    mision: 'Lee la Gantt, avisa a los vecinos antes de las faenas ruidosas, reacciona a las excedencias del sensor y aprende de los días anteriores.',
+    eventos: [
+      { trigger: 'weekly_lookahead', label: 'Revisión semanal de avisos', job: 'weekly' },
+      { trigger: 'daily_plan', label: 'Plan del día por capataz', job: 'daily' },
+      { trigger: 'noise_exceedance', label: 'Excedencia del sensor (automático)', job: null },
+      { trigger: 'trend_review', label: 'Analizar tendencias', job: 'trends' },
+    ],
+  },
+  {
+    id: 'comunidad',
+    nombre: 'Agente de comunidad',
+    mision: 'Recibe los reclamos del QR y de los enlaces, arma el expediente, pide la mitigación al capataz y propone la respuesta que aprueba el jefe de obra.',
+    eventos: [
+      { trigger: 'complaint', label: 'Reclamo de un vecino (automático)', job: null },
+      { trigger: 'noise_decision', label: 'Envío de lo aprobado (automático)', job: null },
+    ],
+  },
+  {
+    id: 'clima',
+    nombre: 'Agente de clima',
+    mision: 'Cruza el pronóstico por hora con las faenas del día y ajusta el plan: humectación, pausas por UV, izajes antes del viento.',
+    eventos: [{ trigger: 'climate_review', label: 'Revisar clima del día', job: 'clima' }],
+  },
+  {
+    id: 'reportes',
+    nombre: 'Agente de reportes',
+    mision: 'Al cierre del día junta alertas, reclamos, avisos, tareas cumplidas e insights, y manda el reporte completo al jefe de terreno.',
+    eventos: [{ trigger: 'daily_report', label: 'Reporte del día', job: 'reporte' }],
+  },
+];
+
+export const agentOf = (trigger: string): AgentId => AGENTS.find((a) => a.eventos.some((e) => e.trigger === trigger))?.id ?? 'ruido';
+
+export const agentCatalog = () =>
+  AGENTS.map((a) => ({
+    ...a,
+    eventos: a.eventos.map((e) => ({ ...e, herramientas: NOISE_TOOLS_BY_TRIGGER[e.trigger].map((name) => ({ name, descripcion: NOISE_TOOLS[name].description })) })),
+  }));
+
+type Ev = { id: number; ts: number; type: string; detail_json: string };
+
+/** Últimas ejecuciones con sus pasos (agrupados por el run id que escribe runAgent). */
+export async function agentRuns(db: D1Database, limit = 30) {
+  const ends = (await db.prepare("SELECT id, ts, type, detail_json FROM events WHERE type IN ('agent_done','agent_error','agent_skipped') ORDER BY id DESC LIMIT ?").bind(limit).all<Ev>()).results;
+  if (!ends.length) return [];
+  const tss = [...new Set(ends.map((e) => e.ts))];
+  const tools = (await db.prepare(`SELECT id, ts, type, detail_json FROM events WHERE type = 'agent_tool' AND ts IN (${tss.map(() => '?').join(',')}) ORDER BY id`).bind(...tss).all<Ev>()).results;
+  return ends.map((e) => {
+    const d = JSON.parse(e.detail_json) as { run?: string; event?: { trigger?: string }; summary?: string; error?: string; reason?: string };
+    const trigger = d.event?.trigger ?? '';
+    // Pasos de la misma ejecución (run); las anteriores al run id se agrupan por segundo.
+    const steps = tools
+      .map((t) => ({ ...t, x: JSON.parse(t.detail_json) as { run?: string; tool: string; result: Record<string, unknown> } }))
+      .filter((t) => (d.run ? t.x.run === d.run : t.ts === e.ts && t.id < e.id))
+      .map(({ x }) => {
+        return { tool: x.tool, ok: !('error' in x.result) && x.result.ok !== false, error: typeof x.result.error === 'string' ? x.result.error : null };
+      });
+    return { id: e.id, ts: e.ts, hora: hhmm(e.ts), trigger, agente: agentOf(trigger), estado: e.type === 'agent_done' ? 'ok' : e.type === 'agent_error' ? 'error' : 'omitido', resumen: d.summary ?? d.error ?? d.reason ?? null, pasos: steps };
+  });
+}

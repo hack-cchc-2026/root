@@ -106,7 +106,7 @@
         <Collapsible.Root class="rounded-lg border">
           <div class="flex flex-wrap items-start gap-3 p-4">
             <div class="min-w-0 flex-1">
-              <p class="font-medium">{c.receptor}</p>
+              <p class="font-medium">{c.receptor} <Badge variant="outline" class="ml-1 capitalize">{c.categoria}</Badge></p>
               <p class="text-muted-foreground text-sm">{c.fecha} · {c.hora}{c.texto ? ` · «${c.texto}»` : ''}</p>
             </div>
             <Badge variant="outline" class={c.estado === 'respondido' ? 'bg-safe border-transparent text-white' : c.estado === 'propuesto' ? 'bg-warn text-graphite border-transparent' : 'bg-risk border-transparent text-white'}>

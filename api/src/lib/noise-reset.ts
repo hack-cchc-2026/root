@@ -15,7 +15,7 @@ export const splitSql = (sql: string) =>
     .filter(Boolean);
 
 export async function resetNoise(db: D1Database, now: number) {
-  const statements = [...splitSql(seedRuido), 'DELETE FROM insights'];
+  const statements = [...splitSql(seedRuido), 'DELETE FROM insights', 'DELETE FROM tasks', 'DELETE FROM reports'];
   await db.batch(statements.map((s) => db.prepare(s)));
   await classifyAndPlan(db, now);
   await seedTrendHistory(db, now);

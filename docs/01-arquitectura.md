@@ -10,7 +10,8 @@ Vecino /vecino/<token> ──reclamo──> Worker ──> expediente (noise.ts)
                                        │
                                        └─ waitUntil ──> agente (Claude + herramientas) ──> Gmail
                                                            │
-                                       jefe de obra /approve/<token> ──> notificar_vecinos / notificar_municipio
+                                       jefe de obra (pestaña Aprobaciones) ──> notificar_vecinos / notificar_municipio
+                                       capataz <── WhatsApp (Meta) · jefe de terreno <── reporte diario (Gmail)
 ```
 
 ## Piezas

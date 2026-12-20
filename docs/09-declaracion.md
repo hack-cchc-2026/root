@@ -18,7 +18,9 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | Servicio | Uso |
 |---|---|
 | Anthropic Claude API | Agente con herramientas |
-| Gmail API (OAuth; respaldo SMTP) | Propuestas con Aprobar/Rechazar; avisos al capataz, vecinos y municipio |
+| Gmail API (OAuth; respaldo SMTP) | Avisos a vecinos y municipio, respuestas, avisos y reporte diario al jefe de terreno, escalamiento al jefe de obra |
+| WhatsApp Cloud API (Meta) | Instrucciones del agente al capataz. Sin credenciales queda en modo prueba (bitácora) |
+| Telegram Bot API | Solo pruebas, mientras se configura WhatsApp: si `TELEGRAM_BOT_TOKEN` y `TELEGRAM_CHAT_ID` existen, los mensajes al capataz van a un chat de prueba |
 | Web Audio API y getUserMedia (API del navegador, no servicio externo) | Medición de nivel sonoro en el celular (sensor plan B); no se graba audio |
 | Cloudflare Workers + D1 | App y base de datos |
 | Red móvil 4G (SIM Claro) | Conectividad del sensor fijo en obra (P1) |
@@ -37,6 +39,10 @@ Propósito: declarar trabajo previo, servicios externos y materiales, según las
 | Leaflet | Mapa de la obra, el sensor y los receptores en el panel |
 | Svelte, Vite, TypeScript, Wrangler | Herramientas de desarrollo y despliegue |
 | openpyxl (Python) | Importador de la Carta Gantt (`scripts/import_gantt.py`) |
+| qrcode (npm, CLI vía `npx`, una sola vez) | Generar `web/static/qr-comunidad.svg`, el QR de la página pública `/comunidad`; no es dependencia de la app |
+
+## Trabajo del equipo reutilizado
+- Página pública `/comunidad` (QR, categorías de reclamo, avance y medidas): diseño tomado de la rama `feat/comunidades-antiparalisis` (gabmarinh) y conectado al flujo de reclamos con expediente y aprobación.
 
 ## Agentes de IA para programar
 Claude Code (Anthropic). Completar si el equipo usó otros.
