@@ -1,6 +1,6 @@
 # Demo
 
-Propósito: guion de ~3-4 min, roles, preparación, checklist y plan B. Corre en producción: https://root-ruido.mmoraga-m3.workers.dev. Flujo completo con diagramas en [10-flujo.md](10-flujo.md).
+Propósito: guion de máximo 5 min, roles, preparación, checklist y plan B. Corre en producción: https://root-ruido.mmoraga-m3.workers.dev. Flujo completo con diagramas en [10-flujo.md](10-flujo.md).
 
 ## Fecha simulada: jueves 25-mar-2027
 Calculada desde la Gantt de la obra A con días hábiles y feriados (`data/demo_config.json`):
@@ -13,29 +13,63 @@ El día de la semana sale del reloj simulado (jueves) y la hora es la real. Entr
 - **Presentador**: habla y maneja el panel en el proyector (logueado como admin).
 - **Jefe de obra**: celular con la bandeja de prueba (`MAIL_TO_OVERRIDE`); aprueba desde el correo. Puede ser un jurado.
 - **Sensor**: el ESP32 con micrófono en el escenario, enviando a `/api/noise` cada 10 s.
-- **Vecino**: celular con su enlace `/vecino/<token>` abierto (se saca de `GET /api/admin/links`).
+- **Vecino**: celular que escanea el QR del cierro (`/qr-comunidad.svg`, impreso o en pantalla) y abre `/comunidad`.
 
 ## Preparación (10 min antes)
 1. Entrar al panel con el usuario admin.
 2. **Acciones de demo → Reiniciar demo**: deja la obra en el 25-mar, con el aviso de la excavación en rojo ("HOY").
 3. **Bitácora y config → Modo demo (1 min)**: la alerta se abre al primer minuto sobre el límite, no a los 3. Para mostrar el escalamiento en vivo, bajar también "Minutos para escalar" a 2.
 4. Calibrar: comparar el panel con un sonómetro o app de referencia y ajustar "Calibración (dB)".
-5. Abrir en el celular del vecino su enlace y en el del jefe de obra la bandeja de prueba.
+5. Tener el QR a mano para el vecino y abrir la bandeja de prueba en el celular del jefe de obra.
 6. Confirmar que el ESP32 aparece en "Ruido ahora" con hora actual (no "Sin datos").
 
-## Guion
+## Guion (máximo 5 min)
+Los agentes tardan 20–60 s por evento, así que cada acción se lanza **antes** de hablar de ella. Mientras un agente trabaja, el presentador ya va en el bloque siguiente.
+
+```mermaid
+gantt
+  title Demo de 5 minutos: qué se hace (barras normales) y qué trabaja el agente en segundo plano (barras rojas)
+  dateFormat mm:ss
+  axisFormat %M:%S
+  section Contexto
+    Problema y panel (aviso de la excavación en rojo)      :a1, 00:00, 30s
+  section Aviso a vecinos
+    Clic Revisión semanal                                   :a2, 00:30, 10s
+    Agente redacta el aviso y escribe al jefe               :crit, g1, 00:30, 50s
+    Jefe aprueba en el celular → vecinos y municipio        :a3, 01:20, 30s
+  section Sensor en vivo
+    Ruido junto al ESP32 (modo demo, 1 min)                 :a4, 00:40, 70s
+    Agente avisa a Luis (capataz)                           :crit, g2, 01:50, 30s
+    Alerta roja y correo al capataz                         :a5, 01:50, 30s
+  section Comunidad y equipo de agentes
+    Vecino escanea el QR y reporta polvo                    :a6, 02:20, 50s
+    Clic Analizar tendencias y Revisar clima                :a7, 02:20, 10s
+    Agentes de comunidad, ruido y clima trabajando          :crit, g3, 02:20, 60s
+    Tarjeta Insights (tendencia 8–10 h + clima)             :a8, 03:10, 40s
+    Jefe aprueba la respuesta con el expediente             :a9, 03:50, 30s
+  section Cierre
+    Cómo funciona (pestaña Agentes)                         :a10, 04:20, 25s
+    Cierre y pitch                                          :a11, 04:45, 15s
+```
+
 | Tiempo | Acción | Qué ve el jurado |
 |---|---|---|
 | 0:00–0:30 | "Esta es la Gantt real de la obra tipo de la CChC, en Ñuñoa. El 70% de las denuncias contra obras ante la SMA son por ruido." | Resumen: tarjetas, faena ruidosa de hoy y la tabla de avisos con la excavación en rojo |
-| 0:30–1:15 | "La excavación masiva parte en 10 días hábiles; hoy vence el aviso." **Acciones de demo → Revisión semanal.** El jefe de obra abre el correo y aprueba | En ~30 s llega el correo con el aviso redactado; al aprobar, la bitácora muestra el envío a 3 receptores y al municipio, y el aviso pasa a "Enviado" |
-| 1:15–2:15 | Hacemos ruido junto al sensor | El medidor se pone rojo y cruza la línea del límite; se abre la alerta con "pilas de socalzado, Luis Morales" y le llega el correo con una medida concreta |
-| 2:15–3:15 | Un vecino escanea el QR del cierro (**Acciones de demo → QR para vecinos**) y reporta polvo | Recibe un folio; el agente arma el expediente, pide humectar y lavar ruedas al capataz, informa a la jefa de terreno y propone la respuesta, que el jefe de obra aprueba |
-| 3:15–3:45 | "Y aprende de los días anteriores." **Acciones de demo → Analizar tendencias** | Tarjeta Insights arriba del Resumen: "3 días seguidos 8–10 h sobre el límite en pilas", con la recomendación (ruta crítica sin holgura → mover lo más ruidoso a después de las 10) y el aviso a Luis. Si hay tiempo: **Revisar clima** → insights de PM10, UV y viento con el plan del día ajustado |
-| 3:45–4:00 | Cierre | "No agregamos procesos: usan su Gantt y un sensor; el agente hace la pega que hoy nadie hace hasta que llega el fiscalizador." Siguiente paso: informe mensual (roadmap, no construido) |
+| 0:30–0:40 | "La excavación masiva parte en 10 días hábiles; hoy vence el aviso." **Acciones de demo → Revisión semanal** | La bitácora muestra al agente revisando |
+| 0:40–1:20 | Mientras el agente redacta, un compañero empieza a hacer ruido junto al ESP32 | El medidor sube y cruza la línea del límite |
+| 1:20–1:50 | El jefe de obra abre el correo y **aprueba** | El aviso pasa a "Enviado"; la bitácora muestra el envío a 3 receptores y al municipio |
+| 1:50–2:20 | El ruido sigue | Se abre la alerta "pilas de socalzado, Luis Morales" y llega el correo al capataz con una medida concreta |
+| 2:20–3:10 | Un vecino escanea el QR del cierro y reporta **polvo**. El presentador lanza **Analizar tendencias** y **Revisar clima** | El vecino recibe un folio; en la bitácora, el agente pide humectar y lavar ruedas al capataz e informa a la jefa de terreno |
+| 3:10–3:50 | "Y el equipo aprende y se anticipa." | Tarjeta Insights: "3 días seguidos 8–10 h sobre el límite en pilas" (ruta crítica sin holgura → lo ruidoso después de las 10) y los riesgos de clima del día (PM10, UV, viento) con el plan ajustado |
+| 3:50–4:20 | El jefe abre el correo del reclamo y **aprueba** la respuesta | Ve el expediente (dB, faena, aviso previo a tiempo, medidas); la respuesta sale al vecino |
+| 4:20–4:45 | "Son tres agentes, un solo loop. Lo que sale de la obra lo aprueba el jefe, y eso está bloqueado en código." Abrir la pestaña **Agentes** | Los 3 agentes con sus eventos y herramientas, y las ejecuciones de esta demo paso a paso. Respaldo: diagrama "Vista general" de [10-flujo.md](10-flujo.md) |
+| 4:45–5:00 | Cierre | "Hoy la obra se entera del problema cuando llega el fiscalizador. Con nuestro agente, el vecino ya fue avisado, el capataz corrigió en el minuto y la defensa está lista." |
 
-La historia de los 3 días anteriores (08:30–10:00 sobre el límite) es sintética: la siembra el reinicio en los 3 días reales previos y el agente los lee como lun 22 a mié 24-mar.
+- La historia de los 3 días anteriores (08:30–10:00 sobre el límite) es sintética: la siembra el reinicio y el agente la lee como lun 22 a mié 24-mar.
+- El pronóstico de clima también es un escenario sintético. Decirlo si preguntan.
+- Si el tiempo se acaba, se corta "Revisar clima" y la segunda aprobación: el reclamo igual queda con folio y expediente en el panel.
 
-Tiempos medidos en la prueba en producción (19-dic): el agente responde en 20-60 s por evento.
+Tiempos medidos en producción (19-dic): el agente responde en 20–60 s por evento.
 
 ## Checklist
 - [ ] Reiniciar demo: reloj en jue 25-mar y aviso de la excavación "HOY"
@@ -43,7 +77,7 @@ Tiempos medidos en la prueba en producción (19-dic): el agente responde en 20-6
 - [ ] ESP32 encendido, con red y enviando (hora actual en "Ruido ahora")
 - [ ] Sensor calibrado contra una referencia en la sala
 - [ ] Celular del jefe de obra con la bandeja de prueba
-- [ ] Celular del vecino con su enlace abierto y el QR (`/qr-comunidad.svg`) impreso o en pantalla
+- [ ] QR (`/qr-comunidad.svg`) impreso o en pantalla, probado con el celular del vecino
 - [ ] Ensayo cronometrado y video de respaldo
 - [ ] Después de la demo: **Restaurar tiempos** (3 min y 15 min)
 

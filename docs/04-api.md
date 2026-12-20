@@ -10,6 +10,7 @@ Propósito: contratos del Worker (`api/src/index.ts`). Todas las respuestas son 
 | `POST /api/noise` | `NOISE_TOKEN` | Muestra del sensor `{sensor_id, ts, leq_10s, lmax?}` (leq_10s 0–140 dB, ts a ±1 h). Devuelve `{minute_leq, over, action, alert_id}`; al abrir o escalar una alerta dispara al agente |
 | `GET /api/vecino/:token` | token del enlace | Calendario de faenas ruidosas y avisos del receptor |
 | `POST /api/vecino/:token/reclamo` | token del enlace | `{texto?, minutos_atras?}`. Crea el reclamo y dispara al agente |
+| `GET /api/admin/agents` | sesión o `ADMIN_TOKEN` | Pestaña Agentes: catálogo (agente → eventos → herramientas, desde `NOISE_TOOLS_BY_TRIGGER`), últimas 30 ejecuciones con sus pasos (agrupadas por `run` en `events`) y los insights |
 | `GET /api/comunidad` | público | Página del QR: fase, avance según programa, término, horario, medidas de hoy y avisos enviados. Sin datos personales ni tokens |
 | `POST /api/comunidad/reclamo` | público | `{categoria: ruido\|polvo\|camiones\|horario\|seguridad\|otro, texto (5–500), contacto?}` → `{folio}`; dispara `complaint`. 429 sobre 20 reportes en 10 min |
 | `GET /api/proposals/:token` | token del enlace | Vista de la propuesta (aviso, respuesta con expediente, o reclasificación) |

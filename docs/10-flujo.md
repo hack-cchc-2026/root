@@ -1,41 +1,104 @@
 # Flujo completo
 
-Propósito: qué pasa, en orden, desde que se carga la Gantt hasta que se responde un reclamo. Quién actúa, qué decide el código, qué hace el agente y dónde se aprueba.
+Propósito: qué pasa, en orden, desde que se carga la Gantt hasta que se responde un reclamo o se ajusta el plan del día. Quién actúa, qué decide el código, qué hace cada agente y dónde se aprueba.
 
-Regla de fondo: **los números los calcula el código** (días hábiles, dB, Leq, plazos); **el agente decide y redacta**; **lo que sale a vecinos o al municipio lo aprueba el jefe de obra**, y el bloqueo está en el código, no en el prompt.
+Regla de fondo:
+- **Los números los calcula el código**: días hábiles, dB, Leq, plazos, patrones y riesgos de clima.
+- **El agente decide y redacta.**
+- **Lo que sale a vecinos o al municipio lo aprueba el jefe de obra**, y el bloqueo está en el código, no en el prompt.
 
-## Vista general
+## Vista general: un equipo de 3 agentes anti-paralización
 
 ```mermaid
 flowchart LR
-  G[Carta Gantt<br/>Excel obra A] -->|import_gantt.py| S[seed + D1]
-  S -->|reset| C[Clasificación de ruido<br/>y plazos de aviso<br/>código]
-  C --> F1[1. Aviso a vecinos]
-  ESP[Sensor ESP32] -->|POST /api/noise cada 10 s| F2[2. Excedencia en vivo]
-  V[Vecino /vecino/token] -->|Reportar ruido| F3[3. Reclamo]
-  F1 --> J{Jefe de obra<br/>/approve/token}
-  F3 --> J
-  J -->|aprueba| OUT[Vecinos y municipio]
-  F2 --> CAP[Capataz<br/>sin aprobación]
-  F2 -->|sigue a los 15 min| JO[Jefe de obra<br/>sin aprobación]
+  subgraph Entradas
+    G[Carta Gantt<br/>Excel obra A]
+    ESP[Sensor ESP32<br/>cada 10 s]
+    QR[Vecino<br/>QR /comunidad o enlace]
+    CL[Pronóstico del día<br/>escenario sintético]
+    H[Historia de ruido<br/>últimos días]
+  end
+  subgraph Agentes["Equipo de agentes (un loop de Claude con herramientas por evento)"]
+    AR[Agente de ruido<br/>avisos · alertas · tendencias]
+    AC[Agente de comunidad<br/>reclamos y respuestas]
+    AK[Agente de clima<br/>plan del día]
+  end
+  G --> AR
+  ESP --> AR
+  H --> AR
+  QR --> AC
+  CL --> AK
+  AR --> JO{Jefe de obra<br/>aprueba}
+  AC --> JO
+  JO -->|aprobado| OUT[Vecinos y municipio]
+  AR --> CAP[Capataz<br/>ejecuta]
+  AC --> CAP
+  AK --> CAP
+  AR --> JT[Jefe de terreno<br/>informado]
+  AC --> JT
+  AK --> JT
+  AR --> INS[Tarjeta Insights<br/>del panel]
+  AK --> INS
 ```
+
+En el panel, la pestaña **Agentes** muestra este catálogo y cada ejecución paso a paso (cada paso lleva el `run` de su ejecución en `events`).
+
+Los tres "agentes" son el mismo loop (`api/src/agent/run.ts`) con otro evento, otras instrucciones y otro set de herramientas. Así se comparten el bloqueo, la bitácora y los tests.
+
+## Cómo funciona un agente (cualquier evento)
+
+```mermaid
+sequenceDiagram
+  participant E as Evento (botón, sensor, QR)
+  participant R as runAgent (código)
+  participant C as Claude
+  participant T as Herramientas (código + D1)
+  participant P as Personas (correo)
+  E->>R: trigger + ids
+  R->>R: hechos del evento y herramientas permitidas para ese trigger
+  loop hasta 8 turnos
+    R->>C: prompt + hechos + herramientas
+    C-->>R: tool_use (qué herramienta, con qué texto)
+    R->>R: ¿herramienta permitida? (se revisa de nuevo en código)
+    R->>T: ejecuta
+    T-->>R: datos calculados o error (p. ej. notification_blocked)
+    T->>P: correo, solo si la herramienta lo hace y pasa sus reglas
+    R->>R: registra cada paso en events (bitácora)
+  end
+  C-->>R: resumen en una frase → agent_done
+```
+
+| Evento | Agente | Lo dispara | Herramientas |
+|---|---|---|---|
+| `weekly_lookahead` | Ruido | Botón "Revisión semanal" | listar_faenas_ruidosas, proponer_aviso_vecinos, proponer_reclasificacion, enviar_correo_aprobacion |
+| `daily_plan` | Ruido | Botón "Plan del día" | faenas_ruidosas_hoy, notificar_capataz |
+| `noise_exceedance` | Ruido | El código abre o escala una alerta | contexto_alerta, notificar_capataz, escalar_jefe_obra |
+| `trend_review` | Ruido | Botón "Analizar tendencias" | tendencias_ruido, registrar_insight, notificar_capataz, notificar_jefe_terreno |
+| `complaint` | Comunidad | Reclamo desde el QR o desde el enlace del vecino | armar_expediente, proponer_respuesta_vecino, enviar_correo_aprobacion, notificar_capataz, notificar_jefe_terreno |
+| `climate_review` | Clima | Botón "Revisar clima" | pronostico_clima, registrar_insight, notificar_capataz, notificar_jefe_terreno |
+| `noise_decision` | Ruido / comunidad | El jefe de obra aprueba | notificar_vecinos, notificar_municipio |
+
+Roles:
+- El **jefe de obra** (administrador de obra) aprueba lo que sale.
+- El **jefe de terreno** queda informado.
+- El **capataz** ejecuta.
 
 ## 0. Preparación (una vez)
 
 | Paso | Quién | Qué pasa | Dónde |
 |---|---|---|---|
-| Importar la Gantt | Equipo | `scripts/import_gantt.py` lee el Excel y genera el seed: 113 actividades, 133 dependencias, 38 feriados, equipo, receptores y sensor | `data/seed_ruido.sql` |
-| Reset | Operador (botón "Reiniciar") | Carga el seed y, en código, clasifica cada faena (alto, medio o bajo, con dB esperado) y calcula la fecha límite de aviso = inicio − 10 días hábiles | `POST /api/reset` → `classifyAndPlan` |
-| Reloj de la demo | Código | "Hoy" = jue 25-mar-2027. La hora del día es la real (Santiago) | `demo_state` |
+| Importar la Gantt | Equipo | `scripts/import_gantt.py` lee el Excel y genera el seed: 113 actividades, 133 dependencias, 38 feriados, equipo (con jefa de terreno), receptores (con el receptor del QR, sin token) y sensor | `data/seed_ruido.sql` |
+| Reinicio | Operador ("Reiniciar demo") | Carga el seed. En código: clasifica cada faena (nivel y dB esperado), calcula la fecha límite de aviso (inicio − 10 días hábiles) y siembra 3 días de historia de ruido (08:30–10:00 sobre el límite) | `POST /api/reset` |
+| Reloj de la demo | Código | "Hoy" es el jue 25-mar-2027; la hora del día es la real (Santiago) | `demo_state` |
 
-Resultado: 26 avisos planificados. Los de faenas que ya empezaron quedan como `enviado`. El de la **excavación masiva** (parte vie 9-abr) **vence hoy**: el panel lo muestra en rojo.
+Resultado: 26 avisos planificados. El de la **excavación masiva** (parte el vie 9-abr) **vence hoy** y el panel lo muestra en rojo.
 
-## 1. Aviso a vecinos antes de la faena ruidosa
+## 1. Aviso a vecinos antes de la faena ruidosa (agente de ruido)
 
 ```mermaid
 sequenceDiagram
-  participant Op as Operador (botón Revisión semanal)
-  participant Ag as Agente
+  participant Op as Operador
+  participant Ag as Agente de ruido
   participant DB as D1 (código)
   participant JO as Jefe de obra
   participant Vec as Vecinos y municipio
@@ -43,102 +106,114 @@ sequenceDiagram
   Ag->>DB: listar_faenas_ruidosas
   DB-->>Ag: faenas, fechas límite, estado del aviso
   Ag->>DB: proponer_aviso_vecinos (texto)
-  Note over DB: aviso → propuesto
   Ag->>JO: enviar_correo_aprobacion (enlace /approve)
-  JO->>DB: Aprobar (POST /api/proposals/token)
-  Note over DB: propuesta → approved, aviso → aprobado
+  JO->>DB: Aprobar
   DB->>Ag: noise_decision
-  Ag->>Vec: notificar_vecinos (texto aprobado + enlace /vecino)
-  Ag->>Vec: notificar_municipio
-  Note over DB: aviso → enviado
+  Ag->>Vec: notificar_vecinos y notificar_municipio (texto aprobado tal cual)
+  Note over DB: aviso → enviado (también aparece en /comunidad)
 ```
 
-- El agente redacta el texto (máx. 5 líneas, español de obra). Las fechas y el plazo vienen del código.
-- `notificar_vecinos` envía **el texto aprobado tal cual**; el modelo no lo puede cambiar. Sin propuesta `approved`, el código responde `notification_blocked`.
-- Si el jefe rechaza, el aviso vuelve a `pendiente` y no sale nada.
-- El agente también puede **proponer una reclasificación** si una faena quedó con el nivel equivocado (`proponer_reclasificacion`); la aprueba el jefe y es interna.
+- Estados del aviso: `pendiente` → `propuesto` → `aprobado` → `enviado`.
+- Si no hay una propuesta `approved`, el código responde `notification_blocked` y no sale nada.
+- Si el jefe rechaza, el aviso vuelve a `pendiente`.
 
-Estados del aviso: `pendiente` → `propuesto` → `aprobado` → `enviado`.
-
-## 2. Excedencia en vivo: capataz en el minuto, jefe a los 15 min
+## 2. Excedencia en vivo (agente de ruido)
 
 ```mermaid
 sequenceDiagram
   participant ESP as Sensor ESP32
   participant W as Worker (código)
-  participant Ag as Agente
+  participant Ag as Agente de ruido
   participant Cap as Capataz
   participant JO as Jefe de obra
   loop cada 10 s
     ESP->>W: POST /api/noise {sensor_id, leq_10s}
-    W->>W: Leq 1 min + offset de calibración, reglas
+    W->>W: Leq 1 min + calibración, reglas
   end
-  W->>W: 3 min > 60 dB (en horario) o 1 min > 55 (fuera de horario)
-  Note over W: abre alerta, atribuye faena activa y su capataz
+  W->>W: 3 min > 60 dB (en horario) o 1 min > 55 (fuera)
+  Note over W: abre alerta, atribuye faena activa y capataz
   W->>Ag: noise_exceedance
-  Ag->>W: contexto_alerta
   Ag->>Cap: notificar_capataz (medida concreta)
-  W->>W: sigue sobre el límite a los 15 min
-  W->>Ag: noise_exceedance (escalado)
+  W->>Ag: sigue sobre el límite a los 15 min → escalado
   Ag->>JO: escalar_jefe_obra
-  W->>W: primer minuto bajo el límite → cierra alerta
+  W->>W: primer minuto bajo el límite → cierra la alerta
 ```
 
-- Las reglas viven en `noise_rules.ts`: umbral, minutos seguidos, tolerancia fuera de horario y escalamiento son configuración (`POST /api/admin/config`).
-- La faena responsable es la ruidosa en curso con más dB esperados. El capataz sale del responsable de esa faena en la Gantt.
-- Capataz y jefe de obra son internos: **no requieren aprobación**, pero el código exige una alerta real (y `escalado = 1` para el jefe).
-- En el panel: el medidor se pone rojo, aparece la alerta con el botón "Falsa alarma" y el sensor del mapa cambia a rojo.
-- La medición es **indicativa y preventiva**, no oficial (eso es SMA/ETFA bajo DS 38).
+- Umbral, minutos seguidos y escalamiento son configuración. En la demo, el "Modo demo" los baja a 1 y 2 min.
+- La medición es **indicativa y preventiva**, no oficial: la medición legal la hacen la SMA o una ETFA bajo el DS 38.
 
-Plan del día (`daily_plan`, botón "Plan del día"): el agente revisa las faenas ruidosas de hoy y manda a cada capataz sus medidas antes de partir (`faenas_ruidosas_hoy`, `notificar_capataz`).
-
-## 3. Reclamo de un vecino: expediente y respuesta
+## 3. Reclamo por QR o enlace (agente de comunidad)
 
 ```mermaid
 sequenceDiagram
-  participant Vec as Vecino
+  participant Vec as Vecino (QR /comunidad)
   participant W as Worker (código)
-  participant Ag as Agente
+  participant Ag as Agente de comunidad
+  participant Cap as Capataz
+  participant JT as Jefe de terreno
   participant JO as Jefe de obra
-  Vec->>W: Reportar ruido (/vecino/token): cuándo + comentario
-  Note over W: reclamo → nuevo
+  Vec->>W: categoría (ruido, polvo, camiones, horario, seguridad, otro) + texto
+  W-->>Vec: folio COM-0001
   W->>Ag: complaint
   Ag->>W: armar_expediente
-  W-->>Ag: medición ±30 min, faena activa, aviso previo, alertas, medidas
-  Ag->>W: proponer_respuesta_vecino (texto)
-  Note over W: reclamo → propuesto
-  Ag->>JO: enviar_correo_aprobacion
-  JO->>W: Aprobar (ve el expediente en /approve/token)
+  W-->>Ag: medición ±30 min, faena, aviso previo, alertas, medidas
+  Ag->>Cap: notificar_capataz (mitigación según categoría)
+  Ag->>JT: notificar_jefe_terreno
+  Ag->>W: proponer_respuesta_vecino
+  Ag->>JO: enviar_correo_aprobacion (con expediente)
+  JO->>W: Aprobar
   W->>Ag: noise_decision
   Ag->>Vec: notificar_vecinos (respuesta aprobada)
-  Note over W: reclamo → respondido
 ```
 
-El expediente lo arma el código (`assembleDossier`), no el modelo:
-- **Medición**: Leq máximo y promedio, minutos sobre el límite, en la ventana de ±30 min alrededor de la hora reportada.
-- **Faena**: la ruidosa activa a esa hora y su nivel.
-- **Aviso previo**: si se envió y si fue a tiempo.
-- **Alertas y medidas**: qué se le dijo al capataz y al jefe, y a qué hora.
+- El expediente lo arma el código (`assembleDossier`). Si la categoría no es ruido, los dB del expediente son solo contexto.
+- `/comunidad` es pública:
+  - muestra la fase, el avance según programa, el horario, las medidas de hoy y los avisos enviados;
+  - no muestra datos personales ni tokens;
+  - acepta hasta 20 reportes cada 10 minutos.
 
-El vecino ve la respuesta en su misma página, en "Sus reportes", recién cuando se envió.
+## 4. Tendencias: aprender de los días anteriores (agente de ruido)
+
+```mermaid
+flowchart LR
+  H[Leq por minuto<br/>3 días] -->|trends.ts| P[Patrón: misma hora<br/>≥ 15 min sobre el límite<br/>en ≥ 2 días]
+  P --> T[tendencias_ruido<br/>+ faena, ruta crítica, holgura]
+  T --> A{Claude decide}
+  A -->|sin holgura| M[Mover lo ruidoso<br/>a otra franja del día]
+  A -->|con holgura| R[Correr la faena<br/>sin tocar la ruta crítica]
+  M --> I[registrar_insight → tarjeta Insights]
+  R --> I
+  I --> C[notificar_capataz + jefe de terreno]
+```
+
+Ejemplo real de la prueba: "3 días seguidos 8:00–10:00 sobre el límite en pilas de socalzado". Como la faena es ruta crítica y no tiene holgura, la recomendación fue dejar la excavación y el vibrado para después de las 10:00.
+
+## 5. Clima: ajustar el plan del día (agente de clima)
+
+```mermaid
+flowchart LR
+  F[Pronóstico por hora<br/>temp, UV, viento, lluvia, PM10] -->|climate.ts| K[Franjas sobre umbral<br/>PM10 8–10 · UV 13–15 · viento 15–17]
+  G[Faenas de hoy<br/>capataz, ruta crítica, holgura] --> A
+  K --> A{Claude cruza<br/>riesgo × faena}
+  A --> I[registrar_insight<br/>agente de clima]
+  A --> C[notificar_capataz<br/>humectar, pausas, adelantar izajes]
+  A --> J[notificar_jefe_terreno<br/>resumen]
+```
+
+- La demo corre en 2027, así que el pronóstico es un **escenario sintético** y la herramienta lo dice. En producción vendría de una API de pronóstico, que habría que declarar.
+- Los umbrales son indicativos y están por verificar ([fuentes.md](fuentes.md)).
 
 ## Bloqueos en código
 
 | Acción | Requisito | Si no se cumple |
 |---|---|---|
-| `notificar_vecinos` | Propuesta `approved` de aviso o de respuesta | `notification_blocked` en la bitácora; no sale nada |
-| `notificar_municipio` | Propuesta `approved` de aviso (no de respuesta) | Igual |
+| `notificar_vecinos` | Propuesta `approved` de aviso o de respuesta | `notification_blocked`; no sale nada |
+| `notificar_municipio` | Propuesta `approved` de aviso | Igual |
 | `notificar_capataz` | Rol de capataz | Error |
 | `escalar_jefe_obra` | Alerta abierta y ya escalada por el código | Error |
-| Herramientas por trigger | Cada evento solo ve sus herramientas, y el código lo revisa de nuevo | `tool not allowed` |
-| `POST /api/noise` | `NOISE_TOKEN` | 401, o 503 si el secreto no está |
-| Botones del operador | `ADMIN_TOKEN` | 401, o 503 |
+| Herramientas por evento | Cada evento solo ve las suyas, y el código lo revisa de nuevo | `tool not allowed` |
+| `POST /api/noise` | `NOISE_TOKEN` | 401, o 503 si falta el secreto |
+| Panel y botones | Sesión de admin o `ADMIN_TOKEN` | 401, o 503 si falta el secreto |
+| `POST /api/comunidad/reclamo` | Categoría válida, texto de 5 a 500 caracteres, tope de 20 cada 10 min | 400 o 429 |
 
-## Guion de la demo en 4 pasos
-
-1. **Panel** (`/`): jue 25-mar, pilas de socalzado en curso, aviso de la excavación masiva que **vence hoy**.
-2. **Revisión semanal** → llega el correo al jefe → **Aprobar** en el celular → la bitácora muestra el envío a vecinos y municipio; el aviso pasa a `Enviado`.
-3. **Sensor** sobre el límite → alerta en rojo → correo al capataz con la medida, con nombre y faena.
-4. **Vecino** reporta ruido desde su enlace → el jefe recibe la respuesta con el expediente → Aprobar → el vecino ve la respuesta.
-
-Detalle del guion y plan B en [06-demo.md](06-demo.md). Herramientas y triggers en [03-agente.md](03-agente.md). Endpoints en [04-api.md](04-api.md).
+Guion de la demo (máx. 5 min) en [06-demo.md](06-demo.md). Herramientas en [03-agente.md](03-agente.md). Endpoints en [04-api.md](04-api.md).
