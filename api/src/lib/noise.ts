@@ -4,7 +4,7 @@ import type { SendMail } from '../mail/send.ts';
 import type { SendWhatsApp } from '../mail/whatsapp.ts';
 import type { MailContent } from '../mail/template.ts';
 import { classify, DEFAULT_PROFILES, type NoiseLevel, type NoiseProfile } from './noise_classify.ts';
-import { activeNoisyActivity, DEFAULT_CONFIG, evaluate, isWorkHour, localMinuteOfDay, minuteLeqs, type Minute, type NoiseConfig, type NoisyActivity, type Sample } from './noise_rules.ts';
+import { activeNoisyActivity, DEFAULT_CONFIG, evaluate, isWorkHour, limitAt, localMinuteOfDay, minuteLeqs, type Minute, type NoiseConfig, type NoisyActivity, type Sample } from './noise_rules.ts';
 import { findPatterns, hourlyStats, type HourStat } from './trends.ts';
 import { climateSummary } from './climate.ts';
 import { addWorkdays, buildCalendar, noticeDeadline, workdaysBetween, type Calendar } from './workdays.ts';
@@ -59,7 +59,7 @@ export async function loadSite(db: D1Database): Promise<Site> {
   return {
     today,
     cfg: await getConfig(db),
-    cal: buildCalendar('2027-03-01', h),
+    cal: buildCalendar(rows.reduce((m, a) => (a.inicio < m ? a.inicio : m), '2027-03-01'), h),
     holidays: new Set(h),
     acts: rows,
     noisy: rows
@@ -73,7 +73,8 @@ export async function loadSite(db: D1Database): Promise<Site> {
 export const workHourAt = (site: Site) => (ts: number) => isWorkHour(weekdayOf(site.today), localMinuteOfDay(ts), site.cfg.horario, site.holidays.has(site.today));
 
 /** Después de cargar el seed: perfiles por defecto, clasificación de cada faena, avisos y configuración. */
-export async function classifyAndPlan(db: D1Database, now: number) {
+/** assumeSent: faenas ruidosas ya empezadas cuentan con aviso enviado (historia de la demo). Al importar una Gantt, no. */
+export async function classifyAndPlan(db: D1Database, now: number, { assumeSent = true } = {}) {
   const site = await loadSite(db);
   const profiles: NoiseProfile[] = DEFAULT_PROFILES;
   const writes: D1PreparedStatement[] = [
@@ -88,6 +89,7 @@ export async function classifyAndPlan(db: D1Database, now: number) {
     const limite = noticeDeadline(site.cal, a.inicio, DEFAULT_CONFIG.notice_lead_dh);
     // Faenas ya empezadas: el aviso se dio a tiempo (historia de la demo; respalda el expediente).
     const sent = a.inicio <= site.today;
+    if (sent && !assumeSent) continue;
     writes.push(
       db
         .prepare('INSERT INTO notices (activity_id, fecha_envio_limite, estado, texto, enviado_at) VALUES (?, ?, ?, ?, ?)')
@@ -130,7 +132,7 @@ export async function ingestNoise(db: D1Database, input: NoiseInput, now: number
   const isWork = workHourAt(site);
   const e = evaluate(minutes, open ? { ts_inicio: open.ts_inicio, escalado: !!open.escalado } : null, site.cfg, isWork);
   const last = minutes.at(-1)!;
-  const over = last.leq > (isWork(last.minute * 60) ? site.cfg.threshold_db : site.cfg.offhours_db);
+  const over = last.leq > limitAt(site.cfg, last.minute * 60, isWork(last.minute * 60));
   let alert_id = open?.id ?? null;
   if (e.action === 'open') {
     const act = activeNoisyActivity(site.noisy, site.today);
@@ -183,7 +185,7 @@ export async function alertContext(db: D1Database, alert_id: number) {
   const samples = (await db.prepare('SELECT ts, leq_10s, lmax FROM noise_samples WHERE sensor_id = ? AND ts BETWEEN ? AND ? ORDER BY ts').bind(a.sensor_id, a.ts_inicio - 600, to + 60).all<Sample>()).results;
   const minutes = minuteLeqs(samples, site.cfg.calibration_offset);
   const act = site.acts.find((x) => x.id === a.activity_id);
-  const limite = a.fuera_horario ? site.cfg.offhours_db : site.cfg.threshold_db;
+  const limite = limitAt(site.cfg, a.ts_inicio, !a.fuera_horario);
   return {
     alert_id,
     desde: hhmm(a.ts_inicio),
@@ -331,7 +333,7 @@ export async function buildDossier(db: D1Database, complaint_id: number) {
   const dossier = assembleDossier({
     complaint: c,
     minutes: minuteLeqs(samples, site.cfg.calibration_offset),
-    limite: workHourAt(site)(c.ts_reportado) ? site.cfg.threshold_db : site.cfg.offhours_db,
+    limite: limitAt(site.cfg, c.ts_reportado, workHourAt(site)(c.ts_reportado)),
     faena: act ? { nombre: act.nombre, nivel: act.nivel, db_esperado: act.db_esperado } : null,
     notice: (notice.results[0] as { estado: string; enviado_at: number | null; fecha_envio_limite: string } | undefined) ?? null,
     // capataz is stored as a role; the dossier shows the person, as the dashboard does.
@@ -377,7 +379,7 @@ export async function escalateToManager(db: D1Database, send: SendMail, emails: 
     ['Minutos sobre el límite', String(Math.round(((a.ts_fin ?? now) - a.ts_inicio) / 60))],
     ['Leq máx (1 min)', `${a.leq_max} dB(A) aprox.`],
   ];
-  const { messageId } = await send({ to, subject: 'Ruido sostenido sobre el límite: el capataz no ha podido bajarlo', textBody: [input.mensaje, '', ...facts.map(([k, v]) => `${k}: ${v}`)].join('\n'), html: { title: 'Ruido sostenido sobre el límite', alert: `${a.leq_max} dB(A) aprox.`, facts, paragraphs: input.mensaje.split(/\n+/) } });
+  const { messageId } = await send({ to, subject: 'Ruido sostenido sobre el límite: el capataz no ha podido bajarlo', textBody: [input.mensaje, '', ...facts.map(([k, v]) => `${k}: ${v}`)].join('\n'), html: { tag: { text: 'Alerta escalada', tone: 'red' }, title: 'Ruido sostenido sobre el límite', alert: `${a.leq_max} dB(A) aprox. · el capataz no ha podido bajarlo`, facts, paragraphs: input.mensaje.split(/\n+/), cta: { label: 'Ver la alerta en el panel', href: '/alertas' } } });
   await logEvent(db, now, 'agent', 'escalate_manager', { a: 'Jefe de obra', alert_id: a.id, mensaje: input.mensaje, message_id: messageId });
   return { ok: true as const, message_id: messageId };
 }
@@ -389,7 +391,7 @@ export async function notifyFieldManager(db: D1Database, send: SendMail, emails:
   if (!to) return { ok: false as const, error: 'DEMO_EMAIL_JEFE_TERRENO no configurado' };
   const p = await db.prepare("SELECT nombre FROM people WHERE rol = 'jefe_terreno'").first<{ nombre: string }>();
   const subject = input.asunto.trim().slice(0, 100) || 'Aviso del agente de obra';
-  const { messageId } = await send({ to, subject: `${subject} (${p?.nombre ?? 'Jefe de terreno'})`, textBody: input.mensaje, html: { title: subject, paragraphs: input.mensaje.split(/\n+/) } });
+  const { messageId } = await send({ to, subject: `${subject} (${p?.nombre ?? 'Jefe de terreno'})`, textBody: input.mensaje, html: { tag: { text: 'Para tu información', tone: 'graphite' }, title: subject, paragraphs: input.mensaje.split(/\n+/), cta: { label: 'Abrir el panel de la obra', href: '/' } } });
   await logEvent(db, now, 'agent', 'notify_jefe_terreno', { a: p?.nombre ?? 'Jefe de terreno', asunto: subject, mensaje: input.mensaje, message_id: messageId });
   return { ok: true as const, message_id: messageId };
 }
@@ -556,7 +558,7 @@ export async function notifyExternal(db: D1Database, send: SendMail, emails: Ema
     const facts: [string, string][] = [['Faena', n.faena], ['Desde', fmtDate(n.inicio)], ['Horario', horarioText(cfg)]];
     for (const r of receptors) {
       const subject = input.target === 'vecinos' ? `Aviso de la obra Edificio Mirador Los Aromos: ${n.faena}` : `Programa de información a la comunidad: ${n.faena}`;
-      await send({ to: to!, subject: `${subject} (${r.nombre})`, textBody: [n.texto, '', ...facts.map(([k, v]) => `${k}: ${v}`), '', `Calendario de la obra y reportar ruido: ${base}/vecino/${r.token}`].join('\n'), html: { title: subject, paragraphs: n.texto.split(/\n+/), facts, cta: { label: 'Ver calendario y reportar ruido', href: `${base}/vecino/${r.token}` } } });
+      await send({ to: to!, subject: `${subject} (${r.nombre})`, textBody: [n.texto, '', ...facts.map(([k, v]) => `${k}: ${v}`), '', `Calendario de la obra y reportar ruido: ${base}/vecino/${r.token}`].join('\n'), html: { audience: 'external', tag: input.target === 'vecinos' ? { text: 'Aviso a vecinos', tone: 'yellow' } : { text: 'Información a la comunidad', tone: 'graphite' }, title: input.target === 'vecinos' ? `Próxima faena: ${n.faena}` : subject, paragraphs: n.texto.split(/\n+/), facts, cta: { label: 'Ver calendario y reportar ruido', href: `${base}/vecino/${r.token}` }, note: 'Las fechas pueden ajustarse según el avance de la obra; cualquier cambio se informará por este medio.' } });
     }
     if (input.target === 'vecinos') await db.prepare("UPDATE notices SET estado = 'enviado', enviado_at = ? WHERE id = ?").bind(now, n.notice_id).run();
     await logEvent(db, now, 'agent', type, { proposal_id: p!.view.id, faena: n.faena, receptores: receptors.length });
@@ -567,7 +569,7 @@ export async function notifyExternal(db: D1Database, send: SendMail, emails: Ema
   const subject = `Respuesta a su reporte de las ${r.hora}`;
   // Reclamos del QR no tienen página propia: se enlaza la página pública de la obra.
   const href = rec?.token ? `${base}/vecino/${rec.token}` : `${base}/comunidad`;
-  await send({ to: to!, subject: `${subject} (${rec?.nombre})`, textBody: `${r.texto}\n\n${href}`, html: { title: subject, paragraphs: r.texto.split(/\n+/), cta: { label: 'Ver información de la obra', href } } });
+  await send({ to: to!, subject: `${subject} (${rec?.nombre})`, textBody: `${r.texto}\n\n${href}`, html: { audience: 'external', tag: { text: 'Respuesta a su reporte', tone: 'green' }, title: subject, paragraphs: r.texto.split(/\n+/), cta: { label: 'Ver información de la obra', href } } });
   await db.prepare("UPDATE complaints SET estado = 'respondido' WHERE id = ?").bind(r.complaint_id).run();
   await logEvent(db, now, 'agent', type, { proposal_id: p!.view.id, receptor: r.receptor });
   return { ok: true as const, receptores: 1 };
@@ -620,9 +622,9 @@ export async function getNoiseDashboard(db: D1Database, now: number) {
   return {
     today: site.today,
     today_label: fmtDate(site.today),
-    config: { threshold_db: site.cfg.threshold_db, offhours_db: site.cfg.offhours_db, calibration_offset: site.cfg.calibration_offset, min_minutes: site.cfg.min_minutes, escalate_min: site.cfg.escalate_min, horario: horarioText(site.cfg), en_horario: isWork(now) },
+    config: { threshold_db: site.cfg.threshold_db, offhours_db: site.cfg.offhours_db, night_db: site.cfg.night_db, limite: limitAt(site.cfg, now, isWork(now)), calibration_offset: site.cfg.calibration_offset, min_minutes: site.cfg.min_minutes, escalate_min: site.cfg.escalate_min, horario: horarioText(site.cfg), en_horario: isWork(now) },
     live: last ? { ts: last.ts, hora: hhmm(last.ts), leq_10s: Math.round((last.leq_10s + site.cfg.calibration_offset) * 10) / 10, leq_1min: minutes.at(-1)?.leq ?? null, stale: now - last.ts > 60 } : null,
-    series: minutes.map((m) => ({ minute: m.minute, hora: hhmm(m.minute * 60), leq: m.leq, limite: isWork(m.minute * 60) ? site.cfg.threshold_db : site.cfg.offhours_db })),
+    series: minutes.map((m) => ({ minute: m.minute, hora: hhmm(m.minute * 60), leq: m.leq, limite: limitAt(site.cfg, m.minute * 60, isWork(m.minute * 60)) })),
     active: act ? { id: act.id, nombre: act.nombre, db_esperado: act.db_esperado, capataz: capataz ? `${capataz.nombre} (${capataz.cargo})` : null } : null,
     notices: (notices.results as { id: number; activity_id: number; fecha_envio_limite: string; estado: string; enviado_at: number | null; nombre: string; inicio: string }[]).map((n) => {
       const d = workdaysBetween(site.cal, site.today, n.fecha_envio_limite);
@@ -657,7 +659,7 @@ export function parseConfigPatch(body: unknown): Partial<NoiseConfig> | string {
   if (typeof body !== 'object' || body === null) return 'body must be a JSON object';
   const b = body as Record<string, unknown>;
   const out: Partial<NoiseConfig> = {};
-  const num = (k: 'threshold_db' | 'offhours_db' | 'calibration_offset' | 'min_minutes' | 'escalate_min', lo: number, hi: number) => {
+  const num = (k: 'threshold_db' | 'offhours_db' | 'night_db' | 'calibration_offset' | 'min_minutes' | 'escalate_min', lo: number, hi: number) => {
     if (b[k] == null) return null;
     if (typeof b[k] !== 'number' || !Number.isFinite(b[k]) || (b[k] as number) < lo || (b[k] as number) > hi) return `${k}: number ${lo}..${hi}`;
     out[k] = b[k] as number;
@@ -672,7 +674,7 @@ export function parseConfigPatch(body: unknown): Partial<NoiseConfig> | string {
     if (!Array.isArray(b.agents_off) || !b.agents_off.every((a) => ids.includes(a as string))) return `agents_off: lista de ${ids.join(' | ')}`;
     out.agents_off = [...new Set(b.agents_off as string[])];
   }
-  return num('threshold_db', 30, 100) ?? num('offhours_db', 30, 100) ?? num('calibration_offset', -40, 40) ?? num('min_minutes', 1, 30) ?? num('escalate_min', 1, 120) ?? out;
+  return num('threshold_db', 30, 100) ?? num('offhours_db', 30, 100) ?? num('night_db', 30, 100) ?? num('calibration_offset', -40, 40) ?? num('min_minutes', 1, 30) ?? num('escalate_min', 1, 120) ?? out;
 }
 
 export async function patchConfig(db: D1Database, patch: Partial<NoiseConfig>, now: number) {
@@ -698,6 +700,8 @@ export async function getGanttView(db: D1Database) {
   const notices = (await db.prepare('SELECT activity_id, fecha_envio_limite, estado FROM notices').all<{ activity_id: number; fecha_envio_limite: string; estado: string }>()).results;
   const byAct = new Map(notices.map((n) => [n.activity_id, n]));
   return {
+    inicio_obra: site.acts.reduce((m, a) => (a.inicio < m ? a.inicio : m), site.today),
+    today: site.today,
     today_label: fmtDate(site.today),
     activities: site.acts.map((a) => {
       const n = byAct.get(a.id);
@@ -709,13 +713,15 @@ export async function getGanttView(db: D1Database) {
         dur: a.dur,
         inicio: fmtDate(a.inicio),
         fin: fmtDate(a.fin),
+        inicio_iso: a.inicio,
+        fin_iso: a.fin,
         estado: a.fin < site.today ? ('terminada' as const) : a.inicio <= site.today ? ('en_curso' as const) : ('por_venir' as const),
         critica: !!a.critica,
         nivel: a.nivel,
         db_esperado: a.db_esperado,
         origen: a.origen,
         responsable: site.people.get(a.responsable_role)?.nombre ?? a.responsable_role,
-        aviso: n ? { limite: fmtDate(n.fecha_envio_limite), estado: n.estado, dias_habiles: workdaysBetween(site.cal, site.today, n.fecha_envio_limite) } : null,
+        aviso: n ? { limite: fmtDate(n.fecha_envio_limite), limite_iso: n.fecha_envio_limite, estado: n.estado, dias_habiles: workdaysBetween(site.cal, site.today, n.fecha_envio_limite) } : null,
       };
     }),
   };
@@ -741,8 +747,9 @@ export async function getHistory(db: D1Database) {
 }
 
 /** Bitácora completa (más reciente primero). */
-export async function getEventLog(db: D1Database, limit = 200) {
-  const rows = (await db.prepare('SELECT id, ts, actor, type, detail_json FROM events ORDER BY id DESC LIMIT ?').bind(limit).all<{ id: number; ts: number; actor: string; type: string; detail_json: string }>()).results;
+/** Bitácora, más nuevo primero. `since` = solo eventos con id mayor (avisos en vivo del panel; lee pocas filas por la PK). */
+export async function getEventLog(db: D1Database, limit = 200, since = 0) {
+  const rows = (await db.prepare('SELECT id, ts, actor, type, detail_json FROM events WHERE id > ? ORDER BY id DESC LIMIT ?').bind(since, limit).all<{ id: number; ts: number; actor: string; type: string; detail_json: string }>()).results;
   return rows.map(({ detail_json, ...e }) => ({ ...e, fecha: fmtTs(e.ts), hora: hhmm(e.ts), detail: JSON.parse(detail_json) as Record<string, unknown> }));
 }
 

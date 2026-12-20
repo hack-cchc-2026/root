@@ -9,7 +9,8 @@ export type Horario = { lv: [number, number]; sab: [number, number] | null };
 
 export type NoiseConfig = {
   threshold_db: number; // límite en horario (DS 38 Zona II diurno: 60 dB(A), indicativo)
-  offhours_db: number; // cualquier ruido sobre esto fuera de horario
+  offhours_db: number; // fuera del horario de faena, entre 07 y 21 h (criterio interno: la ordenanza prohíbe faenas ruidosas)
+  night_db: number; // de 21 a 07 h (DS 38 Zona II nocturno: 45 dB(A), indicativo)
   calibration_offset: number; // se suma a lo que manda el sensor (calibrado contra un sonómetro)
   min_minutes: number; // minutos seguidos sobre el umbral para alertar en horario
   escalate_min: number; // minutos de excedencia continua para escalar al jefe de obra
@@ -22,6 +23,7 @@ export type NoiseConfig = {
 export const DEFAULT_CONFIG: NoiseConfig = {
   threshold_db: 60,
   offhours_db: 55,
+  night_db: 45,
   calibration_offset: 0,
   min_minutes: 3,
   escalate_min: 15,
@@ -73,6 +75,14 @@ export function isWorkHour(weekday: number, minuteOfDay: number, horario: Horari
   return !!range && minuteOfDay >= range[0] && minuteOfDay < range[1];
 }
 
+/** Tramo nocturno del DS 38 (21:00–07:00), fijo por norma; no depende del horario de la ordenanza. */
+export const isNight = (minuteOfDay: number) => minuteOfDay < 7 * 60 || minuteOfDay >= 21 * 60;
+
+/** Límite que aplica a un instante: en horario de faena, threshold; fuera, nocturno o fuera de horario según la hora. */
+export function limitAt(cfg: NoiseConfig, ts: number, work: boolean): number {
+  return work ? cfg.threshold_db : isNight(localMinuteOfDay(ts)) ? cfg.night_db : cfg.offhours_db;
+}
+
 export type OpenAlert = { ts_inicio: number; escalado: boolean };
 export type Evaluation =
   | { action: 'none' }
@@ -82,13 +92,13 @@ export type Evaluation =
 
 /**
  * Qué hacer con la última medición. En horario: alerta si el Leq de 1 min supera el umbral `min_minutes` minutos
- * seguidos. Fuera de horario: basta un minuto sobre `offhours_db`. Una alerta abierta escala una vez al cumplir
+ * seguidos. Fuera de horario: basta un minuto sobre `offhours_db` (o `night_db` de 21 a 07 h). Una alerta abierta escala una vez al cumplir
  * `escalate_min` minutos y se cierra con el primer minuto bajo el límite.
  */
 export function evaluate(minutes: Minute[], open: OpenAlert | null, cfg: NoiseConfig, workHourAt: (ts: number) => boolean): Evaluation {
   const last = minutes.at(-1);
   if (!last) return { action: 'none' };
-  const over = (m: Minute) => m.leq > (workHourAt(m.minute * 60) ? cfg.threshold_db : cfg.offhours_db);
+  const over = (m: Minute) => m.leq > limitAt(cfg, m.minute * 60, workHourAt(m.minute * 60));
   if (open) {
     if (!over(last)) return { action: 'close' };
     const mins = Math.round((last.minute * 60 + 60 - open.ts_inicio) / 60);

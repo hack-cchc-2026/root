@@ -13,15 +13,21 @@ export type MailEnv = {
   GMAIL_REFRESH_TOKEN?: string;
   GMAIL_FROM?: string;
   MAIL_TO_OVERRIDE?: string;
+  APP_URL?: string;
 };
+
+/** Enlaces al panel ('/alertas') se completan con APP_URL; sin ella el botón no va. Los absolutos quedan igual. */
+export function panelLink(cta: MailContent['cta'], appUrl?: string): MailContent['cta'] {
+  if (!cta?.href.startsWith('/')) return cta;
+  const base = appUrl?.replace(/\/$/, '');
+  return base ? { ...cta, href: base + cta.href } : undefined;
+}
 
 export function mailer(env: MailEnv, now: () => number): SendMail {
   return async ({ to, subject, textBody, html }) => {
     const override = env.MAIL_TO_OVERRIDE?.trim();
-    const htmlBody = renderMail({
-      ...(html ?? { title: subject, paragraphs: textBody.split(/\n+/).filter(Boolean) }),
-      forward: override ? to : undefined,
-    });
+    const content = html ?? { title: subject, paragraphs: textBody.split(/\n+/).filter(Boolean) };
+    const htmlBody = renderMail({ ...content, cta: panelLink(content.cta, env.APP_URL), forward: override ? to : undefined });
     const mail = override ? { to: override, subject: `[para ${to}] ${subject}`, textBody, htmlBody } : { to, subject, textBody, htmlBody };
     if (!env.GMAIL_CLIENT_ID || !env.GMAIL_CLIENT_SECRET || !env.GMAIL_REFRESH_TOKEN || !env.GMAIL_FROM) {
       const messageId = `dry-run-${crypto.randomUUID()}`;

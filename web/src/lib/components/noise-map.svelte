@@ -53,4 +53,4 @@
   });
 </script>
 
-<div {@attach createMap} class="h-72 w-full rounded-md [&_.leaflet-tile-pane]:grayscale" role="img" aria-label="Mapa de la obra, el sensor y los vecinos"></div>
+<div {@attach createMap} class="isolate z-0 h-72 w-full rounded-md [&_.leaflet-tile-pane]:grayscale" role="img" aria-label="Mapa de la obra, el sensor y los vecinos"></div>

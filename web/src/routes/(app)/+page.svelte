@@ -32,7 +32,7 @@
     }, 10000),
   );
 
-  const limit = $derived(data ? (data.config.en_horario ? data.config.threshold_db : data.config.offhours_db) : 60);
+  const limit = $derived(data?.config.limite ?? 60);
   const live = $derived(data?.live && !data.live.stale ? data.live : null);
   const over = $derived(live?.leq_1min != null && live.leq_1min > limit);
   const openAlert = $derived(data?.alerts.find((a) => a.estado === 'abierta') ?? null);
@@ -96,7 +96,7 @@
   <Skeleton class="h-72 rounded-xl" />
 {:else}
   <p class="text-muted-foreground -mt-1 text-sm">
-    Obra al <strong class="text-foreground">{data.today_label}</strong> · {data.config.en_horario ? 'en horario de faena' : 'fuera de horario'} · {data.config.horario} · límite {data.config.threshold_db} dB(A), fuera de horario {data.config.offhours_db}
+    Obra al <strong class="text-foreground">{data.today_label}</strong> · {data.config.en_horario ? 'en horario de faena' : 'fuera de horario'} · {data.config.horario} · límite {data.config.threshold_db} dB(A), fuera de horario {data.config.offhours_db}, noche {data.config.night_db}
   </p>
 
   {#if data.insights.length}

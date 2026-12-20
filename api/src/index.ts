@@ -10,7 +10,7 @@ import {
 import { resetNoise } from './lib/noise-reset.ts';
 import { cronEvents } from './cron.ts';
 import { listContacts, parseContactPatch, saveContact } from './lib/contacts.ts';
-import { listReports, listTasks, parseTaskPatch, patchTask } from './lib/ops.ts';
+import { importGantt, syncGanttTasks, listReports, listTasks, parseTaskPatch, patchTask } from './lib/ops.ts';
 import { createPublicComplaint, getCommunityView, parsePublicComplaint } from './lib/community.ts';
 import { adminAuth, checkCredentials, endSession, hasSession, parseLogin, startSession } from './lib/auth.ts';
 
@@ -83,7 +83,11 @@ const routes = app
     const [runs, insights] = await Promise.all([agentRuns(c.env.DB), c.env.DB.prepare('SELECT id, ts, agente, titulo, hallazgo, recomendacion FROM insights ORDER BY id DESC LIMIT 20').all<{ id: number; ts: number; agente: string; titulo: string; hallazgo: string; recomendacion: string }>()]);
     return c.json({ ok: true as const, agentes: agentCatalog(), runs, insights: insights.results });
   })
-  .get('/api/admin/events', admin, async (c) => c.json({ ok: true as const, events: await getEventLog(c.env.DB) }))
+  .get('/api/admin/events', admin, async (c) => {
+    const limit = Math.min(200, Math.max(1, Math.floor(Number(c.req.query('limit'))) || 200));
+    const since = Math.max(0, Math.floor(Number(c.req.query('since'))) || 0);
+    return c.json({ ok: true as const, events: await getEventLog(c.env.DB, limit, since) });
+  })
   .get('/api/admin/config', admin, async (c) => c.json({ ok: true as const, config: await getConfig(c.env.DB) }))
   .post('/api/noise', tokenAuth('NOISE_TOKEN'), async (c) => {
     const input = parseNoise(await c.req.json().catch(() => null), now());
@@ -120,7 +124,11 @@ const routes = app
     return c.json({ ok: true as const, folio: r.folio });
   })
   // Operador de la demo y jefe de obra (ADMIN_TOKEN).
-  .post('/api/admin/day/advance', admin, async (c) => c.json({ ok: true as const, ...(await advanceDay(c.env.DB, now())) }))
+  .post('/api/admin/day/advance', admin, async (c) => {
+    const r = await advanceDay(c.env.DB, now());
+    await syncGanttTasks(c.env.DB, now());
+    return c.json({ ok: true as const, ...r });
+  })
   .post('/api/admin/run/:job', admin, async (c) => {
     const job = c.req.param('job');
     const jobs = { weekly: 'weekly_lookahead', daily: 'daily_plan', trends: 'trend_review', clima: 'climate_review', reporte: 'daily_report' } as const;
@@ -141,6 +149,11 @@ const routes = app
   .get('/api/admin/links', admin, async (c) => {
     const base = c.env.APP_URL || new URL(c.req.url).origin;
     return c.json({ ok: true as const, vecinos: await neighborLinks(c.env.DB, base), sensor: `${base.replace(/\/$/, '')}/sensor/cierro-norte` });
+  })
+  .post('/api/admin/gantt', admin, async (c) => {
+    const r = await importGantt(c.env.DB, await c.req.json().catch(() => null), now());
+    if (typeof r === 'string') return c.json({ ok: false as const, error: r }, 400);
+    return c.json({ ok: true as const, ...r });
   })
   .post('/api/admin/simulate/noise', admin, async (c) => {
     const t = await simulateNoise(c.env.DB, now());

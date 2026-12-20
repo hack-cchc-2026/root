@@ -12,11 +12,12 @@
 
   type Events = Extract<InferResponseType<typeof api.api.admin.events.$get>, { ok: true }>['events'];
   type Config = Extract<InferResponseType<(typeof api.api.admin.config)['$get']>, { ok: true }>['config'];
-  type Editable = Pick<Config, 'threshold_db' | 'offhours_db' | 'calibration_offset' | 'min_minutes' | 'escalate_min'>;
+  type Editable = Pick<Config, 'threshold_db' | 'offhours_db' | 'night_db' | 'calibration_offset' | 'min_minutes' | 'escalate_min'>;
 
   const FIELDS: { key: keyof Editable; label: string; hint: string; min: number; max: number; step: number }[] = [
     { key: 'threshold_db', label: 'Límite en horario (dB(A))', hint: 'DS 38 Zona II diurno: 60', min: 30, max: 100, step: 1 },
-    { key: 'offhours_db', label: 'Límite fuera de horario (dB(A))', hint: 'Cualquier ruido sobre esto alerta en 1 min', min: 30, max: 100, step: 1 },
+    { key: 'offhours_db', label: 'Límite fuera de horario (dB(A))', hint: 'Fin de faena a 21 h: 1 min sobre esto alerta', min: 30, max: 100, step: 1 },
+    { key: 'night_db', label: 'Límite nocturno 21–07 h (dB(A))', hint: 'DS 38 Zona II nocturno: 45', min: 30, max: 100, step: 1 },
     { key: 'min_minutes', label: 'Minutos seguidos para alertar', hint: 'En horario. Para la demo: 1', min: 1, max: 30, step: 1 },
     { key: 'escalate_min', label: 'Minutos para escalar al jefe', hint: 'Alerta abierta sin bajar', min: 1, max: 120, step: 1 },
     { key: 'calibration_offset', label: 'Calibración (dB)', hint: 'Se suma a lo que mide el sensor; ajustar contra un sonómetro', min: -40, max: 40, step: 0.5 },
@@ -40,7 +41,7 @@
       .then((r) => {
         if (!r) return;
         config = r.config;
-        form = { threshold_db: r.config.threshold_db, offhours_db: r.config.offhours_db, calibration_offset: r.config.calibration_offset, min_minutes: r.config.min_minutes, escalate_min: r.config.escalate_min };
+        form = { threshold_db: r.config.threshold_db, offhours_db: r.config.offhours_db, night_db: r.config.night_db, calibration_offset: r.config.calibration_offset, min_minutes: r.config.min_minutes, escalate_min: r.config.escalate_min };
       })
       .catch((e) => (error = String(e)));
     adminJson<{ contacts: Contact[] }>('/api/admin/contacts')
@@ -184,9 +185,9 @@
       {:else}
         <ol class="flex max-h-[70vh] flex-col divide-y overflow-y-auto text-sm">
           {#each rows as e (e.id)}
-            <li class="grid grid-cols-[5.5rem_5.5rem_1fr] items-start gap-3 py-2">
+            <li class="grid grid-cols-[4.5rem_1fr] items-start gap-3 py-2 sm:grid-cols-[5.5rem_5.5rem_1fr]">
               <span class="text-muted-foreground tabular-nums">{e.fecha} {e.hora}</span>
-              <Badge variant="outline" class="justify-center">{ACTOR[e.actor] ?? e.actor}</Badge>
+              <Badge variant="outline" class="hidden justify-center sm:inline-flex">{ACTOR[e.actor] ?? e.actor}</Badge>
               <span class={e.raw ? 'text-muted-foreground font-mono text-xs break-all' : 'whitespace-pre-line'}>{e.text}</span>
             </li>
           {:else}

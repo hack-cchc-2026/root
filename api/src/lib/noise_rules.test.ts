@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { activeNoisyActivity, DEFAULT_CONFIG, evaluate, isWorkHour, leqEnergy, localMinuteOfDay, minuteLeqs, type Minute, type NoisyActivity } from './noise_rules.ts';
+import { activeNoisyActivity, DEFAULT_CONFIG, evaluate, isWorkHour, leqEnergy, limitAt, localMinuteOfDay, minuteLeqs, type Minute, type NoisyActivity } from './noise_rules.ts';
 
 const cfg = DEFAULT_CONFIG;
 const always = () => true;
@@ -34,6 +34,15 @@ test('minutos no contiguos no cuentan como racha', () => {
 test('fuera de horario: basta un minuto sobre 55', () => {
   assert.equal(evaluate(series(56), null, cfg, never).action, 'open');
   assert.equal(evaluate(series(54), null, cfg, never).action, 'none');
+});
+
+test('de noche (21–07 h, DS 38) el límite baja a 45; de 17 a 21 h sigue en 55', () => {
+  // 2027-03-25 23:00 Chile (UTC-3) = 26-mar 02:00 UTC; 19:00 Chile = 22:00 UTC
+  const at = (iso: string, leq: number): Minute[] => [{ minute: Date.parse(iso) / 60000, leq, lmax: leq, n: 6 }];
+  assert.equal(evaluate(at('2027-03-26T02:00:00Z', 50), null, cfg, never).action, 'open');
+  assert.equal(evaluate(at('2027-03-26T02:00:00Z', 44), null, cfg, never).action, 'none');
+  assert.equal(evaluate(at('2027-03-25T22:00:00Z', 50), null, cfg, never).action, 'none');
+  assert.equal(limitAt(cfg, Date.parse('2027-03-25T10:30:00Z') / 1000, false), 55); // 07:30 Chile
 });
 
 test('escala una sola vez a los 15 min y se cierra con el primer minuto bajo el umbral', () => {

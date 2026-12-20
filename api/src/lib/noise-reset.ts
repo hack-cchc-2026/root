@@ -3,6 +3,7 @@
 // Separado de noise.ts porque importa un .sql (solo Wrangler lo empaqueta; node --test no).
 import seedRuido from '../../../data/seed_ruido.sql';
 import { classifyAndPlan, seedTrendHistory } from './noise.ts';
+import { syncGanttTasks } from './ops.ts';
 
 /** Statements of a seed file: drops `--` comment lines, splits on `;` at line end. */
 export const splitSql = (sql: string) =>
@@ -19,5 +20,6 @@ export async function resetNoise(db: D1Database, now: number) {
   await db.batch(statements.map((s) => db.prepare(s)));
   await classifyAndPlan(db, now);
   await seedTrendHistory(db, now);
+  await syncGanttTasks(db, now);
   return statements.length;
 }

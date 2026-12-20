@@ -16,7 +16,7 @@ Regla de oro: **todos los números (dB, Leq, fechas, días hábiles, duraciones)
 | `daily_report` | Cierre del día (botón "Reporte del día" o modo automático 18:00) | Reporte completo al jefe de terreno |
 | `decision` | Cuando el jefe de obra aprueba en la pestaña Aprobaciones | Envía lo aprobado (aviso a vecinos, respuesta, informe al municipio) |
 
-La detección de excedencias es código, no agente (`noise_rules.ts`): Leq de 1 min sobre el umbral (60 dB(A) indicativo + offset de calibración) durante ≥ 3 min seguidos, o cualquier Leq > 55 dB(A) fuera del horario de faenas.
+La detección de excedencias es código, no agente (`noise_rules.ts`): Leq de 1 min sobre el umbral (60 dB(A) indicativo + offset de calibración) durante ≥ 3 min seguidos, o cualquier Leq > 55 dB(A) fuera del horario de faenas (45 dB(A) de 21 a 07 h, DS 38 Zona II nocturno).
 
 ## Herramientas
 | Herramienta | Trigger | Qué hace | Calcula |
