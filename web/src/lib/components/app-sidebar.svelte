@@ -19,15 +19,26 @@
 
   let { usuario, onlogout }: { usuario: string; onlogout: () => void } = $props();
 
-  const NAV = [
-    { href: '/', label: 'Resumen', icon: LayoutDashboardIcon },
-    { href: '/aprobaciones', label: 'Aprobaciones', icon: CheckCheckIcon },
-    { href: '/tareas', label: 'Tareas del día', icon: ListChecksIcon },
-    { href: '/avisos', label: 'Avisos y Gantt', icon: CalendarRangeIcon },
-    { href: '/alertas', label: 'Alertas y reclamos', icon: SirenIcon },
-    { href: '/agentes', label: 'Agentes', icon: BotIcon },
-    { href: '/reportes', label: 'Reportes', icon: FileTextIcon },
-    { href: '/bitacora', label: 'Bitácora y config', icon: ScrollTextIcon },
+  // Jefe de obra: lo que decide y revisa en el día. Administración: agentes, contactos, umbrales y bitácora técnica.
+  const GROUPS = [
+    {
+      label: 'Jefe de obra',
+      items: [
+        { href: '/', label: 'Resumen', icon: LayoutDashboardIcon },
+        { href: '/aprobaciones', label: 'Aprobaciones', icon: CheckCheckIcon },
+        { href: '/tareas', label: 'Tareas del día', icon: ListChecksIcon },
+        { href: '/avisos', label: 'Avisos y Gantt', icon: CalendarRangeIcon },
+        { href: '/alertas', label: 'Alertas y reclamos', icon: SirenIcon },
+        { href: '/reportes', label: 'Reportes', icon: FileTextIcon },
+      ],
+    },
+    {
+      label: 'Administración',
+      items: [
+        { href: '/agentes', label: 'Agentes', icon: BotIcon },
+        { href: '/bitacora', label: 'Bitácora y config', icon: ScrollTextIcon },
+      ],
+    },
   ];
   // Pendientes del jefe de obra, visibles desde cualquier pestaña (no hay correo de aprobación).
   let pending = $state(0);
@@ -60,26 +71,28 @@
   </Sidebar.Header>
 
   <Sidebar.Content>
-    <Sidebar.Group>
-      <Sidebar.GroupLabel>Obra</Sidebar.GroupLabel>
-      <Sidebar.GroupContent>
-        <Sidebar.Menu>
-          {#each NAV as item (item.href)}
-            <Sidebar.MenuItem>
-              <Sidebar.MenuButton isActive={active(item.href)} tooltipContent={item.label}>
-                {#snippet child({ props })}
-                  <a href={item.href} {...props}>
-                    <item.icon />
-                    <span>{item.label}</span>
-                  </a>
-                {/snippet}
-              </Sidebar.MenuButton>
-              {#if item.href === '/aprobaciones' && pending}<Sidebar.MenuBadge class="bg-warn text-graphite" aria-label="{pending} por aprobar">{pending}</Sidebar.MenuBadge>{/if}
-            </Sidebar.MenuItem>
-          {/each}
-        </Sidebar.Menu>
-      </Sidebar.GroupContent>
-    </Sidebar.Group>
+    {#each GROUPS as group (group.label)}
+      <Sidebar.Group>
+        <Sidebar.GroupLabel>{group.label}</Sidebar.GroupLabel>
+        <Sidebar.GroupContent>
+          <Sidebar.Menu>
+            {#each group.items as item (item.href)}
+              <Sidebar.MenuItem>
+                <Sidebar.MenuButton isActive={active(item.href)} tooltipContent={item.label}>
+                  {#snippet child({ props })}
+                    <a href={item.href} {...props}>
+                      <item.icon />
+                      <span>{item.label}</span>
+                    </a>
+                  {/snippet}
+                </Sidebar.MenuButton>
+                {#if item.href === '/aprobaciones' && pending}<Sidebar.MenuBadge class="bg-warn text-graphite" aria-label="{pending} por aprobar">{pending}</Sidebar.MenuBadge>{/if}
+              </Sidebar.MenuItem>
+            {/each}
+          </Sidebar.Menu>
+        </Sidebar.GroupContent>
+      </Sidebar.Group>
+    {/each}
   </Sidebar.Content>
 
   <Sidebar.Footer>
