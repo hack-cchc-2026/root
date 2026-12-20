@@ -24,7 +24,7 @@
   let status = $state<string | null>(null);
   let busy = $state(false);
 
-  const TITLES: Record<string, string> = { '/': 'Resumen', '/avisos': 'Avisos y Gantt', '/alertas': 'Alertas y reclamos', '/bitacora': 'Bitácora y configuración' };
+  const TITLES: Record<string, string> = { '/': 'Resumen', '/avisos': 'Avisos y Gantt', '/alertas': 'Alertas y reclamos', '/agentes': 'Equipo de agentes', '/bitacora': 'Bitácora y configuración' };
   const title = $derived(TITLES[page.url.pathname] ?? 'Panel');
 
   // Guard: nothing of the dashboard renders until the server confirms the session cookie.
