@@ -667,6 +667,11 @@ export function parseConfigPatch(body: unknown): Partial<NoiseConfig> | string {
     if (typeof b.auto_mode !== 'boolean') return 'auto_mode: boolean';
     out.auto_mode = b.auto_mode;
   }
+  if (b.agents_off != null) {
+    const ids = ['ruido', 'comunidad', 'clima', 'reportes'];
+    if (!Array.isArray(b.agents_off) || !b.agents_off.every((a) => ids.includes(a as string))) return `agents_off: lista de ${ids.join(' | ')}`;
+    out.agents_off = [...new Set(b.agents_off as string[])];
+  }
   return num('threshold_db', 30, 100) ?? num('offhours_db', 30, 100) ?? num('calibration_offset', -40, 40) ?? num('min_minutes', 1, 30) ?? num('escalate_min', 1, 120) ?? out;
 }
 

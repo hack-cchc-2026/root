@@ -1,4 +1,4 @@
-# CLAUDE.md — Agente de ruido y vecinos (equipo Root, Hack CChC 2026)
+# CLAUDE.md — SiteHush: agentes que previenen la paralización de la obra (equipo Root, Hack CChC 2026)
 
 Contexto para agentes de IA que trabajan en este repo. Responder en español y de forma breve.
 

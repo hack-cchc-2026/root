@@ -48,13 +48,13 @@ export function renderMail(m: MailContent): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.concrete};"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#FFFFFF;border-radius:6px;overflow:hidden;">
 <tr><td style="height:6px;background:repeating-linear-gradient(135deg,${C.yellow} 0 12px,${C.graphite} 12px 24px);background-color:${C.yellow};"></td></tr>
-<tr><td style="padding:18px 28px 0;font-size:15px;font-weight:700;letter-spacing:0.02em;color:${C.graphite};">Ruido y vecinos <span style="font-weight:400;color:${C.muted};">Edificio Mirador Los Aromos</span></td></tr>
+<tr><td style="padding:18px 28px 0;font-size:15px;font-weight:700;letter-spacing:0.02em;color:${C.graphite};">SiteHush <span style="font-weight:400;color:${C.muted};">Edificio Mirador Los Aromos</span></td></tr>
 ${m.forward ? `<tr><td style="padding:12px 28px 0;"><p style="margin:0;padding:8px 12px;background:${C.concrete};border-radius:4px;font-size:13px;color:${C.muted};">Correo de prueba de la demo. Iba para ${esc(m.forward)}.</p></td></tr>` : ''}
 <tr><td style="padding:16px 28px 28px;">
 <h1 style="margin:0 0 ${m.alert ? '4px' : '16px'};font-size:26px;line-height:1.2;font-weight:700;color:${C.graphite};">${esc(m.title)}</h1>
 ${m.alert ? `<p style="margin:0 0 18px;font-size:18px;font-weight:600;color:${C.red};">${esc(m.alert)}</p>` : ''}
 ${facts}${list}${(m.paragraphs ?? []).map((t) => p(t)).join('')}${cta}${m.note ? p(m.note, `font-size:14px;color:${C.muted};`) : ''}
 </td></tr></table>
-<p style="margin:16px 0 0;font-size:12px;color:${C.muted};">Agente de ruido y vecinos, equipo Root. Datos ficticios de demostración.</p>
+<p style="margin:16px 0 0;font-size:12px;color:${C.muted};">SiteHush, equipo Root. Datos ficticios de demostración.</p>
 </td></tr></table></body></html>`;
 }

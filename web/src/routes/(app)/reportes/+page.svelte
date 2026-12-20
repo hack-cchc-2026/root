@@ -25,7 +25,7 @@
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
       }
-    }, 5000),
+    }, 10000),
   );
 
   async function generate() {
@@ -34,7 +34,7 @@
   }
 </script>
 
-<svelte:head><title>Reportes · Ruido y vecinos</title></svelte:head>
+<svelte:head><title>Reportes · SiteHush</title></svelte:head>
 
 <div class="flex flex-wrap items-center gap-3">
   <p class="text-muted-foreground flex-1 text-sm">Reporte del día que el agente manda completo por correo al jefe de terreno: alertas, reclamos, avisos, tareas cumplidas e insights.</p>

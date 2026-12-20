@@ -7,6 +7,7 @@
   import { Badge } from '#lib/components/ui/badge/index.js';
   import { Button } from '#lib/components/ui/button/index.js';
   import { Skeleton } from '#lib/components/ui/skeleton/index.js';
+  import { Switch } from '#lib/components/ui/switch/index.js';
   import { adminJson, adminPost, poll } from '#lib/admin.ts';
   import Volume2Icon from '@lucide/svelte/icons/volume-2';
   import UsersIcon from '@lucide/svelte/icons/users';
@@ -24,17 +25,30 @@
   let data = $state<Data | null>(null);
   let error = $state<string | null>(null);
   let status = $state<string | null>(null);
+  let off = $state<string[] | null>(null);
 
-  onMount(() =>
-    poll(async () => {
+  onMount(() => {
+    adminJson<{ config: { agents_off: string[] } }>('/api/admin/config')
+      .then((r) => {
+        if (r) off = r.config.agents_off;
+      })
+      .catch((e) => (error = String(e)));
+    return poll(async () => {
       try {
         data = await adminJson<Data>('/api/admin/agents');
         error = null;
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
       }
-    }, 4000),
-  );
+    }, 10000);
+  });
+
+  async function toggle(id: string, on: boolean) {
+    if (!off) return;
+    const next = on ? off.filter((a) => a !== id) : [...off, id];
+    const r = await adminPost<{ config: { agents_off: string[] } }>('/api/admin/config', { agents_off: next }).catch((e) => ((error = String(e)), null));
+    if (r) off = r.config.agents_off;
+  }
 
   async function run(job: string, label: string) {
     status = `${label}: el agente está trabajando (20–60 s)…`;
@@ -45,7 +59,7 @@
   const labelOf = (trigger: string) => data?.agentes.flatMap((a) => a.eventos).find((e) => e.trigger === trigger)?.label ?? trigger;
 </script>
 
-<svelte:head><title>Agentes · Ruido y vecinos</title></svelte:head>
+<svelte:head><title>Agentes · SiteHush</title></svelte:head>
 
 {#if error}<p class="text-risk text-sm font-semibold" role="alert">{error}</p>{/if}
 {#if status}<p class="text-muted-foreground text-sm" role="status">{status}</p>{/if}
@@ -70,6 +84,13 @@
         <Card.Header>
           <Card.Title class="font-display flex items-center gap-2 text-lg"><Icon class="size-5" />{a.nombre}</Card.Title>
           <Card.Description>{a.mision}</Card.Description>
+          {#if off}
+            {@const on = !off.includes(a.id)}
+            <Card.Action class="flex items-center gap-2">
+              <span class="text-muted-foreground text-xs">{on ? 'Activo' : 'Apagado'}</span>
+              <Switch checked={on} onCheckedChange={(v) => toggle(a.id, v)} aria-label="{on ? 'Apagar' : 'Encender'} {a.nombre}" />
+            </Card.Action>
+          {/if}
         </Card.Header>
         <Card.Content class="flex flex-col gap-4">
           {#each a.eventos as e (e.trigger)}
@@ -78,7 +99,7 @@
                 <p class="text-sm font-semibold">{e.label}</p>
                 {#if e.job}
                   {@const job = e.job}
-                  <Button size="sm" variant="outline" onclick={() => run(job, e.label)}><PlayIcon />Ejecutar</Button>
+                  <Button size="sm" variant="outline" disabled={off?.includes(a.id)} onclick={() => run(job, e.label)}><PlayIcon />Ejecutar</Button>
                 {/if}
               </div>
               <ul class="flex flex-wrap gap-1.5" aria-label="Herramientas">

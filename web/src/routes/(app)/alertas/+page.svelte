@@ -24,7 +24,7 @@
       error = e instanceof Error ? e.message : String(e);
     }
   }
-  onMount(() => poll(load, 5000));
+  onMount(() => poll(load, 10000));
 
   async function falseAlarm(id: number) {
     try {
@@ -39,7 +39,7 @@
   const RECLAMO: Record<string, string> = { nuevo: 'Nuevo', propuesto: 'Respuesta por aprobar', respondido: 'Respondido' };
 </script>
 
-<svelte:head><title>Alertas y reclamos · Ruido y vecinos</title></svelte:head>
+<svelte:head><title>Alertas y reclamos · SiteHush</title></svelte:head>
 
 {#if error}<p class="text-risk text-sm font-semibold" role="alert">{error}</p>{/if}
 

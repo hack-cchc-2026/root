@@ -35,7 +35,8 @@ export function poll(fn: () => Promise<void>, ms: number): () => void {
   let stop = false;
   let timer: ReturnType<typeof setTimeout>;
   const tick = async () => {
-    await fn().catch(() => {});
+    // Pestaña oculta = no consultar: cada refresco lee filas de D1 y el plan gratis tiene tope diario.
+    if (document.visibilityState === 'visible') await fn().catch(() => {});
     if (!stop) timer = setTimeout(tick, ms);
   };
   tick();
@@ -97,7 +98,7 @@ export function describeEvent(e: { type: string; detail: Record<string, unknown>
     case 'false_alarm':
       return `Alerta ${s(d.alert_id)} marcada como falsa alarma`;
     case 'config_changed':
-      return `Configuración: ${Object.entries(d).map(([k, v]) => `${k} = ${s(v)}`).join(', ')}`;
+      return `Configuración: ${Object.entries(d).map(([k, v]) => (k === 'agents_off' ? `agentes apagados = ${(v as string[]).join(', ') || 'ninguno'}` : `${k} = ${s(v)}`)).join(', ')}`;
     case 'site_classified':
       return `Gantt cargada: ${s(d.activities)} faenas, ${s(d.notices)} avisos planificados`;
     case 'login_failed':
@@ -109,7 +110,7 @@ export function describeEvent(e: { type: string; detail: Record<string, unknown>
     case 'agent_error':
       return `Error del agente: ${s(d.error)}`;
     case 'agent_skipped':
-      return 'Agente sin clave de API';
+      return `Agente omitido: ${String(d.reason ?? '').startsWith('agente ') ? s(d.reason) : 'sin clave de API'}`;
     case 'mail_dry_run':
       return `Correo (simulado) a ${s(d.to)}: ${s(d.subject)}`;
     default:

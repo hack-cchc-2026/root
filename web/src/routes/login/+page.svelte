@@ -48,13 +48,13 @@
   }
 </script>
 
-<svelte:head><title>Entrar · Ruido y vecinos</title></svelte:head>
+<svelte:head><title>Entrar · SiteHush</title></svelte:head>
 
 <main class="bg-muted flex min-h-svh flex-col items-center justify-center gap-6 p-6">
   <div class="flex w-full max-w-sm flex-col gap-6">
     <div class="flex items-center gap-2 self-center">
       <div class="bg-graphite flex size-8 items-center justify-center rounded-md text-white"><Volume2Icon class="size-5" /></div>
-      <span class="font-display text-xl font-semibold">Ruido y vecinos</span>
+      <span class="font-display text-xl font-semibold">SiteHush</span>
     </div>
     <Card.Root>
       <div class="caution h-2 rounded-t-md" aria-hidden="true"></div>

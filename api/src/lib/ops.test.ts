@@ -25,3 +25,10 @@ test('parseContactPatch valida correo, WhatsApp y rol', () => {
   assert.equal(typeof parseContactPatch({ rol: 'jefe_obra', whatsapp: '56912345678' }), 'string');
   assert.equal(typeof parseContactPatch({ rol: 'constructor', email: 'x@example.com' }), 'string');
 });
+
+test('config patch valida agents_off', () => {
+  assert.deepEqual(parseConfigPatch({ agents_off: ['clima', 'clima'] }), { agents_off: ['clima'] });
+  assert.deepEqual(parseConfigPatch({ agents_off: [] }), { agents_off: [] });
+  assert.equal(typeof parseConfigPatch({ agents_off: ['otro'] }), 'string');
+  assert.equal(typeof parseConfigPatch({ agents_off: 'clima' }), 'string');
+});

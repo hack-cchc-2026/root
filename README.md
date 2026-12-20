@@ -1,4 +1,6 @@
-# Agente de ruido y vecinos — equipo Root
+# SiteHush — equipo Root
+
+Agentes que previenen la paralización de la obra con datos reales: ruido, vecinos y clima.
 
 Repositorio del equipo **Root** en el Hack 2026 CChC (18 al 20 de diciembre de 2026). **Track:** Agentes para la obra.
 

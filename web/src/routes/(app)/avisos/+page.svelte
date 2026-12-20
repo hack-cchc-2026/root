@@ -50,7 +50,7 @@
   const AVISO: Record<string, string> = { pendiente: 'Pendiente', propuesto: 'Por aprobar', aprobado: 'Aprobado', enviado: 'Enviado' };
 </script>
 
-<svelte:head><title>Avisos y Gantt · Ruido y vecinos</title></svelte:head>
+<svelte:head><title>Avisos y Gantt · SiteHush</title></svelte:head>
 
 {#if error}<p class="text-risk text-sm font-semibold" role="alert">{error}</p>{/if}
 

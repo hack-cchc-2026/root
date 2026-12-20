@@ -28,7 +28,7 @@
     }
   }
 
-  onMount(() => poll(load, 5000));
+  onMount(() => poll(load, 10000));
 
   async function decide(p: Proposal, decision: 'approve' | 'reject') {
     busy = p.id;
@@ -45,7 +45,7 @@
   }
 </script>
 
-<svelte:head><title>Aprobaciones · Ruido y vecinos</title></svelte:head>
+<svelte:head><title>Aprobaciones · SiteHush</title></svelte:head>
 
 <p class="text-muted-foreground text-sm">Lo que los agentes proponen y no sale de la obra hasta que lo apruebes: avisos a vecinos y municipio, respuestas a reclamos y cambios de nivel de ruido.</p>
 {#if error}<p class="text-risk text-sm font-semibold" role="alert">{error}</p>{/if}
