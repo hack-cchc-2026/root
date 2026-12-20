@@ -8,6 +8,7 @@
   import { Button } from '#lib/components/ui/button/index.js';
   import AppSidebar from '#lib/components/app-sidebar.svelte';
   import DemoSimulation from '#lib/components/demo-simulation.svelte';
+  import EventAlerts from '#lib/components/event-alerts.svelte';
   import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
   import { adminJson, adminPost } from '#lib/admin.ts';
   import PlayIcon from '@lucide/svelte/icons/play';
@@ -101,5 +102,6 @@
       </div>
     </Sidebar.Inset>
     <DemoSimulation bind:this={sim} />
+    <EventAlerts />
   </Sidebar.Provider>
 {/if}

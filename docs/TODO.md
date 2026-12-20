@@ -33,6 +33,7 @@ Leyenda: ✅ listo · 🟡 en curso · ⬜ pendiente · ⛔ bloqueado
 | — | ✅ | Contactos editables en Bitácora y config (correo por rol, WhatsApp por capataz), respaldo en variables de entorno | Probado en local: guardar, validación, WhatsApp al número del rol |
 | — | ✅ | Tareas del día según la Gantt (jefe de obra) + importar Gantt desde la app (pegar desde Excel o CSV) | Probado en local: reinicio → 4 tareas; importar las 113 actividades reproduce fechas del Excel (test) |
 | — | ✅ | Tareas en kanban (Pendientes / Cumplidas / No cumplidas) con check para marcar cumplida y panel lateral con detalle, nota y "no cumplida"; sin arrastrar | Desplegado 20-dic; no probado en celular |
+| — | ✅ | Avisos en vivo (componente Alert, arriba a la derecha): tarea nueva del agente, propuesta por aprobar, alerta de ruido, reclamo, reporte, nuevo día, error del agente | `GET /api/admin/events?since=<id>` cada 10 s; desplegado 20-dic |
 | — | ✅ | Límite diario de lecturas D1 agotado (20-dic): índices (migración 0006), refrescos más lentos y plan Workers Paid | D1 responde y la 0006 aplicada |
 | — | ✅ | Interruptor por agente en la pestaña Agentes (`agents_off` en la configuración); un agente apagado queda como omitido en la bitácora | Probado en local: clima apagado → agent_skipped |
 | — | ✅ | Botón **Simular demo**: corre el guion completo (aviso, aprobación humana, ruido simulado, QR, tendencias, clima, reporte) | Probado en local el ruido simulado → alerta → agente |

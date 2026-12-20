@@ -83,7 +83,11 @@ const routes = app
     const [runs, insights] = await Promise.all([agentRuns(c.env.DB), c.env.DB.prepare('SELECT id, ts, agente, titulo, hallazgo, recomendacion FROM insights ORDER BY id DESC LIMIT 20').all<{ id: number; ts: number; agente: string; titulo: string; hallazgo: string; recomendacion: string }>()]);
     return c.json({ ok: true as const, agentes: agentCatalog(), runs, insights: insights.results });
   })
-  .get('/api/admin/events', admin, async (c) => c.json({ ok: true as const, events: await getEventLog(c.env.DB) }))
+  .get('/api/admin/events', admin, async (c) => {
+    const limit = Math.min(200, Math.max(1, Math.floor(Number(c.req.query('limit'))) || 200));
+    const since = Math.max(0, Math.floor(Number(c.req.query('since'))) || 0);
+    return c.json({ ok: true as const, events: await getEventLog(c.env.DB, limit, since) });
+  })
   .get('/api/admin/config', admin, async (c) => c.json({ ok: true as const, config: await getConfig(c.env.DB) }))
   .post('/api/noise', tokenAuth('NOISE_TOKEN'), async (c) => {
     const input = parseNoise(await c.req.json().catch(() => null), now());
