@@ -14,6 +14,8 @@
   type Act = Gantt['activities'][number];
 
   let data = $state<Gantt | null>(null);
+  let focoActivityId = $state<number | null>(null);
+  let focoEdt = $state<string | null>(null);
   let error = $state<string | null>(null);
   let filter = $state<'ruidosas' | 'avisos' | 'todas'>('ruidosas');
   let q = $state('');
@@ -21,7 +23,15 @@
   onMount(() =>
     poll(async () => {
       try {
-        data = await adminJson<Gantt>('/api/admin/gantt');
+        const [ganttRes, boardRes] = await Promise.all([
+          adminJson<Gantt>('/api/admin/gantt'),
+          adminJson<{ foco_activity_id?: number | null; foco_edt?: string }>('/api/antiparalisis/board'),
+        ]);
+        data = ganttRes;
+        if (boardRes) {
+          focoActivityId = boardRes.foco_activity_id ?? null;
+          focoEdt = boardRes.foco_edt ?? null;
+        }
         error = null;
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
@@ -91,9 +101,13 @@
           </Table.Header>
           <Table.Body>
             {#each rows as a (a.id)}
-              <Table.Row class={a.estado === 'terminada' ? 'text-muted-foreground' : ''}>
+              {@const isFoco = (focoActivityId !== null && a.id === focoActivityId) || (focoEdt !== null && a.edt === focoEdt)}
+              <Table.Row class={isFoco ? 'bg-risk/[0.08] border-l-risk border-l-4 font-semibold' : a.estado === 'terminada' ? 'text-muted-foreground' : ''}>
                 <Table.Cell class="tabular-nums">{a.edt}</Table.Cell>
                 <Table.Cell class="max-w-80 whitespace-normal">
+                  {#if isFoco}
+                    <Badge class="bg-risk mr-1.5 text-[10px] font-bold text-white">⚠️ FOCO #1</Badge>
+                  {/if}
                   <span class="font-medium">{a.nombre}</span>
                   {#if a.critica}<Badge variant="outline" class="ml-1">Crítica</Badge>{/if}
                   {#if a.hito}<Badge variant="outline" class="ml-1">Hito</Badge>{/if}

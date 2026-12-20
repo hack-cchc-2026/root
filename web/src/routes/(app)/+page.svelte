@@ -10,10 +10,13 @@
   import NoiseMap from '#lib/components/noise-map.svelte';
   import { ACTOR, adminJson, adminPost, describeEvent, poll } from '#lib/admin.ts';
   import Volume2Icon from '@lucide/svelte/icons/volume-2';
-  import SunIcon from '@lucide/svelte/icons/sun';
+  import WindIcon from '@lucide/svelte/icons/wind';
   import UsersIcon from '@lucide/svelte/icons/users';
   import CheckCircle2Icon from '@lucide/svelte/icons/check-circle-2';
   import RadioIcon from '@lucide/svelte/icons/radio';
+  import BrainCircuitIcon from '@lucide/svelte/icons/brain-circuit';
+  import GitBranchIcon from '@lucide/svelte/icons/git-branch';
+  import AlertTriangleIcon from '@lucide/svelte/icons/triangle-alert';
   import LightbulbIcon from '@lucide/svelte/icons/lightbulb';
   import SirenIcon from '@lucide/svelte/icons/siren';
   import MegaphoneIcon from '@lucide/svelte/icons/megaphone';
@@ -27,6 +30,29 @@
     channel: string;
     message: string;
     ts: number;
+  };
+
+  type ReasoningChain = {
+    signals: string;
+    root_cause: string;
+    plan: string;
+  };
+
+  type AirHistoryPoint = { day: string; pm10: number; pm25: number; wind_kmh: number };
+
+  type ClimateTelemetry = {
+    temp_c: number;
+    uv_index: number;
+    rain_prob_pct: number;
+    condition: string;
+    peak_window: string;
+    alert_level: 'normal' | 'precaucion' | 'critico';
+    pm10_ugm3: number;
+    pm25_ugm3: number;
+    wind_kmh: number;
+    wind_dir: string;
+    air_zone: string;
+    air_history: AirHistoryPoint[];
   };
 
   type AntiAction = {
@@ -44,6 +70,32 @@
     approved_at: number | null;
     dispatched_roles: RoleDispatch[];
     source_ref: string | null;
+    reasoning?: ReasoningChain;
+  };
+
+  type PrimaryAlert = AntiAction & {
+    is_primary: true;
+    foco_activity_id: number | null;
+    foco_edt: string;
+    why_it_matters: { summary: string; metrics: [string, string, string] };
+    reasoning: ReasoningChain;
+  };
+
+  type ProactiveForecast24h = {
+    window_label: string;
+    target_task: string;
+    target_edt: string;
+    risk_level: 'critico' | 'alto' | 'moderado';
+    forecast_summary: string;
+    preventive_action: string;
+  };
+
+  type OrchestrationStep = {
+    id: number;
+    ts: number;
+    agent_label: string;
+    message: string;
+    step_order: number;
   };
 
   type AgentCard = {
@@ -56,7 +108,13 @@
 
   type AntiBoard = {
     ok: true;
+    foco_activity_id: number | null;
+    foco_edt: string;
+    primary_alert: PrimaryAlert | null;
+    proactive_24h: ProactiveForecast24h;
+    orchestration_feed: OrchestrationStep[];
     agents: { ruido: AgentCard; clima: AgentCard; comunidades: AgentCard };
+    climate: ClimateTelemetry | null;
     dispatches: AntiAction[];
     production_channel_note: string;
   };
@@ -89,7 +147,7 @@
     }
   }
 
-  async function triggerSim(kind: 'noise_spike' | 'climate_uv' | 'community_complaint') {
+  async function triggerSim(kind: 'noise_spike' | 'climate_uv' | 'air_quality_pm10' | 'community_complaint') {
     if (simBusy) return;
     simBusy = kind;
     error = null;
@@ -126,12 +184,20 @@
   const AGENT_CARDS = $derived(
     anti
       ? [
-          { key: 'ruido' as const, card: anti.agents.ruido, accent: 'border-risk/60', icon: Volume2Icon, badge: 'bg-risk text-white' },
-          { key: 'clima' as const, card: anti.agents.clima, accent: 'border-warn', icon: SunIcon, badge: 'bg-warn text-graphite' },
-          { key: 'comunidades' as const, card: anti.agents.comunidades, accent: 'border-info/60', icon: UsersIcon, badge: 'bg-info text-white' },
+          { key: 'ruido' as const, card: anti.agents.ruido, accent: 'border-risk/40', icon: Volume2Icon, badge: 'bg-risk text-white' },
+          { key: 'clima' as const, card: anti.agents.clima, accent: 'border-warn', icon: WindIcon, badge: 'bg-warn text-graphite' },
+          { key: 'comunidades' as const, card: anti.agents.comunidades, accent: 'border-info/40', icon: UsersIcon, badge: 'bg-info text-white' },
         ]
       : []
   );
+
+  function orchBadge(label: string): string {
+    if (/aire|clima/i.test(label)) return 'bg-warn text-graphite';
+    if (/ruido|gantt/i.test(label)) return 'bg-risk text-white';
+    if (/comunidad/i.test(label)) return 'bg-info text-white';
+    if (/administrador|guardrail|bitácora/i.test(label)) return 'bg-safe text-white';
+    return 'bg-graphite text-white';
+  }
 
   onMount(() => poll(refreshAll, 3000));
 
@@ -213,103 +279,242 @@
         Simular Evento en Vivo (Respaldo ESP32)
       </div>
       <div class="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" disabled={simBusy !== null} onclick={() => triggerSim('air_quality_pm10')} class="border-warn bg-warn/15 hover:bg-warn/30 text-xs font-bold">
+          {simBusy === 'air_quality_pm10' ? 'Simulando…' : '🌫️ Simular pico Calidad del Aire (PM10 Excavaciones + Viento)'}
+        </Button>
         <Button size="sm" variant="outline" disabled={simBusy !== null} onclick={() => triggerSim('noise_spike')} class="text-xs font-bold">
-          {simBusy === 'noise_spike' ? 'Simulando…' : '🔊 Simular pico ruido (Sector Norte)'}
+          {simBusy === 'noise_spike' ? 'Simulando…' : '🔊 Pico ruido (Sector Norte)'}
         </Button>
         <Button size="sm" variant="outline" disabled={simBusy !== null} onclick={() => triggerSim('climate_uv')} class="text-xs font-bold">
-          {simBusy === 'climate_uv' ? 'Simulando…' : '☀️ Simular alerta calor UV / lluvia'}
+          {simBusy === 'climate_uv' ? 'Simulando…' : '☀️ Alerta calor UV'}
         </Button>
         <Button size="sm" variant="outline" disabled={simBusy !== null} onclick={() => triggerSim('community_complaint')} class="text-xs font-bold">
-          {simBusy === 'community_complaint' ? 'Simulando…' : '🏘️ Simular reclamo vecino (Polvo/Ruido)'}
+          {simBusy === 'community_complaint' ? 'Simulando…' : '🏘️ Reclamo vecino'}
         </Button>
       </div>
     </Card.Content>
   </Card.Root>
 
-  <!-- Equipo de 3 Agentes Antiparálisis (Tendencias + Cadena de 3 Roles) -->
-  {#if anti}
-    <section aria-label="Equipo de 3 Agentes Antiparálisis" class="flex flex-col gap-3">
-      <div class="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 class="font-display text-2xl font-bold leading-tight">Equipo de 3 Agentes Antiparálisis</h2>
-          <p class="text-muted-foreground text-sm">
-            Insights accionables por tendencia (no solo reglas umbral) con aprobación del Administrador y despacho a 3 roles reales de obra.
-          </p>
+  <!-- 1. ALERTA PRINCIPAL · PRIORIDAD #1 (Protagonista indiscutible) -->
+  {#if anti?.primary_alert}
+    {@const hero = anti.primary_alert}
+    <section aria-label="Alerta principal prioridad 1" class="overflow-hidden rounded-lg border-4 border-risk bg-risk/[0.04] shadow-lg">
+      <div class="caution h-3" aria-hidden="true"></div>
+      <div class="p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="bg-risk inline-flex items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-bold tracking-wide text-white uppercase">
+              <AlertTriangleIcon class="size-4" />
+              🚨 ALERTA PRINCIPAL · PRIORIDAD #1
+            </span>
+            <span class="bg-graphite rounded-sm px-2.5 py-1 font-display text-xs font-bold text-white uppercase">
+              FOCO #1 · EDT {hero.foco_edt}
+            </span>
+          </div>
+          <a href="/avisos" class="text-risk text-xs font-bold hover:underline">Ver partida FOCO #1 en Carta Gantt →</a>
         </div>
-        <span class="text-muted-foreground text-xs">{anti.production_channel_note}</span>
+
+        <h2 class="font-display mt-3 text-3xl leading-tight font-bold text-foreground sm:text-4xl">
+          {hero.title}
+        </h2>
+
+        <!-- Bloque: ¿Por qué es la más importante? -->
+        <div class="bg-card border-risk/40 mt-3 rounded-md border-2 p-3.5">
+          <p class="text-risk text-[11px] font-bold tracking-wider uppercase">¿Por qué es la más importante?</p>
+          <p class="mt-1 text-sm leading-snug font-bold text-foreground">{hero.why_it_matters.summary}</p>
+          <div class="mt-2.5 flex flex-wrap gap-2">
+            {#each hero.why_it_matters.metrics as pill, idx (pill)}
+              <span
+                class={[
+                  'rounded-sm px-2.5 py-1 text-xs font-bold',
+                  idx === 0 ? 'bg-risk text-white' : idx === 1 ? 'bg-graphite text-white' : 'bg-warn text-graphite',
+                ]}
+              >
+                {pill}
+              </span>
+            {/each}
+          </div>
+        </div>
+
+        <!-- Cadena de Razonamiento (3 pasos) -->
+        <div class="mt-3 grid gap-2 md:grid-cols-3">
+          <div class="bg-card border-border rounded-md border p-3 text-xs">
+            <p class="text-info font-bold uppercase tracking-wider">1. Cruce de señales</p>
+            <p class="text-muted-foreground mt-1 leading-snug">{hero.reasoning.signals}</p>
+          </div>
+          <div class="bg-card border-border rounded-md border p-3 text-xs">
+            <p class="text-risk font-bold uppercase tracking-wider">2. Diagnóstico de causa raíz</p>
+            <p class="text-muted-foreground mt-1 leading-snug">{hero.reasoning.root_cause}</p>
+          </div>
+          <div class="bg-card border-border rounded-md border p-3 text-xs">
+            <p class="text-safe font-bold uppercase tracking-wider">3. Plan coordinado</p>
+            <p class="text-muted-foreground mt-1 leading-snug">{hero.reasoning.plan}</p>
+          </div>
+        </div>
+
+        <!-- Cadena de decisión (3 roles reales de obra) + Aprobación 1-clic -->
+        <div class="bg-card border-input mt-3 flex flex-col gap-3 rounded-md border p-3.5 lg:flex-row lg:items-center lg:justify-between">
+          <div class="grid flex-1 gap-2 text-xs sm:grid-cols-3">
+            <div>
+              <span class="font-bold">1. Administrador:</span>
+              <span class="text-muted-foreground"> {hero.status === 'aprobada' ? `Aprobado (${hero.approved_by ?? 'admin'})` : 'Aprueba en 1 clic'}</span>
+            </div>
+            <div>
+              <span class="font-bold">2. Jefe de Terreno:</span>
+              <span class="text-muted-foreground"> {hero.role_terreno_msg}</span>
+            </div>
+            <div>
+              <span class="font-bold">3. Capataz / Cuadrilla:</span>
+              <span class="text-muted-foreground"> {hero.role_capataz_msg}</span>
+            </div>
+          </div>
+
+          {#if hero.status === 'pendiente'}
+            <Button
+              size="lg"
+              disabled={approveBusy !== null}
+              onclick={() => approveAction(hero.id)}
+              class="bg-safe hover:bg-safe/90 shrink-0 text-sm font-bold text-white"
+            >
+              {approveBusy === hero.id ? 'Despachando…' : '⚡ Aprobar y notificar 3 roles (1-clic)'}
+            </Button>
+          {:else}
+            <span class="bg-safe inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-2 text-xs font-bold text-white">
+              <CheckCircle2Icon class="size-4" />
+              Aprobada y despachada a los 3 roles
+            </span>
+          {/if}
+        </div>
+      </div>
+    </section>
+  {/if}
+
+  <!-- 2. Inteligencia Agéntica Visible: Anticipación 24h + Orquestación Multi-Agente -->
+  {#if anti}
+    <div class="grid gap-4 xl:grid-cols-2">
+      <Card.Root class="border-info/40 bg-info/[0.03]">
+        <Card.Header class="pb-2">
+          <Card.Title class="font-display flex items-center gap-2 text-lg font-bold">
+            <BrainCircuitIcon class="text-info size-5" />
+            Anticipación Agéntica (Próximas 24h)
+          </Card.Title>
+          <Card.Description>{anti.proactive_24h.window_label} · Predictivo desde Carta Gantt</Card.Description>
+        </Card.Header>
+        <Card.Content class="space-y-2 text-sm">
+          <div class="flex flex-wrap items-center gap-2">
+            <Badge class={anti.proactive_24h.risk_level === 'critico' ? 'bg-risk text-white' : 'bg-warn text-graphite'}>
+              Riesgo {anti.proactive_24h.risk_level.toUpperCase()}
+            </Badge>
+            <span class="font-semibold">EDT {anti.proactive_24h.target_edt} · {anti.proactive_24h.target_task}</span>
+          </div>
+          <p class="text-muted-foreground text-xs leading-relaxed">{anti.proactive_24h.forecast_summary}</p>
+          <p class="bg-card border-info/30 rounded-sm border p-2.5 text-xs leading-snug">
+            <strong class="text-info">Acción preventiva antes de iniciar:</strong> {anti.proactive_24h.preventive_action}
+          </p>
+        </Card.Content>
+      </Card.Root>
+
+      <Card.Root class="border-graphite/25">
+        <Card.Header class="pb-2">
+          <Card.Title class="font-display flex items-center gap-2 text-lg font-bold">
+            <GitBranchIcon class="text-graphite size-5" />
+            Coordinación entre Agentes (Orquestación en Vivo)
+          </Card.Title>
+          <Card.Description>Cómo se pasan la posta los 3 agentes ante cada evento</Card.Description>
+        </Card.Header>
+        <Card.Content>
+          <ol class="flex flex-col gap-2 text-xs">
+            {#each anti.orchestration_feed as step (step.id)}
+              <li class="flex items-start gap-2">
+                <Badge class={['shrink-0 px-1.5 py-0 text-[10px] font-bold', orchBadge(step.agent_label)]}>
+                  {step.agent_label}
+                </Badge>
+                <span class="leading-snug">{step.message}</span>
+              </li>
+            {/each}
+          </ol>
+        </Card.Content>
+      </Card.Root>
+    </div>
+
+    <!-- 3. Vista compacta por Agente (Secundaria respecto a la Alerta Principal #1) -->
+    <section aria-label="Equipo de 3 Agentes Antiparálisis" class="flex flex-col gap-2.5">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <h3 class="text-muted-foreground text-xs font-bold tracking-wider uppercase">
+          Vista por Agente · Equipo de 3 Agentes Antiparálisis
+        </h3>
+        <span class="text-muted-foreground text-[11px]">{anti.production_channel_note}</span>
       </div>
 
-      <div class="grid gap-4 xl:grid-cols-3">
+      <div class="grid gap-3 xl:grid-cols-3">
         {#each AGENT_CARDS as item (item.key)}
           {@const act = item.card.action}
-          <Card.Root class={['flex flex-col border-2', item.accent]}>
+          <Card.Root class={['flex flex-col border', item.accent]}>
             <Card.Header class="pb-2">
               <div class="flex items-start justify-between gap-2">
                 <div class="flex items-center gap-2">
-                  <span class={['flex size-8 items-center justify-center rounded-md', item.badge]}>
+                  <span class={['flex size-7 items-center justify-center rounded-md', item.badge]}>
                     <item.icon class="size-4" />
                   </span>
                   <div>
-                    <Card.Title class="font-display text-lg font-bold leading-tight">{item.card.name}</Card.Title>
-                    <Card.Description class="text-xs">{item.card.subtitle}</Card.Description>
+                    <Card.Title class="font-display text-base leading-tight font-bold">{item.card.name}</Card.Title>
+                    <Card.Description class="text-[11px]">{item.card.subtitle}</Card.Description>
                   </div>
                 </div>
-                <Badge variant="outline" class="shrink-0 text-[11px] font-bold">{item.card.metric}</Badge>
+                <Badge variant="outline" class="shrink-0 text-[10.5px] font-bold">{item.card.metric}</Badge>
               </div>
-              <p class="bg-muted/70 mt-2 rounded-sm px-2.5 py-1.5 text-xs font-medium">{item.card.trend_note}</p>
+              <p class="bg-muted/70 mt-2 rounded-sm px-2.5 py-1.5 text-[11.5px] font-medium">{item.card.trend_note}</p>
+
+              {#if item.key === 'clima' && anti.climate}
+                <div class="mt-2 grid grid-cols-3 gap-1.5 text-center text-[10.5px]">
+                  {#each anti.climate.air_history as h (h.day)}
+                    <div class="border-border bg-card rounded-xs border px-1.5 py-1">
+                      <p class="text-muted-foreground font-semibold">{h.day}</p>
+                      <p class={['font-display font-bold', h.pm10 >= 150 ? 'text-risk' : 'text-foreground']}>
+                        PM10 {h.pm10}
+                      </p>
+                      <p class="text-muted-foreground text-[10px]">PM2.5 {h.pm25} · {h.wind_kmh} km/h</p>
+                    </div>
+                  {/each}
+                </div>
+              {/if}
             </Card.Header>
 
-            <Card.Content class="flex flex-1 flex-col gap-3 pt-1 text-xs">
+            <Card.Content class="flex flex-1 flex-col gap-2 pt-0 text-xs">
               {#if act}
-                <div>
-                  <div class="flex items-center justify-between gap-2">
-                    <p class="font-bold text-sm leading-snug">{act.title}</p>
-                    <Badge class={act.status === 'aprobada' ? 'bg-safe text-white text-[10px]' : 'bg-risk text-white text-[10px]'}>
-                      {act.status === 'aprobada' ? 'Aprobada' : 'Pendiente'}
-                    </Badge>
-                  </div>
-                  <p class="text-muted-foreground mt-1 leading-snug">{act.pattern_summary}</p>
-                  <p class="mt-1.5 leading-snug">
-                    <strong class="text-foreground">Acción sugerida:</strong> {act.recommended_action}
-                  </p>
+                <div class="flex items-center justify-between gap-2">
+                  <p class="truncate font-bold">{act.title}</p>
+                  <Badge class={act.status === 'aprobada' ? 'bg-safe text-white text-[10px]' : 'bg-risk text-white text-[10px]'}>
+                    {act.status === 'aprobada' ? 'Aprobada' : 'Pendiente'}
+                  </Badge>
                 </div>
 
-                <!-- Cadena de decisión: 3 roles reales de obra -->
-                <div class="border-border bg-background/70 mt-auto rounded-md border p-2.5">
-                  <p class="text-muted-foreground mb-1.5 text-[10px] font-bold uppercase tracking-wider">Cadena de decisión (3 roles)</p>
-                  <ol class="flex flex-col gap-1.5">
-                    <li class="flex items-start gap-1.5">
-                      <span class="bg-graphite mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white">1</span>
-                      <span><strong>Administrador de Obra:</strong> {act.status === 'aprobada' ? `Aprobado por ${act.approved_by ?? 'admin'}` : 'Aprueba decisión con 1 clic'}</span>
-                    </li>
-                    <li class="flex items-start gap-1.5">
-                      <span class="bg-info mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white">2</span>
-                      <span><strong>Jefe de Terreno ({act.affected_task}):</strong> {act.role_terreno_msg}</span>
-                    </li>
-                    <li class="flex items-start gap-1.5">
-                      <span class="bg-safe mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white">3</span>
-                      <span><strong>Capataz / Cuadrilla:</strong> {act.role_capataz_msg}</span>
-                    </li>
-                  </ol>
+                {#if act.reasoning}
+                  <details class="bg-muted/40 rounded-sm border px-2 py-1.5 text-[11px]">
+                    <summary class="cursor-pointer font-bold">Cómo pensó el agente (3 pasos)</summary>
+                    <ol class="mt-1.5 space-y-1 text-muted-foreground">
+                      <li><strong class="text-foreground">1. Señales:</strong> {act.reasoning.signals}</li>
+                      <li><strong class="text-foreground">2. Causa raíz:</strong> {act.reasoning.root_cause}</li>
+                      <li><strong class="text-foreground">3. Plan:</strong> {act.reasoning.plan}</li>
+                    </ol>
+                  </details>
+                {/if}
 
-                  {#if act.status === 'pendiente'}
-                    <Button
-                      size="sm"
-                      disabled={approveBusy !== null}
-                      onclick={() => approveAction(act.id)}
-                      class="bg-safe hover:bg-safe/90 mt-2.5 w-full text-xs font-bold text-white"
-                    >
-                      {approveBusy === act.id ? 'Despachando a los 3 roles…' : 'Aprobar y notificar 3 roles (1-clic)'}
-                    </Button>
-                  {:else}
-                    <div class="bg-safe/15 text-safe mt-2.5 flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-[11px] font-bold">
-                      <CheckCircle2Icon class="size-4 shrink-0" />
-                      Despachado a los 3 perfiles (WhatsApp / Correo en prod.)
-                    </div>
-                  {/if}
-                </div>
+                {#if act.status === 'pendiente'}
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={approveBusy !== null}
+                    onclick={() => approveAction(act.id)}
+                    class="border-safe text-safe hover:bg-safe mt-auto w-full text-xs font-bold hover:text-white"
+                  >
+                    {approveBusy === act.id ? 'Despachando…' : 'Aprobar y notificar 3 roles'}
+                  </Button>
+                {:else}
+                  <p class="text-safe mt-auto text-[11px] font-bold">✓ Despachado a los 3 roles</p>
+                {/if}
               {:else}
-                <p class="text-muted-foreground">Sin acciones pendientes para este agente.</p>
+                <p class="text-muted-foreground">Sin acciones pendientes.</p>
               {/if}
             </Card.Content>
           </Card.Root>
@@ -451,9 +656,15 @@
             </Table.Row>
           </Table.Header>
           <Table.Body>
-            {#each data.notices as n (n.id)}
-              <Table.Row>
-                <Table.Cell class="max-w-72 truncate font-medium">{n.faena}</Table.Cell>
+            {#each data.notices as n, idx (n.id)}
+              {@const isFocusRow = idx === 0}
+              <Table.Row class={isFocusRow ? 'bg-risk/[0.07]' : ''}>
+                <Table.Cell class="max-w-72 truncate font-medium">
+                  {#if isFocusRow}
+                    <Badge class="bg-risk mr-1.5 text-[9.5px] font-bold text-white">⚠️ FOCO #1</Badge>
+                  {/if}
+                  {n.faena}
+                </Table.Cell>
                 <Table.Cell class="tabular-nums">{n.inicio}</Table.Cell>
                 <Table.Cell class={['tabular-nums', (n.vence_hoy || n.vencido) && 'text-risk font-semibold']}>
                   {n.limite}{n.vence_hoy ? ' · HOY' : n.vencido ? ' · vencido' : n.estado !== 'enviado' ? ` · ${n.dias_habiles} dh` : ''}

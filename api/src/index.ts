@@ -193,7 +193,7 @@ const routes = app
   })
   .post('/api/antiparalisis/simulate/:kind', admin, async (c) => {
     const kind = c.req.param('kind');
-    if (!isValidSimKind(kind)) return c.json({ ok: false as const, error: 'kind: noise_spike | climate_uv | community_complaint' }, 400);
+    if (!isValidSimKind(kind)) return c.json({ ok: false as const, error: 'kind: noise_spike | climate_uv | air_quality_pm10 | community_complaint' }, 400);
     const res = await simulateHardwareEvent(c.env.DB, kind, now());
     return c.json(res);
   })
