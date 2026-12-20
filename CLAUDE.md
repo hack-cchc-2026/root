@@ -16,7 +16,7 @@ Docs clave: `docs/00-resumen.md`, `docs/03-agente.md` (triggers, herramientas, 5
 
 ## Reglas de dominio
 - El sensor es **indicativo y preventivo**, calibrado; nunca decir que es medición legal (eso es SMA/ETFA bajo DS 38).
-- Plazo de aviso (10 días hábiles), horarios de faena y umbrales (60 dB(A) diurno, 55 fuera de horario) son **configuración**: la norma está por verificar ([fuentes.md](docs/fuentes.md)).
+- Plazo de aviso (10 días hábiles), horarios de faena y umbrales (60 dB(A) diurno, 55 fuera de horario, 45 de 21 a 07 h) son **configuración**: la norma está por verificar ([fuentes.md](docs/fuentes.md)).
 - Números (dB, Leq, fechas, días hábiles, duraciones) se calculan en código; Claude decide, propone y redacta (máx 5 líneas, español de obra).
 - `notificar_vecinos` y `notificar_municipio` bloqueados en código sin propuesta aprobada. El capataz y el jefe de obra se avisan sin aprobación (interno).
 - Demo: reloj simulado en el jue 25-mar-2027 (pilas de socalzado en curso; la excavación masiva parte a 10 dh).

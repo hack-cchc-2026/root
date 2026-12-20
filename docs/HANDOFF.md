@@ -129,7 +129,7 @@ Notas:
 
 ## 7. Trampas conocidas
 - **Cuenta gratis de Cloudflare: máximo 5 cron por cuenta.** Por eso hay un solo cron (`0,30 10-21 * * 1-6`) y `src/cron.ts` decide según la hora UTC (Santiago, UTC-3).
-- **La hora del reloj de la demo es real y la fecha es simulada.** De noche todo cuenta como fuera de horario (límite 55 dB), así que el ESP32 abre alertas y cada una gasta una ejecución de Claude y manda un mensaje.
+- **La hora del reloj de la demo es real y la fecha es simulada.** De noche todo cuenta como fuera de horario (límite 55 dB hasta las 21 h y 45 dB de 21 a 07 h), así que el ESP32 abre alertas y cada una gasta una ejecución de Claude y manda un mensaje.
 - **`ts` de `noise_samples` está en segundos**, no en milisegundos.
 - **WhatsApp**: el texto libre solo funciona dentro de las 24 h desde que el destinatario le escribió al número. El token temporal de Meta dura 24 h.
 - **El panel local y producción tienen bases D1 distintas.** El ESP32 manda a producción.

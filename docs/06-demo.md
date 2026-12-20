@@ -7,7 +7,7 @@ Calculada desde la Gantt de la obra A con días hábiles y feriados (`data/demo_
 - **En curso**: excavación y hormigonado de pilas de socalzado (18-mar → 6-may), capataz Luis Morales. Es la faena a la que se atribuye el ruido medido.
 - **Por empezar**: excavación masiva por etapas, parte el vie 9-abr. Diez días hábiles antes es el 25-mar, porque el vie 26-mar es Viernes Santo. **El aviso vence ese mismo día.**
 
-El día de la semana sale del reloj simulado (jueves) y la hora es la real. Entre 08:00 y 17:00 la obra está **en horario**: límite 60 dB(A). Fuera de ese rango, el límite es 55.
+El día de la semana sale del reloj simulado (jueves) y la hora es la real. Entre 08:00 y 17:00 la obra está **en horario**: límite 60 dB(A). Fuera de ese rango, el límite es 55, y de 21 a 07 h baja a 45 (DS 38 nocturno).
 
 ## Roles
 - **Presentador**: habla y maneja el panel en el proyector (logueado como admin).

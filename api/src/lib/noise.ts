@@ -4,7 +4,7 @@ import type { SendMail } from '../mail/send.ts';
 import type { SendWhatsApp } from '../mail/whatsapp.ts';
 import type { MailContent } from '../mail/template.ts';
 import { classify, DEFAULT_PROFILES, type NoiseLevel, type NoiseProfile } from './noise_classify.ts';
-import { activeNoisyActivity, DEFAULT_CONFIG, evaluate, isWorkHour, localMinuteOfDay, minuteLeqs, type Minute, type NoiseConfig, type NoisyActivity, type Sample } from './noise_rules.ts';
+import { activeNoisyActivity, DEFAULT_CONFIG, evaluate, isWorkHour, limitAt, localMinuteOfDay, minuteLeqs, type Minute, type NoiseConfig, type NoisyActivity, type Sample } from './noise_rules.ts';
 import { findPatterns, hourlyStats, type HourStat } from './trends.ts';
 import { climateSummary } from './climate.ts';
 import { addWorkdays, buildCalendar, noticeDeadline, workdaysBetween, type Calendar } from './workdays.ts';
@@ -132,7 +132,7 @@ export async function ingestNoise(db: D1Database, input: NoiseInput, now: number
   const isWork = workHourAt(site);
   const e = evaluate(minutes, open ? { ts_inicio: open.ts_inicio, escalado: !!open.escalado } : null, site.cfg, isWork);
   const last = minutes.at(-1)!;
-  const over = last.leq > (isWork(last.minute * 60) ? site.cfg.threshold_db : site.cfg.offhours_db);
+  const over = last.leq > limitAt(site.cfg, last.minute * 60, isWork(last.minute * 60));
   let alert_id = open?.id ?? null;
   if (e.action === 'open') {
     const act = activeNoisyActivity(site.noisy, site.today);
@@ -185,7 +185,7 @@ export async function alertContext(db: D1Database, alert_id: number) {
   const samples = (await db.prepare('SELECT ts, leq_10s, lmax FROM noise_samples WHERE sensor_id = ? AND ts BETWEEN ? AND ? ORDER BY ts').bind(a.sensor_id, a.ts_inicio - 600, to + 60).all<Sample>()).results;
   const minutes = minuteLeqs(samples, site.cfg.calibration_offset);
   const act = site.acts.find((x) => x.id === a.activity_id);
-  const limite = a.fuera_horario ? site.cfg.offhours_db : site.cfg.threshold_db;
+  const limite = limitAt(site.cfg, a.ts_inicio, !a.fuera_horario);
   return {
     alert_id,
     desde: hhmm(a.ts_inicio),
@@ -333,7 +333,7 @@ export async function buildDossier(db: D1Database, complaint_id: number) {
   const dossier = assembleDossier({
     complaint: c,
     minutes: minuteLeqs(samples, site.cfg.calibration_offset),
-    limite: workHourAt(site)(c.ts_reportado) ? site.cfg.threshold_db : site.cfg.offhours_db,
+    limite: limitAt(site.cfg, c.ts_reportado, workHourAt(site)(c.ts_reportado)),
     faena: act ? { nombre: act.nombre, nivel: act.nivel, db_esperado: act.db_esperado } : null,
     notice: (notice.results[0] as { estado: string; enviado_at: number | null; fecha_envio_limite: string } | undefined) ?? null,
     // capataz is stored as a role; the dossier shows the person, as the dashboard does.
@@ -622,9 +622,9 @@ export async function getNoiseDashboard(db: D1Database, now: number) {
   return {
     today: site.today,
     today_label: fmtDate(site.today),
-    config: { threshold_db: site.cfg.threshold_db, offhours_db: site.cfg.offhours_db, calibration_offset: site.cfg.calibration_offset, min_minutes: site.cfg.min_minutes, escalate_min: site.cfg.escalate_min, horario: horarioText(site.cfg), en_horario: isWork(now) },
+    config: { threshold_db: site.cfg.threshold_db, offhours_db: site.cfg.offhours_db, night_db: site.cfg.night_db, limite: limitAt(site.cfg, now, isWork(now)), calibration_offset: site.cfg.calibration_offset, min_minutes: site.cfg.min_minutes, escalate_min: site.cfg.escalate_min, horario: horarioText(site.cfg), en_horario: isWork(now) },
     live: last ? { ts: last.ts, hora: hhmm(last.ts), leq_10s: Math.round((last.leq_10s + site.cfg.calibration_offset) * 10) / 10, leq_1min: minutes.at(-1)?.leq ?? null, stale: now - last.ts > 60 } : null,
-    series: minutes.map((m) => ({ minute: m.minute, hora: hhmm(m.minute * 60), leq: m.leq, limite: isWork(m.minute * 60) ? site.cfg.threshold_db : site.cfg.offhours_db })),
+    series: minutes.map((m) => ({ minute: m.minute, hora: hhmm(m.minute * 60), leq: m.leq, limite: limitAt(site.cfg, m.minute * 60, isWork(m.minute * 60)) })),
     active: act ? { id: act.id, nombre: act.nombre, db_esperado: act.db_esperado, capataz: capataz ? `${capataz.nombre} (${capataz.cargo})` : null } : null,
     notices: (notices.results as { id: number; activity_id: number; fecha_envio_limite: string; estado: string; enviado_at: number | null; nombre: string; inicio: string }[]).map((n) => {
       const d = workdaysBetween(site.cal, site.today, n.fecha_envio_limite);
@@ -659,7 +659,7 @@ export function parseConfigPatch(body: unknown): Partial<NoiseConfig> | string {
   if (typeof body !== 'object' || body === null) return 'body must be a JSON object';
   const b = body as Record<string, unknown>;
   const out: Partial<NoiseConfig> = {};
-  const num = (k: 'threshold_db' | 'offhours_db' | 'calibration_offset' | 'min_minutes' | 'escalate_min', lo: number, hi: number) => {
+  const num = (k: 'threshold_db' | 'offhours_db' | 'night_db' | 'calibration_offset' | 'min_minutes' | 'escalate_min', lo: number, hi: number) => {
     if (b[k] == null) return null;
     if (typeof b[k] !== 'number' || !Number.isFinite(b[k]) || (b[k] as number) < lo || (b[k] as number) > hi) return `${k}: number ${lo}..${hi}`;
     out[k] = b[k] as number;
@@ -674,7 +674,7 @@ export function parseConfigPatch(body: unknown): Partial<NoiseConfig> | string {
     if (!Array.isArray(b.agents_off) || !b.agents_off.every((a) => ids.includes(a as string))) return `agents_off: lista de ${ids.join(' | ')}`;
     out.agents_off = [...new Set(b.agents_off as string[])];
   }
-  return num('threshold_db', 30, 100) ?? num('offhours_db', 30, 100) ?? num('calibration_offset', -40, 40) ?? num('min_minutes', 1, 30) ?? num('escalate_min', 1, 120) ?? out;
+  return num('threshold_db', 30, 100) ?? num('offhours_db', 30, 100) ?? num('night_db', 30, 100) ?? num('calibration_offset', -40, 40) ?? num('min_minutes', 1, 30) ?? num('escalate_min', 1, 120) ?? out;
 }
 
 export async function patchConfig(db: D1Database, patch: Partial<NoiseConfig>, now: number) {
