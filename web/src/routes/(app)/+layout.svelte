@@ -9,6 +9,8 @@
   import AppSidebar from '#lib/components/app-sidebar.svelte';
   import DemoSimulation from '#lib/components/demo-simulation.svelte';
   import EventAlerts from '#lib/components/event-alerts.svelte';
+  import LiveNoiseTest from '#lib/components/live-noise-test.svelte';
+  import MicIcon from '@lucide/svelte/icons/mic';
   import EllipsisVerticalIcon from '@lucide/svelte/icons/ellipsis-vertical';
   import { adminJson, adminPost } from '#lib/admin.ts';
   import PlayIcon from '@lucide/svelte/icons/play';
@@ -28,6 +30,7 @@
   let status = $state<string | null>(null);
   let busy = $state(false);
   let sim = $state<ReturnType<typeof DemoSimulation>>();
+  let live = $state<ReturnType<typeof LiveNoiseTest>>();
 
   const TITLES: Record<string, string> = { '/': 'Resumen', '/avisos': 'Avisos y Gantt', '/alertas': 'Alertas y reclamos', '/agentes': 'Equipo de agentes', '/aprobaciones': 'Aprobaciones', '/tareas': 'Tareas del día', '/reportes': 'Reportes', '/bitacora': 'Bitácora y configuración' };
   const title = $derived(TITLES[page.url.pathname] ?? 'Panel');
@@ -79,6 +82,8 @@
               {/snippet}
             </DropdownMenu.Trigger>
             <DropdownMenu.Content align="end" class="w-60">
+              <DropdownMenu.Item onclick={() => live?.open()}><MicIcon />Prueba en vivo con el sensor</DropdownMenu.Item>
+              <DropdownMenu.Separator />
               <DropdownMenu.Label>Agente</DropdownMenu.Label>
               <DropdownMenu.Item onclick={() => act('/api/admin/run/weekly', 'Agente revisando avisos de la semana')}><CalendarSearchIcon />Revisión semanal</DropdownMenu.Item>
               <DropdownMenu.Item onclick={() => act('/api/admin/run/daily', 'Agente enviando medidas del día')}><SunriseIcon />Plan del día</DropdownMenu.Item>
@@ -103,5 +108,6 @@
     </Sidebar.Inset>
     <DemoSimulation bind:this={sim} />
     <EventAlerts />
+    <LiveNoiseTest bind:this={live} />
   </Sidebar.Provider>
 {/if}
